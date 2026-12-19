@@ -31,7 +31,7 @@ jobs:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_DIR: ${{ vars.FTP_SERVER_DIR || './' }}
+          FTP_DIR: ./httpdocs/
           VERIFY_CERT: ${{ vars.FTP_VERIFY_CERT || 'yes' }}
         run: |
           lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" <<EOF

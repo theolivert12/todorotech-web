@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todorotech – Business Process Management, KI &amp; Smart Logistics</title>
+  <meta name="description" content="Praxisnahe Beratung & Workshops von Oliver Todorovic: KI-gestütztes Geschäftsprozessmanagement (ARIS, BIC), IT Business Consulting und Smart Logistics.">
+  <meta name="theme-color" content="#F7F6F2">
+  <link rel="canonical" href="https://todorotech.de/">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Todorotech – Prozesse optimieren. Mit KI & System.">
+  <meta property="og:description" content="Beratung & Workshops für KI-gestütztes BPM, IT Business Consulting und Smart Logistics.">
+  <meta property="og:url" content="https://todorotech.de/">
+  <meta property="og:image" content="https://todorotech.de/assets/img/portrait.png">
+
+  <link rel="preload" href="assets/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "name": "Todorotech",
+    "url": "https://todorotech.de/",
+    "email": "info@todorotech.de",
+    "founder": { "@type": "Person", "name": "Oliver Todorovic" },
+    "address": { "@type": "PostalAddress", "addressLocality": "Bad Schönborn", "postalCode": "76669", "addressCountry": "DE" },
+    "sameAs": ["https://www.linkedin.com/in/oliver-todorovic-526699aa"],
+    "knowsAbout": ["Business Process Management", "ARIS", "BIC", "Künstliche Intelligenz", "Requirements Engineering", "Smart Logistics"]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+
+  <!-- Der große Liniengraph im Hintergrund. Wird von assets/js/main.js gezeichnet. -->
+  <canvas id="flow" aria-hidden="true"></canvas>
+
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a href="#top" class="wordmark" aria-label="Todorotech – zur Startseite">
+        <span class="wm-a">Todo</span><span class="wm-b">rotech</span><span class="wm-dot">.</span>
+      </a>
+      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menü öffnen">
+        <span></span><span></span>
+      </button>
+      <nav id="nav" class="nav" aria-label="Hauptnavigation">
+        <a href="#services">Leistungen</a>
+        <a href="#workshops">Workshops</a>
+        <a href="#about">Über mich</a>
+        <a href="#contact">Kontakt</a>
+        <a href="https://www.linkedin.com/in/oliver-todorovic-526699aa" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="impressum.html">Impressum</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Phasen-Anzeige unten links: ändert sich beim Scrollen -->
+  <div class="hud" aria-hidden="true">
+    <span class="hud-num" data-hud-num>01</span>
+    <span class="hud-sep">/ 05</span>
+    <span class="hud-label" data-hud-label>Ist-Analyse</span>
+    <span class="hud-bar"><i data-hud-bar></i></span>
+  </div>
+
+  <main id="main">
+
+    <!-- 01 HERO ─────────────────────────────────────────── -->
+    <section class="hero" id="hero" data-phase="Ist-Analyse">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow reveal"><span class="dot"></span>Praxisnahe Beratung &amp; Workshops</p>
+          <h1 class="reveal">
+            <span class="line">Prozesse optimieren.</span>
+            <span class="line accent">Mit KI &amp; System.</span>
+          </h1>
+          <p class="lead reveal">Ich helfe Unternehmen dabei, Geschäftsprozesse nicht nur abzubilden, sondern mit modernen KI-Lösungen und intelligenter Logistik effizient in die Praxis umzusetzen.</p>
+          <div class="cta-row reveal">
+            <a class="btn btn-primary" href="#contact">Erstgespräch vereinbaren</a>
+            <a class="btn btn-ghost" href="#workshops">Workshops entdecken</a>
+          </div>
+        </div>
+
+        <figure class="portrait reveal">
+          <div class="portrait-frame">
+            <img src="assets/img/portrait.png" alt="Oliver Todorovic" width="1024" height="1024" fetchpriority="high">
+          </div>
+          <figcaption>
+            <span class="mono">Oliver Todorovic</span>
+            <span class="mono muted">BPM · KI · Logistik</span>
+            <!-- Legende zum Graphen -->
+            <span class="legend">
+              <span><i class="key key-ist"></i>Ist-Prozess</span>
+              <span><i class="key key-soll"></i>Soll-Prozess</span>
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+      <a class="scroll-cue" href="#services" aria-label="Weiter zu den Leistungen">
+        <span class="mono">Scrollen</span>
+        <svg viewBox="0 0 16 40" aria-hidden="true"><path d="M8 0 V36 M2 30 L8 37 L14 30" /></svg>
+      </a>
+    </section>
+
+    <!-- 02 LEISTUNGEN ───────────────────────────────────── -->
+    <section class="section" id="services" data-phase="Modellierung">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker mono">02 — Expertise &amp; Beratung</p>
+          <h2>Ganzheitliche Begleitung von der Prozessanalyse bis zur technologischen Umsetzung.</h2>
+        </header>
+
+        <div class="cards">
+          <article class="card reveal">
+            <div class="card-top">
+              <span class="num mono">01</span>
+              <svg class="spark" viewBox="0 0 120 48" aria-hidden="true">
+                <path class="draw" pathLength="1" d="M4 40 L28 40 L28 24 L56 24 L56 12 L84 12 L84 6 L116 6" />
+                <circle cx="28" cy="40" r="3" /><circle cx="56" cy="24" r="3" /><circle cx="84" cy="12" r="3" />
+              </svg>
+            </div>
+            <h3>KI-gestütztes BPM</h3>
+            <p>Prozessmodellierung mit ARIS &amp; BIC kombiniert mit modernen LLMs und KI-Automatisierungen zur Ineffizienzbehebung.</p>
+            <ul class="tags mono"><li>ARIS</li><li>BIC</li><li>LLM</li></ul>
+          </article>
+
+          <article class="card reveal">
+            <div class="card-top">
+              <span class="num mono">02</span>
+              <svg class="spark" viewBox="0 0 120 48" aria-hidden="true">
+                <path class="draw" pathLength="1" d="M4 8 C40 8, 60 24, 116 24" />
+                <path class="draw" pathLength="1" d="M4 40 C40 40, 60 24, 116 24" />
+                <circle cx="116" cy="24" r="3" />
+              </svg>
+            </div>
+            <h3>IT Business Consulting</h3>
+            <p>Strukturiertes Requirements Engineering an der Schnittstelle zwischen Fachbereichen, IT-Betrieb und Management.</p>
+            <ul class="tags mono"><li>Requirements</li><li>Fachbereich ↔ IT</li></ul>
+          </article>
+
+          <article class="card reveal">
+            <div class="card-top">
+              <span class="num mono">03</span>
+              <svg class="spark" viewBox="0 0 120 48" aria-hidden="true">
+                <rect x="8" y="22" width="14" height="22" rx="2" /><rect x="34" y="30" width="14" height="14" rx="2" />
+                <rect x="60" y="16" width="14" height="28" rx="2" /><rect x="86" y="8" width="14" height="36" rx="2" />
+                <path class="draw" pathLength="1" d="M4 30 L30 34 L56 22 L82 14 L116 4" />
+              </svg>
+            </div>
+            <h3>Smart Logistics &amp; Digital</h3>
+            <p>Wertstromanalysen, Prozessplanung und die Integration ergonomischer sowie digitaler Assistenzsysteme.</p>
+            <ul class="tags mono"><li>Wertstrom</li><li>Assistenzsysteme</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 WORKSHOPS ────────────────────────────────────── -->
+    <section class="section" id="workshops" data-phase="Befähigung">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker mono">03 — Schulungen &amp; Workshops</p>
+          <h2>Interaktive Formate zur sofortigen Befähigung Ihrer Teams.</h2>
+        </header>
+
+        <div class="workshops">
+          <article class="workshop reveal">
+            <div class="ws-meta mono"><span class="pill">1–2 Tage</span><span>Workshop</span></div>
+            <h3>KI im Geschäftsprozessmanagement</h3>
+            <p>Lernen Sie, wie Sie KI-Tools zur Automatisierung von Prozessschritten und Dokumentenanalyse praktisch in bestehende Workflows einbinden.</p>
+            <svg class="curve" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+              <path class="draw" pathLength="1" d="M0 64 C60 64, 90 60, 130 40 S210 8, 300 6" />
+            </svg>
+            <a class="link-arrow" href="#contact">Jetzt anfragen <span aria-hidden="true">→</span></a>
+          </article>
+
+          <article class="workshop reveal">
+            <div class="ws-meta mono"><span class="pill">Praxis</span><span>Seminar</span></div>
+            <h3>Anforderungsmanagement für KI-Projekte</h3>
+            <p>Von der Idee zum technischen Pflichtenheft: Wie Fachbereiche und IT gemeinsam funktionierende KI-Lösungen konzipieren.</p>
+            <svg class="curve" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+              <path class="draw" pathLength="1" d="M0 60 L60 60 L60 44 L140 44 L140 26 L220 26 L220 8 L300 8" />
+            </svg>
+            <a class="link-arrow" href="#contact">Jetzt anfragen <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 ÜBER MICH ────────────────────────────────────── -->
+    <section class="section" id="about" data-phase="Umsetzung">
+      <div class="wrap about-grid">
+        <header class="section-head reveal">
+          <p class="kicker mono">04 — Über Todorotech</p>
+          <h2>Wissenschaftliche Methodik trifft pragmatische Umsetzung.</h2>
+        </header>
+        <div class="about-copy">
+          <p class="reveal">Mit fundierter Erfahrung aus der angewandten Forschung (u.&nbsp;a. Fraunhofer IAO) und mehrjähriger Praxis im Enterprise-IT-Betrieb vereine ich wissenschaftliche Methodik mit pragmatischer Umsetzung.</p>
+          <p class="reveal">Mein Ziel ist es, komplexe Technologien verständlich zu vermitteln und Prozesse so zu gestalten, dass sie echten Mehrwert bieten.</p>
+
+          <ol class="bridge reveal">
+            <li><span class="mono">Forschung</span><strong>Fraunhofer IAO</strong></li>
+            <li><span class="mono">Betrieb</span><strong>Enterprise-IT</strong></li>
+            <li><span class="mono">Heute</span><strong>Todorotech</strong></li>
+          </ol>
+
+          <a class="link-arrow reveal" href="https://www.linkedin.com/in/oliver-todorovic-526699aa" target="_blank" rel="noopener">Vernetzen Sie sich auf LinkedIn <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 KONTAKT ──────────────────────────────────────── -->
+    <section class="section contact" id="contact" data-phase="Ergebnis">
+      <div class="wrap">
+        <p class="kicker mono reveal">05 — Kontakt</p>
+        <h2 class="huge reveal">Lassen Sie uns<br>zusammenarbeiten.</h2>
+        <p class="lead reveal">Senden Sie mir eine Nachricht für ein unverbindliches Erstgespräch oder Anfragen zu Workshops.</p>
+        <div class="cta-row reveal">
+          <a class="btn btn-primary btn-lg" href="mailto:info@todorotech.de?subject=Anfrage%20Erstgespr%C3%A4ch">info@todorotech.de</a>
+          <a class="btn btn-ghost btn-lg" href="https://www.linkedin.com/in/oliver-todorovic-526699aa" target="_blank" rel="noopener">LinkedIn</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>© <span data-year>2026</span> Todorotech. Alle Rechte vorbehalten.</span>
+      <span><a href="impressum.html">Impressum &amp; Datenschutz</a> · <a href="https://www.linkedin.com/in/oliver-todorovic-526699aa" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>

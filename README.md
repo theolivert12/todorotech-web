@@ -1,0 +1,320 @@
+# todorotech.de – Website
+
+Neue Version der Website von **Todorotech** (Oliver Todorovic) mit einem Scroll-Design:
+Ein Liniengraph im Hintergrund verwandelt sich beim Scrollen, vom chaotischen
+**Ist-Prozess** bis zur Linie, die am Ende mit dem **Soll-Prozess** zusammenfällt.
+Gleichzeitig wechselt das Farbthema von Sektion zu Sektion.
+
+Die Website besteht nur aus HTML, CSS und JavaScript. Sie braucht kein Framework,
+keinen Build-Schritt und keine externen Server: Schriften und Skripte liegen alle
+im Repo. Bei jedem Push auf `main` wird sie per GitHub Actions automatisch veröffentlicht.
+
+---
+
+## Inhalt
+
+1. [Was ist neu?](#1-was-ist-neu)
+2. [Ordnerstruktur](#2-ordnerstruktur)
+3. [Schnellstart: Was du jetzt tun musst](#3-schnellstart-was-du-jetzt-tun-musst)
+4. [Variante A: GitHub Pages (empfohlen)](#4-variante-a-github-pages-empfohlen)
+5. [Variante B: Bisheriger Webhoster per FTP](#5-variante-b-bisheriger-webhoster-per-ftp)
+6. [Lokal ansehen](#6-lokal-ansehen)
+7. [Inhalte & Design ändern](#7-inhalte--design-ändern)
+8. [Rechtliches (bitte lesen)](#8-rechtliches-bitte-lesen)
+9. [Fehlerbehebung](#9-fehlerbehebung)
+
+---
+
+## 1. Was ist neu?
+
+| Bereich | Vorher | Jetzt |
+|---|---|---|
+| Design | Hell, statisch | 5 Farbphasen, die beim Scrollen fließend ineinander übergehen (hell → Navy → Weinrot → Papier → Markenrot) |
+| Grafik | Keine | Liniengraph „Ist vs. Soll“ im Hintergrund, der sich je Sektion verwandelt: Chaos → Prozessstufen mit Knoten 01–03 → Lernkurve → Wachstum → Ziel |
+| Details | – | Phasen-Anzeige unten links, mitlaufender Cursor mit Δ Ist/Soll, Mini-Graphen in jeder Karte, die sich beim Einblenden zeichnen |
+| Logo | Bilddatei mit weißem Hintergrund | Als Schrift umgesetzt („Todo“ + rotes „rotech.“), passt sich jeder Hintergrundfarbe an |
+| Technik | Tailwind über CDN (lädt Code von fremdem Server) | Eigenes CSS und lokale Schriften (Space Grotesk, Inter, JetBrains Mono) ohne externe Anfragen |
+| SEO | Titel | Zusätzlich Meta-Description, Open Graph, strukturierte Daten (schema.org), `sitemap.xml`, `robots.txt`, 404-Seite, Favicon |
+| Barrierefreiheit | – | „Zum Inhalt springen“-Link, Tastaturfokus, mobiles Menü mit ARIA, `prefers-reduced-motion` (ruhige Variante ohne Animation) |
+| Deployment | Manuell | Automatisch per GitHub Actions |
+
+Die Texte wurden von der bisherigen Seite übernommen. Neu sind nur die Überschrift
+in „Über mich“ („Wissenschaftliche Methodik trifft pragmatische Umsetzung.“),
+die Zeitleiste Forschung → Betrieb → Heute und die kleinen Schlagwort-Tags.
+
+---
+
+## 2. Ordnerstruktur
+
+```
+todorotech/
+├── README.md                     ← diese Anleitung
+├── .github/
+│   └── workflows/
+│       ├── deploy-pages.yml      ← automatisches Deployment auf GitHub Pages
+│       └── deploy-ftp.yml        ← alternativ: Deployment auf deinen Webhoster
+└── public/                       ← NUR dieser Ordner wird veröffentlicht
+    ├── index.html                ← Startseite
+    ├── impressum.html            ← Impressum & Datenschutz
+    ├── 404.html                  ← Fehlerseite
+    ├── CNAME                     ← Domain für GitHub Pages
+    ├── .nojekyll                 ← sagt GitHub: Dateien 1:1 ausliefern
+    ├── robots.txt
+    ├── sitemap.xml
+    └── assets/
+        ├── css/style.css         ← gesamtes Design
+        ├── js/main.js            ← Scroll-Effekte & Liniengraph
+        ├── fonts/                ← lokale Schriften (woff2)
+        └── img/
+            ├── favicon.svg
+            └── portrait.png      ← ⚠️ musst du selbst hineinkopieren (siehe unten)
+```
+
+---
+
+## 3. Schnellstart: Was du jetzt tun musst
+
+### Schritt 1: Porträt einfügen ⚠️
+
+Dein Foto liegt aktuell als `input_file_1.png` auf deinem Webspace. Kopiere es nach
+
+```
+public/assets/img/portrait.png
+```
+
+Danach kannst du `public/assets/img/HIER-BILDER-ABLEGEN.txt` löschen.
+
+> Tipp: Das Bild ist 1024 × 1024 px groß. Auf <https://squoosh.app> kannst du es als
+> WebP mit ~600 px speichern (spart ~80 % Ladezeit). Dann in `index.html` den
+> Dateinamen auf `portrait.webp` ändern.
+
+### Schritt 2: GitHub-Repository anlegen
+
+1. Auf <https://github.com/new> ein neues Repository anlegen, z. B. `todorotech-website`.
+   - Für **GitHub Pages im kostenlosen Plan** muss das Repo **Public** sein.
+     Mit GitHub Pro geht auch Private.
+   - **Kein** README, keine .gitignore anhaken, beides ist schon vorhanden.
+2. Im entpackten Projektordner im Terminal:
+
+```bash
+cd todorotech
+git init
+git add .
+git commit -m "Neues Design mit Scroll-Liniengraph"
+git branch -M main
+git remote add origin https://github.com/DEIN-NAME/todorotech-website.git
+git push -u origin main
+```
+
+> Ohne Terminal: Installiere **GitHub Desktop** (<https://desktop.github.com>), dann
+> *File → Add local repository* → Ordner wählen → *Publish repository*.
+> Oder im Browser auf GitHub: *Add file → Upload files* und den gesamten Inhalt hineinziehen.
+> **Achtung:** Der Ordner `.github` ist versteckt. Auf dem Mac blendest du ihn im Finder mit `Cmd + Shift + .` ein.
+
+### Schritt 3: Deployment-Ziel wählen
+
+Du hast zwei Möglichkeiten. Beide Workflows sind schon fertig im Repo, es läuft aber
+immer nur einer:
+
+| | **A: GitHub Pages** | **B: Bisheriger Webhoster** |
+|---|---|---|
+| Kosten | kostenlos | wie bisher |
+| HTTPS | automatisch | wie bisher |
+| Was du tun musst | DNS-Einträge bei deinem Domain-Anbieter ändern | FTP-Zugangsdaten als Secrets in GitHub hinterlegen |
+| Server-Standort | GitHub / Microsoft (USA, weltweites CDN) | wie bisher (vermutlich Deutschland) |
+| Aktivieren | Standard, nichts einstellen | Variable `DEPLOY_TARGET = ftp` setzen |
+
+**Empfehlung:** Wenn dir ein deutscher Serverstandort wichtig ist oder dein Hoster
+ohnehin bezahlt ist, nimm **B**. Sonst ist **A** die einfachste und robusteste Lösung.
+
+---
+
+## 4. Variante A: GitHub Pages (empfohlen)
+
+### 4.1 Pages aktivieren
+
+1. Im Repo: **Settings → Pages**
+2. Unter **Build and deployment → Source** wählst du **GitHub Actions**.
+3. Unter **Actions** (oben im Repo) sollte jetzt „Deploy → GitHub Pages“ laufen.
+   Falls nicht: *Actions → Deploy → GitHub Pages → Run workflow*.
+4. Nach ~1 Minute ist die Seite unter `https://DEIN-NAME.github.io/todorotech-website/`
+   erreichbar. Zum Testen bitte die Domain aus 4.2 verwenden, weil Pfade wie `/404.html`
+   unter der Unteradresse nicht ganz stimmen.
+
+### 4.2 Eigene Domain todorotech.de verbinden
+
+**a) Domain bei GitHub verifizieren** (schützt vor Domain-Übernahme):
+GitHub → dein Profilbild → **Settings → Pages → Add a domain** → `todorotech.de` eintragen.
+GitHub zeigt einen **TXT-Eintrag**, den du beim Domain-Anbieter anlegst. Danach auf *Verify* klicken.
+
+**b) DNS-Einträge bei deinem Domain-Anbieter ändern** (z. B. IONOS, Strato, All-Inkl, Netcup …):
+
+Lösche die bisherigen **A**- und **AAAA**-Einträge für `@` (bzw. `todorotech.de`) und `www`
+und lege diese an:
+
+| Typ | Name / Host | Wert |
+|---|---|---|
+| A | @ | `185.199.108.153` |
+| A | @ | `185.199.109.153` |
+| A | @ | `185.199.110.153` |
+| A | @ | `185.199.111.153` |
+| AAAA | @ | `2606:50c0:8000::153` |
+| AAAA | @ | `2606:50c0:8001::153` |
+| AAAA | @ | `2606:50c0:8002::153` |
+| AAAA | @ | `2606:50c0:8003::153` |
+| CNAME | www | `DEIN-NAME.github.io` |
+
+> ⚠️ **MX-Einträge NICHT anfassen!** Die sind für deine E-Mail `info@todorotech.de`
+> zuständig. Wenn du dort etwas änderst, kommen keine Mails mehr an.
+
+**c) Domain im Repo eintragen:** Repo → **Settings → Pages → Custom domain** →
+`todorotech.de` → *Save*. Nach erfolgreichem DNS-Check setzt du den Haken bei
+**Enforce HTTPS**. Das kann wegen DNS-Laufzeit bis zu 24 Stunden dauern.
+
+> Die Datei `public/CNAME` enthält bereits `todorotech.de`. Beim Deployment über
+> GitHub Actions zählt allerdings nur die Einstellung aus Schritt c.
+
+**d) Alten Hoster:** Erst kündigen, wenn die neue Seite unter todorotech.de mit HTTPS
+läuft und deine E-Mail weiter funktioniert. E-Mail hängt oft am Hosting-Paket.
+
+### 4.3 Ab jetzt
+
+Jede Änderung, die du auf `main` pushst, ist nach ~1 Minute live.
+
+---
+
+## 5. Variante B: Bisheriger Webhoster per FTP
+
+### 5.1 Zugangsdaten besorgen
+
+Im Kundenbereich deines Hosters findest du unter „FTP-Zugänge“:
+
+- **Server**, z. B. `ftp.todorotech.de` oder `w0123456.kasserver.com`
+- **Benutzername**
+- **Passwort**
+- **Zielordner**, in dem die aktuelle `index.html` liegt, z. B. `./` oder `./todorotech.de/`
+
+> Tipp: Lege beim Hoster einen **eigenen FTP-Benutzer nur für GitHub** an, der nur auf
+> den Website-Ordner zugreifen darf.
+
+### 5.2 In GitHub hinterlegen
+
+Repo → **Settings → Secrets and variables → Actions**
+
+Tab **Secrets** → *New repository secret* (dreimal):
+
+| Name | Wert |
+|---|---|
+| `FTP_SERVER` | dein FTP-Server |
+| `FTP_USERNAME` | dein FTP-Benutzer |
+| `FTP_PASSWORD` | dein FTP-Passwort |
+
+Tab **Variables** → *New repository variable*:
+
+| Name | Wert |
+|---|---|
+| `DEPLOY_TARGET` | `ftp` |
+| `FTP_SERVER_DIR` | Zielordner mit `/` am Ende, z. B. `./` oder `./todorotech.de/` (optional, Standard `./`) |
+
+Damit ist der GitHub-Pages-Workflow automatisch aus und der FTP-Workflow an.
+
+### 5.3 Erster Lauf
+
+*Actions → Deploy → Webhoster (FTP) → Run workflow*. Der erste Lauf überträgt alles,
+danach nur noch geänderte Dateien.
+
+- Kann dein Hoster kein FTPS, stellst du in `.github/workflows/deploy-ftp.yml`
+  `protocol: ftps` auf `protocol: ftp` um. Dann wird das Passwort aber unverschlüsselt übertragen.
+- Die alten Dateien `input_file_0.png` und `input_file_1.png` bleiben auf dem Server liegen
+  und stören nicht. Du kannst sie per FTP löschen, sobald alles läuft.
+
+---
+
+## 6. Lokal ansehen
+
+Am einfachsten öffnest du `public/index.html` per Doppelklick im Browser.
+
+Ganz realistisch, mit lokalem Server:
+
+```bash
+cd public
+python3 -m http.server 8080
+# → http://localhost:8080
+```
+
+---
+
+## 7. Inhalte & Design ändern
+
+### Texte
+Alle Texte stehen direkt in `public/index.html`. Die Sektionen sind mit Kommentaren
+markiert (`<!-- 02 LEISTUNGEN -->` usw.).
+
+### Farben je Scroll-Phase
+In `public/assets/js/main.js` ganz oben, Konstante `THEMES`. Jede Zeile ist eine Sektion:
+
+```js
+{ bg: "#0B1120", fg: "#F1F5F9", muted: "#94A3B8", card: "#111A2E", line: "rgba(...)",
+  accent: "#FB3B63", onAccent: "#FFFFFF", mark: "#FB3B63", chart: 0.55, fade: 0.55 }
+```
+
+| Schlüssel | Bedeutung |
+|---|---|
+| `bg` / `fg` | Hintergrund / Textfarbe |
+| `muted` | Fließtext, Nebeninfos |
+| `card` | Hintergrund der Karten |
+| `accent` | Linie, Buttons, Hervorhebungen |
+| `onAccent` | Textfarbe auf Buttons |
+| `mark` | Farbe von „rotech.“ im Logo |
+| `chart` | Deckkraft des Hintergrund-Graphen (0–1) |
+| `fade` | Wie stark der Graph links hinter dem Text ausgeblendet wird (0–1) |
+
+### Form des Graphen je Phase
+Ebenfalls in `main.js`, Konstante `SHAPES`: fünf Funktionen, die für `x` von 0 bis 1
+eine Höhe `y` von 0 bis 1 liefern.
+
+### Neue Sektion hinzufügen
+1. In `index.html` einen neuen `<section class="section" id="..." data-phase="Name">` einfügen.
+2. In `THEMES` **und** `SHAPES` an derselben Position einen Eintrag ergänzen.
+3. In der Phasen-Anzeige (`<span class="hud-sep">/ 05</span>`) die Gesamtzahl anpassen.
+
+### Schriften
+Liegen in `public/assets/fonts/` und werden in `style.css` oben per `@font-face` eingebunden.
+
+---
+
+## 8. Rechtliches (bitte lesen)
+
+*Hinweis: Das hier ist keine Rechtsberatung. Lass die Texte im Zweifel prüfen, etwa mit
+einem Generator wie eRecht24 oder durch eine Anwältin bzw. einen Anwalt.*
+
+- **§ 5 TMG → § 5 DDG:** Das Telemediengesetz wurde im Mai 2024 durch das
+  Digitale-Dienste-Gesetz ersetzt. Im neuen Impressum steht deshalb bereits
+  „Angaben gemäß § 5 DDG“.
+- **Keine externen Ressourcen mehr:** Die alte Seite lud Tailwind von `cdn.tailwindcss.com`.
+  Dabei geht die IP-Adresse der Besucher an einen Drittserver. Die neue Seite lädt alles
+  vom eigenen Server, setzt keine Cookies und verwendet kein Tracking. Das kannst du
+  in der Datenschutzerklärung so festhalten.
+- **Bei Variante A (GitHub Pages)** musst du Abschnitt *2. Hosting* in `impressum.html` anpassen:
+  Hoster ist dann die **GitHub Inc.** (USA). Beim Aufruf verarbeitet GitHub technisch die
+  IP-Adresse der Besucher. Nenne GitHub als Hoster, als Rechtsgrundlage Art. 6 Abs. 1 lit. f DSGVO
+  und für die Datenübermittlung in die USA das EU-US Data Privacy Framework.
+  Im Code ist die Stelle mit einem Kommentar markiert.
+- **Bei Variante B** bleibt der Hosting-Abschnitt wie bisher.
+
+---
+
+## 9. Fehlerbehebung
+
+| Problem | Lösung |
+|---|---|
+| Actions-Tab zeigt rotes ❌ | Auf den Lauf klicken → roten Schritt aufklappen → Fehlermeldung lesen |
+| „Pflichtdateien prüfen“ schlägt fehl | Eine Datei in `public/` fehlt oder ist umbenannt |
+| Warnung „portrait.png fehlt“ | Schritt 1 aus dem Schnellstart nachholen |
+| Pages-Deploy: „Get Pages site failed“ | Settings → Pages → Source auf **GitHub Actions** stellen |
+| Seite zeigt noch das alte Design | Browser-Cache leeren (`Strg + F5` bzw. `Cmd + Shift + R`), DNS braucht bis zu 24 h |
+| „Enforce HTTPS“ ist ausgegraut | DNS-Einträge noch nicht überall angekommen, später erneut versuchen |
+| FTP: „Login authentication failed“ | Secrets prüfen, auch auf Leerzeichen am Ende |
+| FTP: Dateien landen im falschen Ordner | `FTP_SERVER_DIR` korrigieren (muss mit `/` enden) |
+| E-Mails kommen nicht mehr an | MX-Einträge beim Domain-Anbieter wurden verändert → wiederherstellen |
+| Animation zu unruhig | Im Betriebssystem „Bewegung reduzieren“ aktivieren, dann zeigt die Seite die ruhige Variante. Alternativ `chart`-Werte in `THEMES` verringern |

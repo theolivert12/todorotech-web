@@ -1,0 +1,8 @@
+Lege hier dein Porträt ab:
+
+  portrait.png   (bisher: input_file_1.png auf deinem Webspace)
+
+Optional: logo.png (bisher input_file_0.png) – wird aktuell nicht gebraucht,
+weil das Logo jetzt als Schrift umgesetzt ist.
+
+Diese Textdatei kannst du danach löschen.

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KI-gestütztes Geschäftsprozessmanagement – Whitepaper | Todorotech</title>
+  <meta name="description" content="Vom Prozessmodell zur Automatisierung – wie Unternehmen ARIS, BIC und Large Language Models sinnvoll verbinden">
+  <link rel="canonical" href="https://todorotech.de/wissen/ki-geschaeftsprozessmanagement.html">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="KI-gestütztes Geschäftsprozessmanagement – Todorotech">
+  <meta property="og:description" content="Vom Prozessmodell zur Automatisierung – wie Unternehmen ARIS, BIC und Large Language Models sinnvoll verbinden">
+  <meta property="og:url" content="https://todorotech.de/wissen/ki-geschaeftsprozessmanagement.html">
+  <meta property="og:image" content="https://todorotech.de/assets/img/portrait-navy.jpg">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "KI-gestütztes Geschäftsprozessmanagement", "description": "Vom Prozessmodell zur Automatisierung – wie Unternehmen ARIS, BIC und Large Language Models sinnvoll verbinden", "inLanguage": "de", "author": {"@type": "Person", "name": "Oliver Todorovic", "url": "https://todorotech.de", "sameAs": ["https://www.linkedin.com/in/oliver-todorovic-526699aa"]}, "publisher": {"@type": "Organization", "name": "Todorotech", "url": "https://todorotech.de"}, "datePublished": "2026-12-19", "mainEntityOfPage": "https://todorotech.de/wissen/ki-geschaeftsprozessmanagement.html"}</script>
+</head>
+<body class="subpage">
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a href="/" class="wordmark" aria-label="Todorotech – zur Startseite"><span class="wm-a">Todo</span><span class="wm-b">rotech</span><span class="wm-dot">.</span></a>
+      <nav class="nav nav-static" aria-label="Hauptnavigation">
+        <a href="/#services">Leistungen</a>
+        <a href="/#workshops">Workshops</a>
+        <a href="/#wissen">Wissen</a>
+        <a href="/#contact">Kontakt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="sub">
+    <section class="sub-hero">
+      <div class="wrap">
+        <a class="back" href="/">← Startseite</a>
+        <p class="kicker mono">Whitepaper 01</p>
+        <h1>KI-gestütztes Geschäftsprozessmanagement</h1>
+        <p class="lead">Vom Prozessmodell zur Automatisierung – wie Unternehmen ARIS, BIC und Large Language Models sinnvoll verbinden</p>
+      </div>
+    </section>
+    <div class="wrap sub-grid">
+      <article class="prose">
+<h2>Auf einen Blick</h2>
+<p>Viele Unternehmen besitzen umfangreiche Prozesslandkarten in ARIS, BIC oder vergleichbaren Werkzeugen. In der Praxis werden diese Modelle oft als Dokumentation gepflegt, aber selten als Steuerungsinstrument genutzt. Gleichzeitig entstehen in Fachbereichen erste KI-Experimente, die mit der dokumentierten Prozesswelt kaum verbunden sind.</p>
+<p>Dieses Whitepaper zeigt, wie beides zusammenkommt. <strong>Prozessmodelle werden zur Landkarte für KI-Einsatz, und KI beschleunigt die Arbeit an den Modellen selbst.</strong></p>
+<div class="keypoints">
+<ul>
+<li><strong>Wo KI im BPM-Lebenszyklus konkret hilft:</strong> von der Prozesserhebung bis zum Monitoring</li>
+<li><strong>Ein einfaches Raster,</strong> um Automatisierungspotenziale realistisch zu bewerten</li>
+<li><strong>Ein Vorgehensmodell in fünf Schritten,</strong> das mit vorhandenen Modellen startet</li>
+<li><strong>Governance:</strong> Was die EU-KI-Verordnung für Prozessverantwortliche bedeutet</li>
+</ul>
+</div>
+<h2>1. Ausgangslage: Modelle, die niemand nutzt</h2>
+<p>Prozessmanagement-Initiativen starten meist mit einem klaren Ziel: Transparenz schaffen, Verantwortlichkeiten klären, Audits bestehen. Nach der ersten Modellierungswelle verlieren die Modelle jedoch häufig an Aktualität. Die Gründe ähneln sich:</p>
+<ul>
+<li><strong>Hoher Pflegeaufwand.</strong> Jede organisatorische Änderung erfordert manuelle Anpassungen in Modellen, Rollenbeschreibungen und Dokumenten.</li>
+<li><strong>Fehlende Verbindung zur IT.</strong> Modelle beschreiben das Soll, die Systeme bilden ein anderes Ist ab. Die Lücke wird erst sichtbar, wenn etwas schiefgeht.</li>
+<li><strong>Geringe Nutzung im Alltag.</strong> Mitarbeitende greifen auf E-Mails, Excel und Erfahrungswissen zurück statt auf das Prozessportal.</li>
+</ul>
+<p>Genau hier setzt KI an: nicht als Ersatz für sauberes Prozessmanagement, sondern als Werkzeug, das den Aufwand senkt und Modelle wieder relevant macht.</p>
+<h2>2. Wo KI im BPM-Lebenszyklus ansetzt</h2>
+<p>Der klassische BPM-Zyklus aus Erhebung, Modellierung, Analyse, Umsetzung und Überwachung bietet in jeder Phase konkrete Ansatzpunkte:</p>
+<table>
+<thead>
+<tr>
+<th scope="col">Phase</th>
+<th scope="col">Typische Aufgabe</th>
+<th scope="col">Möglicher KI-Beitrag</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Erhebung</td>
+<td>Interviews, Workshops, Dokumentensichtung</td>
+<td>Transkripte zusammenfassen, Prozessschritte und Rollen extrahieren, Lücken und Widersprüche markieren</td>
+</tr>
+<tr>
+<td>Modellierung</td>
+<td>BPMN- oder EPK-Modelle erstellen</td>
+<td>Modellentwürfe aus Textbeschreibungen vorschlagen, Modellierungskonventionen prüfen, Bezeichnungen vereinheitlichen</td>
+</tr>
+<tr>
+<td>Analyse</td>
+<td>Schwachstellen und Medienbrüche finden</td>
+<td>Modelle und Ereignisdaten auf Wartezeiten, Schleifen und manuelle Übergaben untersuchen</td>
+</tr>
+<tr>
+<td>Umsetzung</td>
+<td>Arbeitsanweisungen, Schulungsunterlagen</td>
+<td>Dokumentation aus dem Modell generieren und zielgruppengerecht aufbereiten</td>
+</tr>
+<tr>
+<td>Überwachung</td>
+<td>Kennzahlen, Abweichungen</td>
+<td>Abweichungen zwischen Modell und tatsächlichem Ablauf erkennen und erklären</td>
+</tr>
+</tbody>
+</table>
+<p>Der wichtigste Grundsatz dabei: <strong>Die KI liefert Entwürfe, der Mensch entscheidet.</strong> Prozessmodelle sind verbindliche Vorgaben. Jeder KI-Vorschlag durchläuft deshalb eine fachliche Prüfung durch die Prozessverantwortlichen.</p>
+<h2>3. Large Language Models als Modellierungs-Assistenz</h2>
+<p>Sprachmodelle eignen sich besonders für die textlastigen Teile des Prozessmanagements. In der Praxis haben sich drei Einsatzmuster bewährt:</p>
+<p><strong>Vom Gespräch zum Modellentwurf.</strong> Aus dem Transkript eines Prozessinterviews erzeugt das Sprachmodell eine strukturierte Liste von Aktivitäten, Rollen, Ereignissen und Entscheidungspunkten. Diese Liste dient als Grundlage für das Modell in ARIS oder BIC. Die eigentliche Modellierung bleibt im Werkzeug, aber der Weg dorthin wird deutlich kürzer.</p>
+<p><strong>Qualitätsprüfung nach Konventionen.</strong> Viele Unternehmen haben Modellierungsrichtlinien, etwa für Bezeichnungen nach dem Muster „Substantiv + Verb“, für zulässige Objekttypen oder für Detaillierungsebenen. Ein Sprachmodell kann exportierte Modelle gegen diese Regeln prüfen und Verstöße mit Verbesserungsvorschlägen auflisten.</p>
+<p><strong>Dokumentation auf Knopfdruck.</strong> Aus einem freigegebenen Modell entstehen Arbeitsanweisungen, Checklisten oder Einarbeitungsunterlagen in verständlicher Sprache. Ändert sich das Modell, lässt sich die Dokumentation neu erzeugen.</p>
+<div class="callout">
+<p><strong>Grenzen kennen.</strong> Sprachmodelle können plausibel klingende, aber falsche Inhalte erzeugen. Sie kennen interne Begriffe und Ausnahmen nicht, solange man sie ihnen nicht mitgibt. Und vertrauliche Prozessinformationen gehören nur in Systeme, deren Datenverarbeitung geklärt ist. Ein verbindlicher Review-Schritt und eine klare Datenrichtlinie sind daher Pflicht.</p>
+</div>
+<h2>4. Automatisierungspotenziale realistisch bewerten</h2>
+<p>Nicht jeder Prozessschritt eignet sich für KI. Für eine erste Einschätzung hat sich ein Raster mit zwei Fragen bewährt: <em>Wie regelhaft ist der Schritt?</em> und <em>Wie strukturiert sind die Eingangsdaten?</em></p>
+<table>
+<thead>
+<tr>
+<th scope="col"></th>
+<th scope="col">Strukturierte Daten</th>
+<th scope="col">Unstrukturierte Daten (Texte, E-Mails, Dokumente)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Klare Regeln</strong></td>
+<td>Klassische Automatisierung (Workflow, Schnittstellen, RPA)</td>
+<td>KI zur Datenextraktion, danach regelbasierte Verarbeitung</td>
+</tr>
+<tr>
+<td><strong>Ermessen nötig</strong></td>
+<td>Entscheidungsunterstützung mit Kennzahlen, Mensch entscheidet</td>
+<td>KI als Assistenz mit Vorschlag und Begründung, Mensch entscheidet</td>
+</tr>
+</tbody>
+</table>
+<p>Der größte Hebel liegt oft im rechten oberen Feld: Eingehende Dokumente wie Rechnungen, Anfragen oder Lieferscheine werden per KI ausgelesen und anschließend in einem klar definierten Prozess weiterverarbeitet. Das ist gut messbar, gut kontrollierbar und schnell umsetzbar.</p>
+<h2>5. Vorgehensmodell in fünf Schritten</h2>
+<ol>
+<li><strong>Prozesslandkarte als Ausgangspunkt.</strong> Vorhandene Modelle sichten und Prozesse mit hohem Volumen, vielen manuellen Übergaben oder hohem Textanteil markieren.</li>
+<li><strong>Use Cases priorisieren.</strong> Kandidaten mit dem Raster aus Kapitel 4 bewerten und nach Nutzen, Machbarkeit und Risiko sortieren. Zwei bis drei Pilotkandidaten auswählen.</li>
+<li><strong>Soll-Prozess mit KI-Schritt modellieren.</strong> Den KI-Schritt ausdrücklich im Modell abbilden: Eingaben, Ausgaben, Prüfschritt und Verantwortliche. So wird KI Teil der dokumentierten Prozesswelt statt einer Insellösung.</li>
+<li><strong>Pilotieren und messen.</strong> Vorher Kennzahlen festlegen, etwa Durchlaufzeit, Fehlerquote oder Bearbeitungsaufwand, und den Pilot mit echten Fällen, aber begrenztem Umfang betreiben.</li>
+<li><strong>Verankern.</strong> Erfolgreiche Piloten in den Regelbetrieb überführen: Modell aktualisieren, Rollen schulen, Betrieb und Monitoring klären.</li>
+</ol>
+<h2>6. Governance und EU-KI-Verordnung</h2>
+<p>Mit der EU-KI-Verordnung (Verordnung (EU) 2024/1689) gibt es einen verbindlichen Rahmen für den Einsatz von KI. Für Prozessverantwortliche sind vor allem drei Punkte relevant:</p>
+<ul>
+<li><strong>KI-Kompetenz (Art. 4).</strong> Unternehmen, die KI-Systeme einsetzen, müssen Maßnahmen ergreifen, um die KI-Kompetenz ihres Personals zu fördern. Seit der Änderung durch die sogenannte Omnibus-Verordnung (EU) 2026/1744, in Kraft seit dem 27. Juli 2026, ist ausdrücklich geregelt, dass dabei kein bestimmtes Kompetenzniveau garantiert werden muss.</li>
+<li><strong>Risikoeinstufung.</strong> Ob ein Anwendungsfall als Hochrisiko-KI gilt, hängt vom Einsatzzweck ab, etwa bei Personalentscheidungen oder kritischer Infrastruktur. Die Pflichten für Hochrisiko-Systeme nach Anhang III gelten nach der Omnibus-Änderung ab dem 2. Dezember 2027.</li>
+<li><strong>Dokumentation.</strong> Ein Prozessmodell, das den KI-Schritt mit Eingaben, Prüfungen und Verantwortlichen beschreibt, ist eine gute Grundlage für die nötige Transparenz.</li>
+</ul>
+<p class="small">Hinweis: Diese Darstellung ist eine allgemeine Information und ersetzt keine Rechtsberatung. Maßgeblich ist der jeweils aktuelle Verordnungstext.</p>
+
+<h2>Checkliste für den Start</h2>
+<div class="checklist">
+<ul>
+<li>Gibt es eine aktuelle Prozesslandkarte, und wer ist für die Prozesse verantwortlich?</li>
+<li>Welche Prozesse haben hohes Volumen und viel manuelle Text- oder Dokumentenarbeit?</li>
+<li>Sind Modellierungskonventionen schriftlich festgelegt?</li>
+<li>Welche KI-Werkzeuge dürfen mit welchen Daten genutzt werden?</li>
+<li>Wer prüft KI-Ergebnisse fachlich, bevor sie wirksam werden?</li>
+<li>Mit welchen Kennzahlen messen wir den Erfolg eines Piloten?</li>
+</ul>
+</div>
+<div class="author-box">
+  <p><strong>Über den Autor:</strong> Oliver Todorovic berät mit Todorotech Unternehmen an der Schnittstelle von Geschäftsprozessmanagement, KI und Logistik. Er verbindet Erfahrung aus der angewandten Forschung (u.&nbsp;a. Fraunhofer IAO) mit mehrjähriger Praxis im Enterprise-IT-Betrieb. <a href="/#about">Mehr über Oliver Todorovic</a></p>
+  <p class="small">Stand: Dezember 2026. Allgemeine Information, keine individuelle Beratung und keine Rechtsberatung.</p>
+</div>
+      </article>
+      <aside class="sub-aside">
+        <div class="cta-box">
+          <p class="kicker mono">Erstgespräch</p>
+          <h2>Thema in Ihrem Unternehmen angehen?</h2>
+          <p>Kostenlos und unverbindlich, ca. 30 Minuten per Video oder Telefon.</p>
+          <a class="btn btn-primary" href="mailto:info@todorotech.de?subject=Anfrage%20Erstgespr%C3%A4ch&body=Hallo%20Herr%20Todorovic%2C%0A%0AUnternehmen%3A%20%0AThema%20%2F%20Anliegen%3A%20%0AGew%C3%BCnschtes%20Format%20(Beratung%20%2F%20Workshop)%3A%20%0AM%C3%B6gliche%20Termine%3A%20%0A%0AViele%20Gr%C3%BC%C3%9Fe">Anfrage vorbereiten</a>
+          <a class="link-arrow" href="/#contact">So läuft das Erstgespräch ab <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="side-box">
+          <p class="kicker mono">Whitepaper 01 · PDF</p>
+          <p>Dieses Whitepaper gibt es auch als gestaltetes PDF zum Weitergeben und Ausdrucken.</p>
+          <a class="btn btn-ghost" href="/downloads/whitepaper-ki-geschaeftsprozessmanagement.pdf" target="_blank" rel="noopener">PDF herunterladen</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>© 2026 Todorotech · Oliver Todorovic · Bad Schönborn</span>
+      <span><a href="/impressum.html">Impressum &amp; Datenschutz</a> · <a href="https://www.linkedin.com/in/oliver-todorovic-526699aa" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+</body>
+</html>

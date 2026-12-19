@@ -29,6 +29,7 @@ im Repo. Bei jedem Push auf `main` wird sie per GitHub Actions automatisch verö
 8. [Rechtliches (bitte lesen)](#8-rechtliches-bitte-lesen)
 9. [Fehlerbehebung](#9-fehlerbehebung)
 10. [Whitepapers & Schulungsangebot](#10-whitepapers--schulungsangebot)
+11. [Unterseiten, Kontakt & Auffindbarkeit](#11-unterseiten-kontakt--auffindbarkeit)
 
 ---
 
@@ -355,3 +356,29 @@ Die PowerPoint-Datei kannst du direkt in PowerPoint bearbeiten. Danach exportier
 
 > **Bitte prüfen:** Agenden, Zielgruppen und Ergebnisse in den Workshops sind Vorschläge.
 > Passe sie an dein tatsächliches Angebot an. Die Rechtsangaben zur EU-KI-Verordnung haben den Stand Dezember 2026.
+
+---
+
+## 11. Unterseiten, Kontakt & Auffindbarkeit
+
+### Unterseiten
+| Seite | Quelle |
+|---|---|
+| `public/wissen/*.html`: die drei Whitepapers als Webseiten (für Google besser lesbar als PDFs) | `materials/whitepaper/*.md` |
+| `public/workshops/*.html`: Detailseiten der beiden Workshops | `materials/seiten/workshop-*.md` |
+
+Nach einer Textänderung erzeugst du die Seiten neu mit `pip install markdown && python3 materials/seiten/build_pages.py`.
+
+### Kontakt: optionaler Buchungslink
+In `public/index.html` (Abschnitt Kontakt) steht ein versteckter Button
+`<a class="btn btn-ghost btn-lg" id="booking" href="#" hidden>Termin direkt buchen</a>`.
+Trag bei `href` den Link deiner Buchungsseite ein, z. B. Microsoft Bookings, und lösche `hidden`.
+**Wichtig:** Dann den Dienst in der Datenschutzerklärung ergänzen.
+
+Die Angaben „kostenlos & unverbindlich · ca. 30 Minuten · Video oder Telefon“ bitte prüfen, ob sie zu deinem Angebot passen.
+
+### Auffindbarkeit – das musst du selbst erledigen (je ~10 Minuten)
+1. **Google Search Console:** <https://search.google.com/search-console>, Property `todorotech.de` anlegen und per TXT-Eintrag bestätigen. Danach unter *Sitemaps* `https://todorotech.de/sitemap.xml` einreichen.
+2. **Google Unternehmensprofil:** <https://business.google.com>, Todorotech mit Servicegebiet Karlsruhe, Heidelberg, Rhein-Neckar anlegen. Die Adresse kannst du ausblenden.
+3. **Besucherstatistik ohne Cookies:** In Plesk unter *Hosting-Einstellungen → Webstatistiken* ein Tool (z. B. AWStats) aktivieren. Es wertet nur Server-Logs aus, auf der Website ist kein Code nötig. Prüfe, ob die Datenschutzerklärung die Server-Logfiles erwähnt.
+4. **LinkedIn:** Im Profil die Website verlinken und die Whitepapers als Beiträge teilen.

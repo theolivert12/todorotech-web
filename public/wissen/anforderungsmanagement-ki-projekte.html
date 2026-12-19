@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anforderungsmanagement für KI-Projekte – Whitepaper | Todorotech</title>
+  <meta name="description" content="Von der Idee zum belastbaren Pflichtenheft – wie Fachbereiche und IT gemeinsam funktionierende KI-Lösungen konzipieren">
+  <link rel="canonical" href="https://todorotech.de/wissen/anforderungsmanagement-ki-projekte.html">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Anforderungsmanagement für KI-Projekte – Todorotech">
+  <meta property="og:description" content="Von der Idee zum belastbaren Pflichtenheft – wie Fachbereiche und IT gemeinsam funktionierende KI-Lösungen konzipieren">
+  <meta property="og:url" content="https://todorotech.de/wissen/anforderungsmanagement-ki-projekte.html">
+  <meta property="og:image" content="https://todorotech.de/assets/img/portrait-navy.jpg">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Anforderungsmanagement für KI-Projekte", "description": "Von der Idee zum belastbaren Pflichtenheft – wie Fachbereiche und IT gemeinsam funktionierende KI-Lösungen konzipieren", "inLanguage": "de", "author": {"@type": "Person", "name": "Oliver Todorovic", "url": "https://todorotech.de", "sameAs": ["https://www.linkedin.com/in/oliver-todorovic-526699aa"]}, "publisher": {"@type": "Organization", "name": "Todorotech", "url": "https://todorotech.de"}, "datePublished": "2026-12-19", "mainEntityOfPage": "https://todorotech.de/wissen/anforderungsmanagement-ki-projekte.html"}</script>
+</head>
+<body class="subpage">
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a href="/" class="wordmark" aria-label="Todorotech – zur Startseite"><span class="wm-a">Todo</span><span class="wm-b">rotech</span><span class="wm-dot">.</span></a>
+      <nav class="nav nav-static" aria-label="Hauptnavigation">
+        <a href="/#services">Leistungen</a>
+        <a href="/#workshops">Workshops</a>
+        <a href="/#wissen">Wissen</a>
+        <a href="/#contact">Kontakt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="sub">
+    <section class="sub-hero">
+      <div class="wrap">
+        <a class="back" href="/">← Startseite</a>
+        <p class="kicker mono">Whitepaper 02</p>
+        <h1>Anforderungsmanagement für KI-Projekte</h1>
+        <p class="lead">Von der Idee zum belastbaren Pflichtenheft – wie Fachbereiche und IT gemeinsam funktionierende KI-Lösungen konzipieren</p>
+      </div>
+    </section>
+    <div class="wrap sub-grid">
+      <article class="prose">
+<h2>Auf einen Blick</h2>
+<p>KI-Projekte scheitern selten an der Technik. Häufiger fehlt ein gemeinsames Verständnis davon, was die Lösung leisten soll, mit welchen Daten sie arbeitet und woran man erkennt, dass sie gut genug ist. Klassisches Requirements Engineering bleibt dabei die Grundlage. Es muss aber um Fragen ergänzt werden, die bei herkömmlicher Software kaum eine Rolle spielen.</p>
+<div class="keypoints">
+<ul>
+<li><strong>Warum sich KI-Anforderungen</strong> grundlegend von klassischen Softwareanforderungen unterscheiden</li>
+<li><strong>Sieben Anforderungsdimensionen,</strong> die in jedes KI-Pflichtenheft gehören</li>
+<li><strong>Wie man messbare Akzeptanzkriterien</strong> für probabilistische Systeme formuliert</li>
+<li><strong>Eine Gliederung für das Pflichtenheft</strong> und die häufigsten Fehler</li>
+</ul>
+</div>
+<h2>1. Warum KI-Projekte anders sind</h2>
+<p>Klassische Software verhält sich deterministisch: Gleiche Eingabe, gleiches Ergebnis. Anforderungen lassen sich deshalb als eindeutige Regeln formulieren und mit Testfällen eindeutig prüfen. KI-Systeme funktionieren anders:</p>
+<ul>
+<li><strong>Ergebnisse sind wahrscheinlich, nicht sicher.</strong> Ein Klassifikator liegt in einem bestimmten Anteil der Fälle richtig. Ein Sprachmodell formuliert jede Antwort etwas anders. „Fehlerfrei“ ist kein sinnvolles Ziel, „ausreichend gut für den Zweck“ schon.</li>
+<li><strong>Die Daten sind Teil der Lösung.</strong> Qualität, Menge und Repräsentativität der Daten bestimmen das Ergebnis mindestens so stark wie der Algorithmus.</li>
+<li><strong>Das Verhalten kann sich ändern.</strong> Neue Modellversionen, veränderte Eingangsdaten oder geänderte Rahmenbedingungen beeinflussen die Qualität im laufenden Betrieb.</li>
+</ul>
+<p>Daraus folgt: Ein KI-Pflichtenheft beschreibt nicht nur Funktionen, sondern auch <strong>Qualitätsziele, Datenanforderungen und den Umgang mit Fehlern.</strong></p>
+<h2>2. Lastenheft und Pflichtenheft im KI-Kontext</h2>
+<p>Die bewährte Aufteilung bleibt sinnvoll. Im <strong>Lastenheft</strong> beschreibt der Fachbereich, <em>was</em> erreicht werden soll und <em>warum</em>. Im <strong>Pflichtenheft</strong> legt die IT oder der Dienstleister fest, <em>wie</em> die Anforderungen umgesetzt werden. Bei KI-Projekten verschiebt sich jedoch der Schwerpunkt:</p>
+<ul>
+<li>Der Fachbereich muss Beispiele liefern: typische Fälle, schwierige Fälle, Grenzfälle. Ohne diese Beispiele bleibt jede Anforderung abstrakt.</li>
+<li>Die IT muss früh Machbarkeit und Datenlage bewerten, oft bevor das Lastenheft fertig ist. Ein kurzer technischer Vorab-Test (Proof of Concept) gehört deshalb in die Anforderungsphase, nicht erst in die Umsetzung.</li>
+</ul>
+<h2>3. Sieben Anforderungsdimensionen</h2>
+<table>
+<thead>
+<tr>
+<th scope="col">Dimension</th>
+<th scope="col">Leitfrage</th>
+<th scope="col">Beispiel für eine Anforderung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Fachlicher Zweck</td>
+<td>Welche Entscheidung oder Tätigkeit wird unterstützt?</td>
+<td>„Das System schlägt für eingehende Anfragen eine Kategorie und eine zuständige Abteilung vor.“</td>
+</tr>
+<tr>
+<td>2. Daten</td>
+<td>Welche Daten stehen zur Verfügung, in welcher Qualität, mit welchen Rechten?</td>
+<td>„Für das Training stehen anonymisierte Anfragen aus 24 Monaten zur Verfügung.“</td>
+</tr>
+<tr>
+<td>3. Qualität</td>
+<td>Woran messen wir, ob das Ergebnis gut genug ist?</td>
+<td>„Die vorgeschlagene Kategorie ist in mindestens 90 % der Testfälle korrekt.“</td>
+</tr>
+<tr>
+<td>4. Mensch in der Schleife</td>
+<td>Wer prüft, wer entscheidet, wer korrigiert?</td>
+<td>„Jeder Vorschlag muss vor der Weiterleitung bestätigt oder geändert werden.“</td>
+</tr>
+<tr>
+<td>5. Integration &amp; Betrieb</td>
+<td>In welche Systeme und Abläufe wird die Lösung eingebettet?</td>
+<td>„Vorschläge erscheinen direkt im Ticketsystem; Antwortzeit unter 3 Sekunden.“</td>
+</tr>
+<tr>
+<td>6. Recht &amp; Compliance</td>
+<td>Welche Vorgaben gelten (Datenschutz, EU-KI-Verordnung, Mitbestimmung)?</td>
+<td>„Personenbezogene Daten verlassen nicht die EU; die Risikoeinstufung ist dokumentiert.“</td>
+</tr>
+<tr>
+<td>7. Wirtschaftlichkeit</td>
+<td>Welcher Nutzen rechtfertigt Aufwand und laufende Kosten?</td>
+<td>„Die manuelle Vorsortierung reduziert sich messbar; Kosten pro Vorgang sind ausgewiesen.“</td>
+</tr>
+</tbody>
+</table>
+<p class="small">Die Zahlen in der Spalte „Beispiel“ sind Platzhalter. Sie zeigen die Form einer guten Anforderung, keine Empfehlung für konkrete Zielwerte.</p>
+
+<h2>4. Akzeptanzkriterien für probabilistische Systeme</h2>
+<p>Das schwierigste und zugleich wichtigste Element ist die Frage: <em>Wann ist die Lösung abnahmereif?</em> Bewährt haben sich vier Regeln:</p>
+<p><strong>Gegen einen festen Testdatensatz messen.</strong> Fachbereich und IT stellen gemeinsam eine Sammlung realer, repräsentativer Fälle mit der jeweils richtigen Antwort zusammen. Dieser Datensatz wird vor Projektstart eingefroren und dient als Maßstab für die Abnahme.</p>
+<p><strong>Fehlerarten gewichten.</strong> Nicht jeder Fehler ist gleich teuer. Wird eine dringende Anfrage als „nicht dringend“ eingestuft, ist das meist schlimmer als umgekehrt. Akzeptanzkriterien sollten deshalb festlegen, welche Fehlerart wie häufig vorkommen darf.</p>
+<p><strong>Mit dem Status quo vergleichen.</strong> Die Frage ist nicht, ob die KI perfekt ist, sondern ob der Prozess mit KI besser ist als ohne. Eine Messung der heutigen Fehlerquote und Bearbeitungszeit ist daher Teil der Anforderungsanalyse.</p>
+<p><strong>Qualität im Betrieb überwachen.</strong> Abnahme ist kein einmaliges Ereignis. Das Pflichtenheft legt fest, wie die Qualität laufend gemessen wird und ab welcher Abweichung nachgesteuert wird.</p>
+<div class="callout">
+<p><strong>Formulierungsmuster:</strong> <em>„Auf dem vereinbarten Testdatensatz erreicht das System bei Kategorie X eine Trefferquote von mindestens __ %. Fälle, bei denen das System unsicher ist, werden gekennzeichnet und zur manuellen Prüfung vorgelegt.“</em></p>
+</div>
+<h2>5. Rollen: Fachbereich, IT und Management</h2>
+<p>Erfolgreiche KI-Projekte brauchen ein klares Zusammenspiel:</p>
+<ul>
+<li><strong>Fachbereich:</strong> verantwortet Zweck, Beispiele, Testdatensatz und fachliche Abnahme. Kennt die Ausnahmen, die in keinem Dokument stehen.</li>
+<li><strong>IT und Betrieb:</strong> verantworten Machbarkeit, Architektur, Integration, Sicherheit und Monitoring.</li>
+<li><strong>Management:</strong> setzt Prioritäten, gibt Budget frei und entscheidet über Risiken, die über das Projekt hinausgehen.</li>
+<li><strong>Requirements Engineering:</strong> übersetzt zwischen diesen Welten, moderiert Zielkonflikte und hält das Ergebnis nachvollziehbar fest.</li>
+</ul>
+<h2>6. Gliederung für ein KI-Pflichtenheft</h2>
+<div class="checklist numbered">
+<ol>
+<li>Ausgangslage, Ziel und Abgrenzung</li>
+<li>Fachlicher Prozess (Ist und Soll, idealerweise als Prozessmodell)</li>
+<li>Anwendungsfälle mit Beispielen, Grenzfällen und Ausnahmen</li>
+<li>Datenbasis: Quellen, Qualität, Rechte, Aufbewahrung</li>
+<li>Qualitätsziele und Akzeptanzkriterien inklusive Testdatensatz</li>
+<li>Rolle des Menschen: Prüfung, Freigabe, Korrektur, Eskalation</li>
+<li>Integration, Schnittstellen und nichtfunktionale Anforderungen</li>
+<li>Recht und Compliance: Datenschutz, Risikoeinstufung nach EU-KI-Verordnung, Mitbestimmung</li>
+<li>Betrieb: Monitoring, Modellwechsel, Verantwortlichkeiten</li>
+<li>Wirtschaftlichkeit, Meilensteine und Abnahmeverfahren</li>
+</ol>
+</div>
+<h2>7. Die häufigsten Fehler</h2>
+<ul>
+<li><strong>Mit dem Werkzeug statt mit dem Problem beginnen.</strong> „Wir wollen ein Sprachmodell einsetzen“ ist keine Anforderung.</li>
+<li><strong>Keine Beispiele.</strong> Ohne konkrete Fälle redet man aneinander vorbei.</li>
+<li><strong>„Es muss immer stimmen.“</strong> Eine unerreichbare Zielvorgabe führt entweder zum Projektabbruch oder zu einer Abnahme ohne echten Maßstab.</li>
+<li><strong>Datenfragen zu spät klären.</strong> Zugriffsrechte, Datenschutz und Datenqualität gehören an den Anfang.</li>
+<li><strong>Betrieb vergessen.</strong> Wer überwacht die Qualität nach dem Go-live, und wer entscheidet über ein Modell-Update?</li>
+</ul>
+<div class="author-box">
+  <p><strong>Über den Autor:</strong> Oliver Todorovic berät mit Todorotech Unternehmen an der Schnittstelle von Geschäftsprozessmanagement, KI und Logistik. Er verbindet Erfahrung aus der angewandten Forschung (u.&nbsp;a. Fraunhofer IAO) mit mehrjähriger Praxis im Enterprise-IT-Betrieb. <a href="/#about">Mehr über Oliver Todorovic</a></p>
+  <p class="small">Stand: Dezember 2026. Allgemeine Information, keine individuelle Beratung und keine Rechtsberatung.</p>
+</div>
+      </article>
+      <aside class="sub-aside">
+        <div class="cta-box">
+          <p class="kicker mono">Erstgespräch</p>
+          <h2>Thema in Ihrem Unternehmen angehen?</h2>
+          <p>Kostenlos und unverbindlich, ca. 30 Minuten per Video oder Telefon.</p>
+          <a class="btn btn-primary" href="mailto:info@todorotech.de?subject=Anfrage%20Erstgespr%C3%A4ch&body=Hallo%20Herr%20Todorovic%2C%0A%0AUnternehmen%3A%20%0AThema%20%2F%20Anliegen%3A%20%0AGew%C3%BCnschtes%20Format%20(Beratung%20%2F%20Workshop)%3A%20%0AM%C3%B6gliche%20Termine%3A%20%0A%0AViele%20Gr%C3%BC%C3%9Fe">Anfrage vorbereiten</a>
+          <a class="link-arrow" href="/#contact">So läuft das Erstgespräch ab <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="side-box">
+          <p class="kicker mono">Whitepaper 02 · PDF</p>
+          <p>Dieses Whitepaper gibt es auch als gestaltetes PDF zum Weitergeben und Ausdrucken.</p>
+          <a class="btn btn-ghost" href="/downloads/whitepaper-anforderungsmanagement-ki-projekte.pdf" target="_blank" rel="noopener">PDF herunterladen</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>© 2026 Todorotech · Oliver Todorovic · Bad Schönborn</span>
+      <span><a href="/impressum.html">Impressum &amp; Datenschutz</a> · <a href="https://www.linkedin.com/in/oliver-todorovic-526699aa" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+</body>
+</html>

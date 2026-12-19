@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://todorotech.de/</loc></url>
-  <url><loc>https://todorotech.de/impressum.html</loc></url>
-  <url><loc>https://todorotech.de/downloads/whitepaper-ki-geschaeftsprozessmanagement.pdf</loc></url>
-  <url><loc>https://todorotech.de/downloads/whitepaper-anforderungsmanagement-ki-projekte.pdf</loc></url>
-  <url><loc>https://todorotech.de/downloads/whitepaper-smart-logistics.pdf</loc></url>
-  <url><loc>https://todorotech.de/downloads/todorotech-schulungsangebot.pdf</loc></url>
+  <url><loc>https://todorotech.de/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/impressum.html</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/wissen/ki-geschaeftsprozessmanagement.html</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/wissen/anforderungsmanagement-ki-projekte.html</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/wissen/smart-logistics.html</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/workshops/ki-im-geschaeftsprozessmanagement.html</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/workshops/anforderungsmanagement-ki-projekte.html</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/downloads/whitepaper-ki-geschaeftsprozessmanagement.pdf</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/downloads/whitepaper-anforderungsmanagement-ki-projekte.pdf</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/downloads/whitepaper-smart-logistics.pdf</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://todorotech.de/downloads/todorotech-schulungsangebot.pdf</loc><lastmod>2026-12-19</lastmod></url>
 </urlset>

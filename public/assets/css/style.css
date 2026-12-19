@@ -232,6 +232,42 @@ h3 { font-size: 1.45rem; font-weight: 600; margin-bottom: 10px; }
 .curve { width: 100%; height: 70px; margin-top: auto; padding-top: 30px; box-sizing: content-box; overflow: visible; }
 .curve path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
+/* Hinweis im Hero */
+.hero-note { display: inline-flex; align-items: center; gap: 10px; margin-top: 26px; color: var(--muted); text-decoration: none; font-size: .95rem; }
+.hero-note:hover { color: var(--fg); }
+.hero-note .badge { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 3px 9px; font-size: .68rem; font-weight: 700; }
+
+/* Zusätzliche Links */
+.link-arrow.small { font-size: .92rem; margin-top: 18px; }
+.ws-links { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.muted-link { color: var(--muted); font-weight: 500; }
+.muted-link:hover { color: var(--fg); }
+
+/* Teaser-Banner Schulungsangebot */
+.teaser {
+  margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: var(--radius);
+  padding: 28px 36px; background: color-mix(in srgb, var(--card) 55%, transparent);
+}
+.teaser .kicker { margin-bottom: 8px; }
+.teaser h3 { margin: 0; max-width: 30ch; hyphens: manual; -webkit-hyphens: manual; }
+.teaser-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* Wissen / Downloads */
+.downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.dl-card {
+  display: flex; flex-direction: column; min-width: 0; text-decoration: none; color: inherit;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px;
+  transition: transform .4s var(--ease), border-color .3s;
+}
+.dl-card:hover { transform: translateY(-6px); border-color: var(--accent); }
+.dl-meta { color: var(--accent); margin-bottom: 22px; }
+.dl-card .spark { margin-bottom: 26px; }
+.dl-card p { color: var(--muted); margin: 0; }
+.dl-card .link-arrow { margin-top: auto; padding-top: 22px; }
+.dl-card:hover .link-arrow span { transform: translateY(3px); }
+.contact .lead a { color: var(--fg); }
+
 /* Über mich */
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
 .about-copy p { font-size: 1.12rem; margin: 0 0 20px; }
@@ -290,6 +326,7 @@ h3 { font-size: 1.45rem; font-weight: 600; margin-bottom: 10px; }
   .portrait { max-width: 420px; }
   .cards { grid-template-columns: 1fr; }
   .workshops { grid-template-columns: 1fr; }
+  .downloads { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
@@ -318,6 +355,7 @@ h3 { font-size: 1.45rem; font-weight: 600; margin-bottom: 10px; }
   .bridge::before { left: 7px; right: auto; top: 7px; bottom: 7px; width: 2px; height: auto; background: linear-gradient(180deg, var(--fg), var(--accent)); }
   .bridge li { padding: 0 0 0 34px; }
   .workshop { padding: 28px; }
+  .teaser { padding: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -28,11 +28,15 @@
       bg: "#17090F", fg: "#FFF1F2", muted: "#D9A9B6", card: "#22101A", line: "rgba(255,241,242,.13)",
       accent: "#FF4D6D", onAccent: "#17090F", mark: "#FF4D6D", chart: 0.55, fade: 0.55
     },
-    { // 04 Über mich – warmes Papier
+    { // 04 Wissen – kühles Hellgrau
+      bg: "#EEF2F7", fg: "#0F172A", muted: "#475569", card: "#FFFFFF", line: "rgba(15,23,42,.12)",
+      accent: "#E11D48", onAccent: "#FFFFFF", mark: "#E11D48", chart: 0.5, fade: 0.5
+    },
+    { // 05 Über mich – warmes Papier
       bg: "#F3EFE7", fg: "#1C1917", muted: "#57534E", card: "#FFFFFF", line: "rgba(28,25,23,.12)",
       accent: "#E11D48", onAccent: "#FFFFFF", mark: "#E11D48", chart: 0.5, fade: 0.2
     },
-    { // 05 Kontakt – Markenrot
+    { // 06 Kontakt – Markenrot
       bg: "#E11D48", fg: "#FFFFFF", muted: "#FFE4E6", card: "#BE123C", line: "rgba(255,255,255,.3)",
       accent: "#0F172A", onAccent: "#FFFFFF", mark: "#0F172A", chart: 0.75, fade: 0.35
     }
@@ -75,6 +79,7 @@
     (x, t) => 0.46 + 0.22 * noise(x * 6 + t * 0.25) + 0.09 * noise(x * 23 - t * 0.6),          // Chaos
     (x, t) => 0.2 + 0.55 * stairs(x, 4) + 0.025 * noise(x * 12 + t * 0.3),                     // Stufen
     (x, t) => 0.16 + 0.64 / (1 + Math.exp(-11 * (x - 0.48))) + 0.015 * noise(x * 9 + t * 0.4), // Lernkurve
+    (x, t) => 0.2 + 0.68 * Math.pow(x, 1.6) + 0.13 * Math.sin(x * 15 + t * 0.6) * Math.pow(1 - x, 1.3), // Wissen: Schwingung beruhigt sich
     (x, t) => 0.22 + 0.52 * x + 0.035 * Math.sin(x * 11 + t * 0.9),                            // Wachstum
     (x)    => 0.2 + 0.68 * Math.pow(x, 1.6)                                                    // Ziel
   ];
@@ -93,7 +98,7 @@
   const ctx = canvas.getContext("2d");
 
   let tops = [], W = 0, H = 0, dpr = 1, docH = 0;
-  let themeP = 0, chartP = 0; // jeweils 0 … 4
+  let themeP = 0, chartP = 0; // jeweils 0 … Anzahl Sektionen − 1
 
   const measure = () => {
     tops = sections.map((s) => s.getBoundingClientRect().top + window.scrollY);

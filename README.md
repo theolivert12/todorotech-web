@@ -11,6 +11,12 @@ im Repo. Bei jedem Push auf `main` wird sie per GitHub Actions automatisch verö
 
 ---
 
+> **Aktuelles Setup (Stand Dezember 2026)**
+> - Deployment: **Variante B, FTP** auf den Plesk-Webspace (`ha01s005.org-dns.com`), Zielordner fest `./httpdocs/` in `.github/workflows/deploy-ftp.yml`
+> - Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` · Variable: `DEPLOY_TARGET = ftp`
+> - Porträt: `public/assets/img/input_file_1.png`
+> - Downloads (Whitepapers, Schulungsangebot): `public/downloads/`, Quellen in `materials/`
+
 ## Inhalt
 
 1. [Was ist neu?](#1-was-ist-neu)
@@ -22,6 +28,7 @@ im Repo. Bei jedem Push auf `main` wird sie per GitHub Actions automatisch verö
 7. [Inhalte & Design ändern](#7-inhalte--design-ändern)
 8. [Rechtliches (bitte lesen)](#8-rechtliches-bitte-lesen)
 9. [Fehlerbehebung](#9-fehlerbehebung)
+10. [Whitepapers & Schulungsangebot](#10-whitepapers--schulungsangebot)
 
 ---
 
@@ -51,8 +58,10 @@ todorotech/
 ├── README.md                     ← diese Anleitung
 ├── .github/
 │   └── workflows/
-│       ├── deploy-pages.yml      ← automatisches Deployment auf GitHub Pages
-│       └── deploy-ftp.yml        ← alternativ: Deployment auf deinen Webhoster
+│       └── deploy-ftp.yml        ← Deployment per FTPS (lftp) auf den Webhoster
+├── materials/                    ← Quellen der Downloads (werden NICHT veröffentlicht)
+│   ├── whitepaper/               ← Whitepaper-Texte (.md) + build.py → PDF
+│   └── schulung/                 ← build.js für den PowerPoint-Teaser
 └── public/                       ← NUR dieser Ordner wird veröffentlicht
     ├── index.html                ← Startseite
     ├── impressum.html            ← Impressum & Datenschutz
@@ -61,13 +70,14 @@ todorotech/
     ├── .nojekyll                 ← sagt GitHub: Dateien 1:1 ausliefern
     ├── robots.txt
     ├── sitemap.xml
+    ├── downloads/                ← Whitepaper-PDFs, Schulungsangebot (.pptx + .pdf)
     └── assets/
         ├── css/style.css         ← gesamtes Design
         ├── js/main.js            ← Scroll-Effekte & Liniengraph
         ├── fonts/                ← lokale Schriften (woff2)
         └── img/
             ├── favicon.svg
-            └── portrait.png      ← ⚠️ musst du selbst hineinkopieren (siehe unten)
+            └── input_file_1.png  ← Porträt
 ```
 
 ---
@@ -315,6 +325,32 @@ einem Generator wie eRecht24 oder durch eine Anwältin bzw. einen Anwalt.*
 | Seite zeigt noch das alte Design | Browser-Cache leeren (`Strg + F5` bzw. `Cmd + Shift + R`), DNS braucht bis zu 24 h |
 | „Enforce HTTPS“ ist ausgegraut | DNS-Einträge noch nicht überall angekommen, später erneut versuchen |
 | FTP: „Login authentication failed“ | Secrets prüfen, auch auf Leerzeichen am Ende |
-| FTP: Dateien landen im falschen Ordner | `FTP_SERVER_DIR` korrigieren (muss mit `/` enden) |
+| FTP: Dateien landen im falschen Ordner | Bei Plesk liegt die Website in `httpdocs`. Zielordner steht fest in `deploy-ftp.yml` (`FTP_DIR: ./httpdocs/`). |
+| FTP: `ECONNRESET (data socket)` | Hoster verlangt TLS-Session-Reuse. Gelöst durch lftp statt FTP-Deploy-Action (aktueller Workflow). |
+| FTP: `certificate common name doesn't match` | Als `FTP_SERVER` den Servernamen des Hosters eintragen (bei Plesk: Adresse des Panels ohne `:8443`), nicht die eigene Domain. |
 | E-Mails kommen nicht mehr an | MX-Einträge beim Domain-Anbieter wurden verändert → wiederherstellen |
 | Animation zu unruhig | Im Betriebssystem „Bewegung reduzieren“ aktivieren, dann zeigt die Seite die ruhige Variante. Alternativ `chart`-Werte in `THEMES` verringern |
+
+---
+
+## 10. Whitepapers & Schulungsangebot
+
+| Datei in `public/downloads/` | Inhalt | Verlinkt in |
+|---|---|---|
+| `whitepaper-ki-geschaeftsprozessmanagement.pdf` | Whitepaper 01: KI-gestütztes BPM (ARIS, BIC, LLMs) | Leistungen 01, Sektion „Wissen“, Folie 4 + 9 |
+| `whitepaper-anforderungsmanagement-ki-projekte.pdf` | Whitepaper 02: Anforderungsmanagement für KI-Projekte | Leistungen 02, Workshop „Anforderungsmanagement“, „Wissen“, Folie 4 + 9 |
+| `whitepaper-smart-logistics.pdf` | Whitepaper 03: Smart Logistics & Assistenzsysteme | Leistungen 03, „Wissen“, Folie 4 + 9 |
+| `todorotech-schulungsangebot.pptx` / `.pdf` | 10-seitiger Schulungs-Teaser | Hero („Neu“), Workshops (Banner + „Agenda ansehen“), Kontakt |
+
+**Texte ändern:** Die Whitepaper-Texte liegen als Markdown in `materials/whitepaper/*.md`. Nach einer Änderung die PDFs neu bauen:
+
+```bash
+pip install playwright markdown pypdf && playwright install chromium
+python3 materials/whitepaper/build.py      # schreibt nach public/downloads/
+```
+
+Die PowerPoint-Datei kannst du direkt in PowerPoint bearbeiten. Danach exportierst du sie als PDF
+(*Datei → Exportieren → PDF*) und legst beide Dateien unter demselben Namen in `public/downloads/` ab.
+
+> **Bitte prüfen:** Agenden, Zielgruppen und Ergebnisse in den Workshops sind Vorschläge.
+> Passe sie an dein tatsächliches Angebot an. Die Rechtsangaben zur EU-KI-Verordnung haben den Stand Dezember 2026.

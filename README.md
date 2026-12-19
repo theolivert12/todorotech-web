@@ -14,7 +14,7 @@ im Repo. Bei jedem Push auf `main` wird sie per GitHub Actions automatisch verö
 > **Aktuelles Setup (Stand Dezember 2026)**
 > - Deployment: **Variante B, FTP** auf den Plesk-Webspace (`ha01s005.org-dns.com`), Zielordner fest `./httpdocs/` in `.github/workflows/deploy-ftp.yml`
 > - Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` · Variable: `DEPLOY_TARGET = ftp`
-> - Porträt: `public/assets/img/input_file_1.png`
+> - Porträt: `public/assets/img/portrait-navy.jpg` (Variante „Executive Navy“; Original: `input_file_1.png`)
 > - Downloads (Whitepapers, Schulungsangebot): `public/downloads/`, Quellen in `materials/`
 
 ## Inhalt
@@ -77,7 +77,8 @@ todorotech/
         ├── fonts/                ← lokale Schriften (woff2)
         └── img/
             ├── favicon.svg
-            └── input_file_1.png  ← Porträt
+            ├── portrait-navy.jpg ← Porträt (aktuell)
+            └── input_file_1.png  ← Original-Foto
 ```
 
 ---

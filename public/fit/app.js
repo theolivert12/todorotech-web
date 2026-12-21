@@ -74,7 +74,7 @@
   }
 
   /* ================= Zustand ================= */
-  const state = { logged: false, setup: false, entries: [], goals: [], tab: "heute", hist: { series: "pushups", range: 90 }, installEvt: null };
+  const state = { logged: false, setup: false, entries: [], goals: [], tab: "heute", hist: { series: "pushups", range: 90, ex: "squats" }, installEvt: null };
 
   async function loadData() {
     const [e, g] = await Promise.all([api("entries&limit=20000"), api("goals")]);
@@ -103,7 +103,7 @@
     const m = METRICS[key];
     const val = m.val || ((e) => e.v1);
     if (m.kind === "days") {
-      const days = new Set(state.entries.filter((e) => ["pushups", "strength", "activity"].includes(e.type) && dayKey(e.ts) >= start && dayKey(e.ts) <= end).map((e) => dayKey(e.ts)));
+      const days = new Set(state.entries.filter((e) => ["pushups", "strength", "activity", "hold"].includes(e.type) && dayKey(e.ts) >= start && dayKey(e.ts) <= end).map((e) => dayKey(e.ts)));
       return days.size;
     }
     const inP = metricEntries(m).filter((e) => dayKey(e.ts) >= start && dayKey(e.ts) <= end && val(e) != null);
@@ -255,10 +255,16 @@
         <a class="stat" href="#verlauf" data-series="weight"><span class="l">Gewicht</span><span class="v">${w ? fmt(w.v1, 1) : "–"}<small>kg</small></span><span class="d">${when(w)}</span></a>
         <a class="stat" href="#verlauf" data-series="steps"><span class="l">Schritte</span><span class="v">${steps ? fmt(steps.v1) : "–"}</span><span class="d">${steps ? dateDE(steps.ts) : "Import unter „Mehr“"}</span></a>
       </section>
+      ${(() => { const td = state.entries.filter((e) => dayKey(e.ts) === t && ["pushups", "strength", "hold", "test"].includes(e.type));
+        if (!td.length) return "";
+        const m = new Map(); td.forEach((e) => { const k = e.type === "strength" && !exKey(e) ? "m:" + e.note : exKey(e) || e.type; const a = m.get(k) || []; a.push(e); m.set(k, a); });
+        return `<section class="card"><h2>Training heute</h2><div class="list">${[...m].map(([k, L]) => { const x = EX[k], hold = L[0].type === "hold", test = L[0].type === "test";
+          const v = test ? `${fmt(Math.max(...L.map((e) => e.v1)), 1)} cm` : hold ? L.map((e) => `${Math.floor(e.v1 / 60)}:${pad(e.v1 % 60)}`).join(" · ") : `${fmt(L.reduce((s, e) => s + (e.v1 || 0) * (e.v3 || 1), 0))} Wdh.`;
+          return `<div class="li"><span><span class="t">${esc(x?.name || L[0].note || k)}</span><br><span class="s">${test ? "bester Sprung" : hold ? L.length + "× gehalten" : L.length + " Sätze · bester " + fmt(Math.max(...L.map((e) => e.v1)))}</span></span><span class="mono">${v}</span></div>`; }).join("")}</div></section>`; })()}
       <section class="card"><div class="card-head"><h2>Ziele</h2><a href="#ziele" class="small">Alle →</a></div>
         ${goals.length ? goals.map(goalHTML).join("") : `<div class="empty">Noch keine Ziele. <a href="#ziele">Jetzt ein Jahres- oder Halbjahresziel setzen</a>.</div>`}
       </section>
-      <section class="btns"><a class="btn" href="#erfassen" data-open="push">Liegestütze zählen</a><a class="btn ghost" href="#erfassen" data-open="bp">Blutdruck messen</a></section>
+      <section class="btns"><a class="btn" href="#erfassen" data-open="train">Training starten</a><a class="btn ghost" href="#erfassen" data-open="bp">Blutdruck messen</a></section>
     `, "Heute");
     $$("[data-series]").forEach((a) => a.addEventListener("click", () => { state.hist.series = a.dataset.series; }));
     $$("[data-open]").forEach((a) => a.addEventListener("click", () => { state.openCard = a.dataset.open; }));
@@ -278,9 +284,10 @@
     const open = state.openCard; state.openCard = null;
     const card = (id, ico, title, sub, body) => `<details class="card" id="c-${id}" ${open === id ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon(ico)}</span><span><h3>${title}</h3><span class="small muted">${sub}</span></span></span></summary>${body}</details>`;
     app.innerHTML = shell(`
-      ${card("push", "push", "Liegestütze", "Zähler oder manuell", `
-        <div class="btns"><button class="btn" data-counter="tap">Zähler: Tippen</button><button class="btn ghost" data-counter="motion">Zähler: Hosentasche</button></div>
-        <p class="hint"><b>Tippen:</b> Handy unter die Brust legen und mit Nase oder Kinn bei jeder Wiederholung antippen. Am zuverlässigsten.<br><b>Hosentasche:</b> Erkennt die Bewegung über den Beschleunigungssensor. Experimentell, Empfindlichkeit einstellbar.</p>
+      ${card("train", "push", "Training mit Sensor", "Übung wählen – das Handy zählt mit", `
+        <div class="exgrid">${Object.entries(EX).map(([k, x]) => `<button class="exbtn" data-ex="${k}"><b>${esc(x.name)}</b><span>${x.modes.map((m) => MODE_LABEL[m]).join(" · ")}</span></button>`).join("")}</div>
+        <p class="hint"><b>Automatik:</b> Ansage jeder Wiederholung, Satz endet nach 9 s ohne Bewegung von selbst, danach läuft der Pausentimer und der nächste Satz startet automatisch.</p>`)}
+      ${card("push", "push", "Liegestütze manuell", "Wiederholungen eintragen", `
         <form data-type="pushups"><div class="row"><label>Wiederholungen<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Satz speichern</button></form>`)}
       ${card("bp", "bp", "Blutdruck", "Bluetooth-Messgerät oder manuell", `
         <div class="btns"><button class="btn" id="bleBp">Mit Messgerät verbinden</button><button class="btn ghost small" id="bleBpAll">Gerät nicht gefunden? Alle anzeigen</button></div>
@@ -297,8 +304,8 @@
       ${card("weight", "scale", "Gewicht", "Körpergewicht in kg", `
         <form data-type="weight"><div class="row"><label>Gewicht (kg)<input name="v1" type="number" inputmode="decimal" step="0.1" min="30" max="250" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Speichern</button></form>`)}
       ${card("strength", "dumbbell", "Krafttraining", "Übung, Sätze, Wiederholungen, Gewicht", `
-        <form data-type="strength"><label>Übung<input name="note" list="exList" required placeholder="z. B. Klimmzüge"></label>
-        <datalist id="exList">${["Kniebeugen", "Klimmzüge", "Dips", "Bankdrücken", "Kreuzheben", "Schulterdrücken", "Rudern", "Ausfallschritte", "Plank (Sekunden)", "Burpees", "Sit-ups"].map((x) => `<option value="${x}">`).join("")}</datalist>
+        <form data-type="strength"><label>Übung<input name="note" list="exList" required placeholder="z. B. Bankdrücken"></label>
+        <datalist id="exList">${["Bankdrücken", "Kreuzheben", "Schulterdrücken", "Rudern", "Bizepscurls", "Beinpresse", ...Object.values(EX).filter((x) => !x.hold && !x.test).map((x) => x.name)].map((x) => `<option value="${x}">`).join("")}</datalist>
         <div class="row"><label>Sätze<input name="v3" type="number" inputmode="numeric" min="1" value="3"></label><label>Wdh.<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Gewicht (kg)<input name="v2" type="number" inputmode="decimal" step="0.5" min="0"></label></div>
         <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
       ${card("activity", "run", "Lauf / Aktivität", "Manuell (Strava wird automatisch geholt)", `
@@ -321,14 +328,56 @@
       try { await addEntries([e]); toast("Gespeichert ✓"); vibrate(20); f.reset(); $$("input[type=datetime-local]", f).forEach((i) => (i.value = isoLocal().slice(0, 16))); }
       catch (err) { toast(err.message); }
     });
-    $$("[data-counter]").forEach((b) => b.onclick = () => openCounter(b.dataset.counter));
+    $$("[data-ex]").forEach((b) => b.onclick = () => openTrainer(b.dataset.ex));
     $("#bleBp").onclick = () => connectBP(false);
     $("#bleBpAll").onclick = () => connectBP(true);
     $("#bleHr").onclick = connectHR;
     if (open) $("#c-" + open)?.scrollIntoView({ block: "start" });
   }
 
-  /* ---------- Liegestütz-Zähler ---------- */
+  /* ---------- Sensor-Trainer: Übungen, Erkennung, Automatik ---------- */
+  // Messverfahren:
+  //  angle – Winkel der Schwerkraft gegenüber der Startposition (Oberschenkel/Oberkörper kippt)
+  //  accel – Beschleunigung in Schwerkraft-Richtung (Körper hebt und senkt sich)
+  //  peak  – Beschleunigungsspitzen (Sprünge, Seilspringen)
+  //  tap   – Antippen des Bildschirms
+  //  hold  – Zeit halten; optional Auto-Stopp, wenn die Position kippt
+  //  jump  – Flugzeit eines Sprungs -> Sprunghöhe
+  const EX = {
+    pushups:  { name: "Liegestütze", modes: ["tap", "accel"], accel: 1.0,
+      place: { tap: "Handy unter die Brust legen, bei jeder Wiederholung mit Nase/Kinn antippen.", accel: "Handy in die vordere Hosentasche." } },
+    squats:   { name: "Kniebeugen", modes: ["angle", "tap"], deep: 55, top: 25, place: { angle: "Handy längs in die vordere Hosentasche. Aufrecht starten." } },
+    lunges:   { name: "Ausfallschritte", modes: ["angle", "tap"], deep: 40, top: 18, place: { angle: "Handy in die vordere Hosentasche. Zählt Schritte mit diesem Bein – Bein wechseln = neuer Satz." } },
+    dips:     { name: "Dips", modes: ["accel", "tap"], accel: 0.9, place: { accel: "Handy in die Hosentasche oder in eine eng anliegende Tasche am Oberkörper." } },
+    pullups:  { name: "Klimmzüge", modes: ["accel", "tap"], accel: 0.9, place: { accel: "Handy in die Hosentasche, vor dem Hochziehen ruhig hängen." } },
+    situps:   { name: "Sit-ups / Crunches", modes: ["angle", "tap"], deep: 30, top: 12, place: { angle: "Handy flach auf die Brust halten. Liegend starten." } },
+    burpees:  { name: "Burpees", modes: ["angle", "tap"], deep: 60, top: 25, place: { angle: "Handy in die vordere Hosentasche. Aufrecht starten." } },
+    jacks:    { name: "Hampelmänner", modes: ["peak", "tap"], peak: 1.9, minGap: 380, place: { peak: "Handy in die Hosentasche oder fest in die Hand." } },
+    rope:     { name: "Seilspringen", modes: ["peak", "tap"], peak: 1.7, minGap: 220, place: { peak: "Handy in eine eng anliegende Tasche." } },
+    kbswing:  { name: "Kettlebell-Swings", modes: ["angle", "tap"], deep: 45, top: 20, place: { angle: "Handy in die vordere Hosentasche (Hüftbeugung wird gemessen)." } },
+    plank:    { name: "Plank", modes: ["hold"], hold: true, place: { hold: "Handy flach auf den unteren Rücken legen: Timer stoppt automatisch, wenn die Hüfte absackt oder du ablegst." } },
+    sideplank:{ name: "Seitstütz", modes: ["hold"], hold: true, place: { hold: "Handy auf die Hüfte legen: stoppt automatisch beim Absacken." } },
+    wallsit:  { name: "Wandsitz", modes: ["hold"], hold: true, place: { hold: "Handy in die vordere Hosentasche: stoppt automatisch beim Aufstehen." } },
+    jump:     { name: "Sprunghöhe (Test)", modes: ["jump"], test: true, place: { jump: "Handy fest in die vordere Hosentasche. Aus dem Stand senkrecht hochspringen, beidbeinig landen." } },
+  };
+  // Ziele je Übung automatisch anbieten
+  Object.entries(EX).forEach(([k, x]) => {
+    if (k === "pushups") return;
+    const f = (e) => exKey(e) === k;
+    if (x.hold) METRICS["hold_max:" + k] = { label: `${x.name}: längste Zeit`, unit: "Sek.", kind: "max", type: "hold", filter: f };
+    else if (x.test) METRICS["test_max:" + k] = { label: `${x.name}: bester Wert`, unit: "cm", kind: "max", type: "test", filter: (e) => e.meta?.test === k, dec: 1 };
+    else {
+      METRICS["ex_max:" + k] = { label: `${x.name}: am Stück (bester Satz)`, unit: "Wdh.", kind: "max", type: "strength", filter: f };
+      METRICS["ex_sum:" + k] = { label: `${x.name}: gesamt im Zeitraum`, unit: "Wdh.", kind: "sum", type: "strength", filter: f, val: (e) => (e.v1 || 0) * (e.v3 || 1) };
+    }
+  });
+  METRICS.hrv = { label: "HRV / RMSSD (Ø 7 Tage, höher = erholter)", unit: "ms", kind: "avg7", type: "hr", filter: (e) => e.meta?.rmssd != null, val: (e) => e.meta?.rmssd };
+  METRICS.volume = { label: "Trainingsvolumen Kraft (kg × Wdh.) im Zeitraum", unit: "kg", kind: "sum", type: "strength", val: (e) => (e.v1 || 0) * (e.v3 || 1) * (e.v2 || 0) };
+  const MODE_LABEL = { tap: "Tippen", accel: "Bewegung", angle: "Winkel", peak: "Sprünge", hold: "Zeit", jump: "Flugzeit" };
+  const exKey = (e) => e.meta?.ex || (e.type === "pushups" ? "pushups" : Object.keys(EX).find((k) => EX[k].name.toLowerCase().startsWith(String(e.note || "").toLowerCase().split(" ")[0])) || null);
+  const prefs = () => JSON.parse(localStorage.getItem("fitPrefs") || '{"voice":true,"autoEnd":true,"rest":90}');
+  const savePrefs = (p) => localStorage.setItem("fitPrefs", JSON.stringify(p));
+
   let wakeLock = null;
   async function keepAwake(on) {
     try { if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {}
@@ -338,60 +387,183 @@
     try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.frequency.value = f; g.gain.value = 0.08; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + ms / 1000); } catch (e) {}
   }
-  function openCounter(mode) {
-    let count = 0, sets = [], lastRep = 0, listening = false, sens = Number(localStorage.getItem("fitSens") || 1.0);
+  function say(text) {
+    if (!prefs().voice || !("speechSynthesis" in window)) return;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text)); u.lang = "de-DE"; u.rate = 1.15; speechSynthesis.speak(u); } catch (e) {}
+  }
+
+  function openTrainer(key, mode) {
+    const ex = EX[key]; mode = mode || ex.modes[0];
+    const P = prefs();
+    const sensKey = `fitSens:${key}:${mode}`;
+    let sens = Number(localStorage.getItem(sensKey) || 1);
+    let count = 0, repTimes = [], session = [], listening = false, lastRep = 0, running = false;
+    let holdStart = 0, holdTimer = null, restTimer = null, idleTimer = null, jumps = [];
     const el = document.createElement("div");
     el.className = "counter";
+    const isRep = !ex.hold && !ex.test;
     el.innerHTML = `
-      <div><div class="card-head"><h2>Liegestütze · ${mode === "tap" ? "Tippen" : "Hosentasche"}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
-        <p class="small muted" data-hint>${mode === "tap" ? "Tippe bei jeder Wiederholung auf die große Fläche, mit Nase, Kinn oder Hand." : "Starten, Handy in die vordere Hosentasche stecken, nach dem Signalton loslegen."}</p>
-        ${mode === "motion" ? `<label>Empfindlichkeit<input type="range" min="0.4" max="2.4" step="0.1" value="${sens}" data-sens></label><div class="meter"><i data-meter></i></div>` : ""}</div>
-      <div class="big" data-area><div><div class="num" data-num>0</div><div class="mono muted" data-sets></div></div></div>
-      <div class="btns">${mode === "motion" ? `<button class="btn block" data-go>Start (3 s Countdown)</button>` : ""}
-        <button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-reset>0</button><button class="btn" style="flex:1" data-save>Satz speichern</button></div>`;
+      <div><div class="card-head"><h2>${esc(ex.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
+        <div class="seg" data-modes>${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
+        <p class="small muted" style="margin:8px 0 0">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
+        ${["accel", "angle", "peak"].includes(mode) ? `<label style="margin-top:8px">Empfindlichkeit <input type="range" min="0.5" max="1.8" step="0.05" value="${sens}" data-sens></label><div class="meter"><i data-meter></i></div>` : ""}
+        <div class="seg" style="margin-top:8px"><button data-pref="voice" class="${P.voice ? "on" : ""}">Ansage</button>${isRep ? `<button data-pref="autoEnd" class="${P.autoEnd ? "on" : ""}">Satz automatisch beenden</button>` : ""}<button data-rest>Pause ${P.rest}s</button></div>
+      </div>
+      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="mono muted" data-sub></div><div class="mono muted" data-sets></div></div></div>
+      <div>
+        ${isRep ? `<label class="small" style="margin-bottom:8px">Zusatzgewicht (kg, optional)<input type="number" inputmode="decimal" step="0.5" min="0" data-kg></label>` : ""}
+        <div class="btns">${mode !== "tap" ? `<button class="btn block" data-go>${ex.test ? "Messung starten" : ex.hold ? "Start (3 s)" : "Start (3 s Countdown)"}</button>` : ""}
+        ${isRep ? `<button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button>` : ""}
+        <button class="btn" style="flex:1" data-save>${ex.test ? "Besten Wert speichern" : "Satz speichern"}</button></div>
+      </div>`;
     document.body.appendChild(el);
     keepAwake(true);
-    const num = $("[data-num]", el), setsEl = $("[data-sets]", el);
-    const show = () => { num.textContent = count; setsEl.textContent = sets.length ? `Gespeicherte Sätze: ${sets.join(" · ")}` : ""; };
-    const rep = () => { const t = Date.now(); if (t - lastRep < 450) return; lastRep = t; count++; show(); vibrate(25); beep(); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150); };
-    if (mode === "tap") $("[data-area]", el).addEventListener("pointerdown", (e) => { e.preventDefault(); rep(); });
-    $("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); show(); };
-    $("[data-reset]", el).onclick = () => { count = 0; show(); };
-    const close = () => { stopMotion(); keepAwake(false); el.remove(); render(); };
-    $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
-    $("[data-save]", el).onclick = async () => {
-      if (!count) return toast("Noch keine Wiederholungen gezählt");
-      stopMotion();
-      try { await addEntries([{ type: "pushups", ts: isoLocal(), v1: count, source: "counter", meta: { mode } }]); sets.push(count); toast(`Satz mit ${count} gespeichert ✓`); count = 0; show(); }
-      catch (e) { toast(e.message); }
-      if (mode === "motion") $("[data-go]", el).textContent = "Nächster Satz (3 s Countdown)";
+    const num = $("[data-num]", el), sub = $("[data-sub]", el), setsEl = $("[data-sets]", el), meter = () => $("[data-meter]", el);
+    const fmtTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+    const showSets = () => { setsEl.textContent = session.length ? `Heute: ${session.map((x) => ex.hold ? fmtTime(x) : x).join(" · ")}` : ""; };
+    const show = () => { if (isRep) num.textContent = count; showSets(); };
+    const rep = () => {
+      const t = Date.now(); if (t - lastRep < 300) return;
+      if (lastRep && t - lastRep < 15000) repTimes.push((t - lastRep) / 1000);
+      lastRep = t; count++; show(); vibrate(25); beep(); say(count);
+      el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150);
+      const avg = repTimes.length ? repTimes.reduce((a, b) => a + b, 0) / repTimes.length : null;
+      sub.textContent = avg ? `Ø ${avg.toFixed(1)} s pro Wiederholung` : "";
+      clearTimeout(idleTimer);
+      if (prefs().autoEnd && mode !== "tap") idleTimer = setTimeout(() => { if (count) saveSet(true); }, 9000);
     };
 
-    // Bewegungserkennung: Beschleunigung in Schwerkraft-Richtung, Schwellen mit Hysterese
-    let g = null, lp = 0, phase = 0, lastSwitch = 0;
+    // ---- Sensorik ----
+    let g = null, ref = null, calib = [], lp = 0, phase = 0, lastSwitch = 0, peakArmed = true, ff = 0, maxAngle = 0;
+    const angleTo = (a, b) => { const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; return (Math.acos(Math.max(-1, Math.min(1, d / (Math.hypot(...a) * Math.hypot(...b))))) * 180) / Math.PI; };
     function onMotion(ev) {
       const a = ev.accelerationIncludingGravity; if (!a || a.x == null) return;
-      const v = [a.x, a.y, a.z];
-      g = g ? g.map((gv, i) => gv * 0.96 + v[i] * 0.04) : v;
-      const gn = Math.hypot(...g) || 1;
-      const proj = v.reduce((s, x, i) => s + (x - g[i]) * (g[i] / gn), 0);
-      lp = lp * 0.7 + proj * 0.3;
-      const m = $("[data-meter]", el); if (m) m.style.width = Math.min(100, (Math.abs(lp) / (sens * 2)) * 100) + "%";
-      const t = Date.now();
-      if (phase === 0 && lp < -sens) { phase = 1; lastSwitch = t; }
-      else if (phase === 1 && lp > sens * 0.8 && t - lastSwitch > 180) { phase = 0; if (t - lastRep > 650) rep(); }
-      else if (phase === 1 && t - lastSwitch > 3000) phase = 0;
+      const v = [a.x, a.y, a.z], t = Date.now();
+      if (mode === "accel") {
+        g = g ? g.map((gv, i) => gv * 0.96 + v[i] * 0.04) : v;
+        const gn = Math.hypot(...g) || 1;
+        const proj = v.reduce((s, x, i) => s + (x - g[i]) * (g[i] / gn), 0);
+        lp = lp * 0.7 + proj * 0.3;
+        const th = (ex.accel || 1) * sens;
+        if (meter()) meter().style.width = Math.min(100, (Math.abs(lp) / (th * 2)) * 100) + "%";
+        if (phase === 0 && lp < -th) { phase = 1; lastSwitch = t; }
+        else if (phase === 1 && lp > th * 0.8 && t - lastSwitch > 180) { phase = 0; if (t - lastRep > 650) rep(); }
+        else if (phase === 1 && t - lastSwitch > 3000) phase = 0;
+      } else if (mode === "angle" || mode === "hold") {
+        g = g ? g.map((gv, i) => gv * 0.85 + v[i] * 0.15) : v;
+        if (!ref) { calib.push(g); if (calib.length >= 25) { ref = [0, 1, 2].map((i) => calib.reduce((s, c) => s + c[i], 0) / calib.length); beep(1040, 120); if (mode === "hold") startHold(); } return; }
+        const ang = angleTo(g, ref);
+        if (mode === "hold") {
+          if (meter()) meter().style.width = Math.min(100, (ang / 25) * 100) + "%";
+          if (ang > 22 * sens && t - holdStart > 3000) { phase++; if (phase > 12) stopHold(true); } else phase = 0; // ~0,2 s außerhalb -> Stopp
+          return;
+        }
+        const deep = ex.deep * sens, top = ex.top * Math.min(1.2, sens);
+        maxAngle = Math.max(maxAngle, ang);
+        if (meter()) meter().style.width = Math.min(100, (ang / (deep * 1.3)) * 100) + "%";
+        sub.textContent = `${Math.round(ang)}° · Ziel ${Math.round(deep)}°` + (repTimes.length ? ` · Ø ${(repTimes.reduce((a, b) => a + b, 0) / repTimes.length).toFixed(1)} s` : "");
+        if (phase === 0 && ang > deep) { phase = 1; lastSwitch = t; }
+        else if (phase === 1 && ang < top && t - lastSwitch > 200) { phase = 0; if (t - lastRep > 600) rep(); }
+      } else if (mode === "peak") {
+        const m = Math.hypot(...v) / 9.81, th = (ex.peak || 1.8) * sens;
+        if (meter()) meter().style.width = Math.min(100, (m / (th * 1.4)) * 100) + "%";
+        if (peakArmed && m > th && t - lastRep > (ex.minGap || 300)) { peakArmed = false; rep(); }
+        else if (!peakArmed && m < 1.25) peakArmed = true;
+      } else if (mode === "jump") {
+        const m = Math.hypot(...v) / 9.81;
+        if (meter()) meter().style.width = Math.min(100, (m / 3) * 100) + "%";
+        if (!ff && m < 0.35) ff = t;                       // Freier Fall beginnt
+        else if (ff && m > 1.6) {                          // Landung
+          const ft = (t - ff) / 1000; ff = 0;
+          if (ft > 0.18 && ft < 1.0) {
+            const h = (9.81 * ft * ft) / 8 * 100;          // h = g·t²/8
+            jumps.push(Math.round(h * 10) / 10); beep(1040, 120); vibrate(40);
+            const best = Math.max(...jumps);
+            num.textContent = `${fmt(jumps[jumps.length - 1], 1)}`; sub.textContent = `cm · Flugzeit ${ft.toFixed(2)} s`; say(`${Math.round(h)} Zentimeter`);
+            setsEl.textContent = `Sprünge: ${jumps.map((j) => fmt(j, 1)).join(" · ")} · Bester ${fmt(best, 1)} cm`;
+          }
+        } else if (ff && t - ff > 1200) ff = 0;
+      }
     }
-    function stopMotion() { if (listening) { window.removeEventListener("devicemotion", onMotion); listening = false; } }
-    if (mode === "motion") {
-      $("[data-sens]", el).oninput = (e) => { sens = Number(e.target.value); localStorage.setItem("fitSens", sens); };
-      $("[data-go]", el).onclick = async () => {
-        if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch (e) {} }
-        stopMotion(); g = null; lp = 0; phase = 0;
-        let c = 3; num.textContent = c; beep(520, 60);
-        const iv = setInterval(() => { c--; if (c > 0) { num.textContent = c; beep(520, 60); } else { clearInterval(iv); show(); beep(1040, 200); window.addEventListener("devicemotion", onMotion); listening = true; } }, 1000);
-      };
+    async function startSensors() {
+      if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch (e) {} }
+      stopSensors(); g = null; ref = null; calib = []; lp = 0; phase = 0; ff = 0; peakArmed = true; maxAngle = 0;
+      window.addEventListener("devicemotion", onMotion); listening = true;
     }
+    function stopSensors() { if (listening) { window.removeEventListener("devicemotion", onMotion); listening = false; } }
+    function countdown(fn) {
+      clearInterval(restTimer); let c = 3; num.textContent = c; beep(520, 60); say("3");
+      const iv = setInterval(() => { c--; if (c > 0) { num.textContent = c; beep(520, 60); say(c); } else { clearInterval(iv); show(); beep(1040, 200); fn(); } }, 1000);
+    }
+    // ---- Halten (Plank & Co.) ----
+    function startHold() {
+      holdStart = Date.now(); running = true; say("Los");
+      clearInterval(holdTimer);
+      let lastSaid = 0;
+      holdTimer = setInterval(() => { const s = (Date.now() - holdStart) / 1000, sec = Math.floor(s); num.textContent = fmtTime(s); if (sec > 0 && sec % 15 === 0 && sec !== lastSaid) { lastSaid = sec; say(sec + " Sekunden"); } }, 200);
+    }
+    function stopHold(auto) {
+      if (!running) return; running = false; clearInterval(holdTimer); stopSensors();
+      const s = Math.round((Date.now() - holdStart) / 1000); num.textContent = fmtTime(s); count = s;
+      beep(440, 300); vibrate([60, 60, 60]); say(`${s} Sekunden`);
+      sub.textContent = auto ? "Automatisch gestoppt" : "Gestoppt";
+      saveSet(true);
+    }
+    // ---- Speichern & Pause ----
+    async function saveSet(auto) {
+      clearTimeout(idleTimer);
+      let entry;
+      if (ex.test) {
+        if (!jumps.length) return toast("Noch kein gültiger Sprung gemessen");
+        entry = { type: "test", ts: isoLocal(), v1: Math.max(...jumps), note: ex.name, source: "sensor", meta: { test: key, unit: "cm", tries: jumps } };
+      } else {
+        if (!count) return toast("Noch nichts gemessen");
+        const kg = Number($("[data-kg]", el)?.value || 0) || null;
+        const avg = repTimes.length ? Math.round((repTimes.reduce((a, b) => a + b, 0) / repTimes.length) * 10) / 10 : null;
+        entry = ex.hold
+          ? { type: "hold", ts: isoLocal(), v1: count, note: ex.name, source: "sensor", meta: { ex: key, unit: "s" } }
+          : key === "pushups"
+            ? { type: "pushups", ts: isoLocal(), v1: count, v2: kg, source: "sensor", meta: { ex: key, mode: mode === "accel" ? "motion" : mode, rep_s: avg } }
+            : { type: "strength", ts: isoLocal(), v1: count, v2: kg, v3: 1, note: ex.name, source: "sensor", meta: { ex: key, mode, rep_s: avg } };
+      }
+      stopSensors();
+      try {
+        await addEntries([entry]);
+        session.push(ex.test ? entry.v1 : count);
+        toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(count) : count + " Wdh."} gespeichert ✓`);
+        if (!ex.test) say(auto ? `Satz gespeichert. ${ex.hold ? "" : count + " Wiederholungen."}` : "Gespeichert");
+      } catch (e) { toast(e.message); return; }
+      count = 0; repTimes = []; lastRep = 0; jumps = []; show();
+      if (!ex.test) startRest();
+    }
+    function startRest() {
+      let r = prefs().rest; clearInterval(restTimer);
+      sub.textContent = ""; num.textContent = fmtTime(r);
+      setsEl.textContent = (setsEl.textContent ? setsEl.textContent + " · " : "") + "Pause läuft";
+      restTimer = setInterval(() => {
+        r--; num.textContent = fmtTime(Math.max(0, r));
+        if (r === 10) { say("Noch 10 Sekunden"); beep(660, 80); }
+        if (r <= 0) {
+          clearInterval(restTimer); beep(1040, 300); vibrate([100, 80, 100]); say("Nächster Satz"); show();
+          if (mode !== "tap" && !ex.hold) countdown(startSensors);
+          else if (ex.hold) { num.textContent = "0:00"; }
+        }
+      }, 1000);
+    }
+
+    // ---- Bedienung ----
+    if (mode === "tap") $("[data-area]", el).addEventListener("pointerdown", (e) => { e.preventDefault(); clearInterval(restTimer); rep(); });
+    if (ex.hold) $("[data-area]", el).addEventListener("pointerdown", () => { if (running) stopHold(false); });
+    $("[data-minus]", el) && ($("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); show(); });
+    $("[data-plus]", el) && ($("[data-plus]", el).onclick = () => { count++; show(); });
+    $("[data-sens]", el) && ($("[data-sens]", el).oninput = (e) => { sens = Number(e.target.value); localStorage.setItem(sensKey, sens); });
+    $("[data-go]", el) && ($("[data-go]", el).onclick = () => countdown(() => { startSensors(); if (mode === "jump") { num.textContent = "Spring!"; say("Springen"); } }));
+    $("[data-save]", el).onclick = () => { if (ex.hold && running) return stopHold(false); saveSet(false); };
+    $$("[data-pref]", el).forEach((b) => b.onclick = () => { const p = prefs(); p[b.dataset.pref] = !p[b.dataset.pref]; savePrefs(p); b.classList.toggle("on"); });
+    $("[data-rest]", el).onclick = (e) => { const opts = [45, 60, 90, 120, 180]; const p = prefs(); p.rest = opts[(opts.indexOf(p.rest) + 1) % opts.length]; savePrefs(p); e.target.textContent = `Pause ${p.rest}s`; };
+    $$("[data-m]", el).forEach((b) => b.onclick = () => { cleanup(); openTrainer(key, b.dataset.m); });
+    function cleanup() { stopSensors(); clearInterval(holdTimer); clearInterval(restTimer); clearTimeout(idleTimer); try { speechSynthesis.cancel(); } catch (e) {} el.remove(); }
+    $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); keepAwake(false); render(); };
     show();
   }
 
@@ -448,22 +620,29 @@
   }
   async function connectHR() {
     if (!bleSupported()) return;
-    const out = $("#hrOut"); const samples = []; let dev;
+    const out = $("#hrOut"); const samples = [], rr = []; let dev;
+    const rmssd = () => { if (rr.length < 20) return null; let s = 0; for (let i = 1; i < rr.length; i++) s += (rr[i] - rr[i - 1]) ** 2; return Math.round(Math.sqrt(s / (rr.length - 1))); };
     try {
       dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
       const ch = await (await (await dev.gatt.connect()).getPrimaryService(0x180d)).getCharacteristic(0x2a37);
       const t0 = Date.now();
       const draw = (bpm) => {
-        const avg = samples.length ? Math.round(samples.reduce((s, x) => s + x, 0) / samples.length) : null;
+        const avg = samples.length ? Math.round(samples.reduce((s, x) => s + x, 0) / samples.length) : null, hv = rmssd();
         out.innerHTML = `<div class="ble-live">${bpm ?? "–"} <small>bpm</small></div>
-          <p class="small muted" style="text-align:center">${Math.round((Date.now() - t0) / 1000)} s · Ø ${avg ?? "–"} bpm (${samples.length} Werte)</p>
-          <div class="btns"><button class="btn" id="hrSaveRest">Ø als Ruhepuls speichern</button><button class="btn ghost" id="hrStop">Trennen</button></div>
-          <p class="hint">Für den Ruhepuls: morgens, ruhig liegend, ca. 1–2 Minuten messen.</p>`;
-        $("#hrSaveRest").onclick = async () => { if (!avg) return; try { await addEntries([{ type: "hr", ts: isoLocal(), v1: avg, source: "bluetooth", meta: { context: "ruhe", samples: samples.length, device: dev.name || "" } }]); toast(`Ruhepuls ${avg} gespeichert ✓`); } catch (e) { toast(e.message); } };
+          <p class="small muted" style="text-align:center">${Math.round((Date.now() - t0) / 1000)} s · Ø ${avg ?? "–"} bpm · HRV ${hv != null ? hv + " ms" : rr.length ? "misst … (" + rr.length + "/20)" : "vom Gerät nicht geliefert"}</p>
+          <div class="btns"><button class="btn" id="hrSaveRest">Als Ruhepuls${hv != null ? " + HRV" : ""} speichern</button><button class="btn ghost" id="hrStop">Trennen</button></div>
+          <p class="hint">Morgenmessung: direkt nach dem Aufwachen, liegend, ruhig atmen, 2–3 Minuten. HRV (RMSSD) zeigt die Erholung – höher ist besser, wichtig ist dein eigener Trend.</p>`;
+        $("#hrSaveRest").onclick = async () => { if (!avg) return; try { await addEntries([{ type: "hr", ts: isoLocal(), v1: avg, source: "bluetooth", meta: { context: "ruhe", samples: samples.length, rmssd: hv, rr_count: rr.length, seconds: Math.round((Date.now() - t0) / 1000), device: dev.name || "" } }]); toast(`Ruhepuls ${avg}${hv != null ? ` · HRV ${hv} ms` : ""} gespeichert ✓`); } catch (e) { toast(e.message); } };
         $("#hrStop").onclick = () => { try { dev.gatt.disconnect(); } catch (e) {} out.innerHTML = ""; };
       };
       ch.addEventListener("characteristicvaluechanged", (ev) => {
-        const dv = ev.target.value, f = dv.getUint8(0), bpm = f & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
+        const dv = ev.target.value, f = dv.getUint8(0); let i = 1;
+        const bpm = f & 1 ? dv.getUint16(i, true) : dv.getUint8(i); i += f & 1 ? 2 : 1;
+        if (f & 8) i += 2;                                  // Energieverbrauch überspringen
+        if (f & 16) for (; i + 1 < dv.byteLength; i += 2) {   // RR-Intervalle (1/1024 s)
+          const ms = (dv.getUint16(i, true) / 1024) * 1000;
+          if (ms > 300 && ms < 2000 && (!rr.length || Math.abs(ms - rr[rr.length - 1]) < 400)) rr.push(ms);
+        }
         if (bpm > 0) samples.push(bpm); draw(bpm);
       });
       await ch.startNotifications(); draw(null);
@@ -537,16 +716,22 @@
     weight: ["Gewicht", () => [{ name: "kg", color: "#FB3B63", area: true, pts: dailyAgg(byType("weight"), "avg") }], "weight"],
     bp: ["Blutdruck", () => [{ name: "systolisch", color: "#FB3B63", pts: dailyAgg(byType("bp"), "avg") }, { name: "diastolisch", color: "#F1F5F9", pts: dailyAgg(byType("bp"), "avg", (e) => e.v2) }], "bp"],
     hr: ["Puls", () => [{ name: "Ruhepuls", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => (e.meta?.context || "ruhe") === "ruhe"), "avg") }], "hr"],
-    strength: ["Kraft", () => [{ name: "Wiederholungen gesamt", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("strength"), "sum", (e) => (e.v1 || 0) * (e.v3 || 1)) }], "strength"],
+    exercise: ["Übungen", () => { const k = state.hist.ex, L = state.entries.filter((e) => exKey(e) === k && ["strength", "hold", "pushups"].includes(e.type));
+      return EX[k]?.hold ? [{ name: "Sekunden (bester Wert pro Tag)", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "max") }]
+        : [{ name: "Wdh. pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "sum", (e) => (e.v1 || 0) * (e.v3 || 1)) }, { name: "bester Satz", color: "#F1F5F9", pts: dailyAgg(L, "max") }]; }, "exercise"],
+    tests: ["Sprunghöhe", () => [{ name: "cm (bester Sprung)", color: "#FB3B63", pts: dailyAgg(byType("test").filter((e) => e.meta?.test === "jump"), "max") }], "test"],
+    hrv: ["HRV", () => [{ name: "RMSSD (ms)", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => e.meta?.rmssd != null), "avg", (e) => e.meta.rmssd) }], "hr"],
   };
   function describe(e) {
     switch (e.type) {
       case "pushups": return [`${fmt(e.v1)} Liegestütze`, e.meta?.mode === "motion" ? "Sensor" : e.meta?.mode === "tap" ? "Tipp-Zähler" : ""];
       case "bp": return [`${fmt(e.v1)}/${fmt(e.v2)} mmHg${e.v3 ? ` · Puls ${fmt(e.v3)}` : ""}`, e.source === "bluetooth" ? "Bluetooth" : ""];
-      case "hr": return [`${fmt(e.v1)} bpm`, { ruhe: "Ruhepuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
+      case "hr": return [`${fmt(e.v1)} bpm${e.meta?.rmssd != null ? ` · HRV ${fmt(e.meta.rmssd)} ms` : ""}`, { ruhe: "Ruhepuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
       case "weight": return [`${fmt(e.v1, 1)} kg`, ""];
       case "steps": return [`${fmt(e.v1)} Schritte`, e.source === "import" ? "Import" : ""];
-      case "strength": return [`${esc(e.note)}: ${fmt(e.v3 || 1)} × ${fmt(e.v1)}${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, ""];
+      case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : ""].filter(Boolean).join(" · ")];
+      case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, "Sensor"];
+      case "test": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, e.meta?.tries ? `${e.meta.tries.length} Versuche` : ""];
       case "activity": return [`${esc(e.note || e.meta?.sport)}: ${e.v1 ? fmt(e.v1, 2) + " km · " : ""}${fmt(e.v2)} Min.${e.v3 ? ` · Ø ${fmt(e.v3)} bpm` : ""}`, e.source === "strava" ? "Strava" : ""];
     }
     return [e.type, ""];
@@ -555,15 +740,18 @@
     const h = state.hist, [label, fn, type] = SERIES[h.series];
     const from = h.range ? tsNum(addDays(today(), -h.range)) : 0;
     const series = fn().map((s) => ({ ...s, pts: s.pts.filter((p) => p[0] >= from) }));
-    const list = state.entries.filter((e) => e.type === type && (h.series !== "run" || isRun(e)) && tsNum(dayKey(e.ts)) >= from).slice(0, 60);
+    const list = state.entries.filter((e) => (type === "exercise" ? exKey(e) === h.ex && ["strength", "hold", "pushups"].includes(e.type) : e.type === type) && (h.series !== "run" || isRun(e)) && (h.series !== "hrv" || e.meta?.rmssd != null) && tsNum(dayKey(e.ts)) >= from).slice(0, 60);
+    const used = [...new Set(state.entries.map(exKey).filter((k) => k && k !== "jump"))];
     app.innerHTML = shell(`
       <section class="seg" id="sSeg">${Object.entries(SERIES).map(([k, v]) => `<button data-s="${k}" class="${k === h.series ? "on" : ""}">${v[0]}</button>`).join("")}</section>
-      <section class="card"><div class="card-head"><h2>${label}</h2><div class="seg" id="rSeg">${[[30, "30 T"], [90, "90 T"], [365, "1 J"], [0, "Alle"]].map(([r, l]) => `<button data-r="${r}" class="${r === h.range ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      ${h.series === "exercise" ? `<label>Übung<select id="exSel">${Object.entries(EX).filter(([k, x]) => !x.test).map(([k, x]) => `<option value="${k}" ${k === h.ex ? "selected" : ""}>${esc(x.name)}${used.includes(k) ? "" : " (noch keine Daten)"}</option>`).join("")}</select></label>` : ""}
+      <section class="card"><div class="card-head"><h2>${h.series === "exercise" ? esc(EX[h.ex]?.name || "") : label}</h2><div class="seg" id="rSeg">${[[30, "30 T"], [90, "90 T"], [365, "1 J"], [0, "Alle"]].map(([r, l]) => `<button data-r="${r}" class="${r === h.range ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${chart(series)}</section>
       <section class="card"><h2>Einträge</h2><div class="list">${list.length ? list.map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div></section>
     `, "Verlauf");
     $$("#sSeg button").forEach((b) => b.onclick = () => { h.series = b.dataset.s; render(); });
     $$("#rSeg button").forEach((b) => b.onclick = () => { h.range = Number(b.dataset.r); render(); });
+    $("#exSel") && ($("#exSel").onchange = (e) => { h.ex = e.target.value; render(); });
     $$("[data-del]").forEach((b) => b.onclick = async () => { if (!confirm("Eintrag löschen?")) return; await api("entries_delete", { id: b.dataset.del }); await loadData(); render(); });
   }
 

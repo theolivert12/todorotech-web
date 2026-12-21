@@ -119,3 +119,11 @@ details[open].card > summary::after { content: "–"; }
 .hint { font-size: .82rem; color: var(--muted); background: var(--bg2); border-radius: 12px; padding: 10px 12px; }
 .hint b { color: var(--fg); }
 .x.small { font-size: .8rem; }
+
+/* Übungsauswahl */
+.exgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.exbtn { text-align: left; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer; display: grid; gap: 2px; min-width: 0; }
+.exbtn b { font-weight: 600; font-size: .92rem; }
+.exbtn span { font-size: .7rem; color: var(--muted); font-family: var(--mono); }
+.exbtn:active { border-color: var(--accent); }
+.counter label { color: var(--muted); }

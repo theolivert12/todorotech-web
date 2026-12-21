@@ -109,7 +109,7 @@ function note_attempt(): void {
 function login_ok(): void { session_regenerate_id(true); $_SESSION['uid'] = 1; }
 
 /* ---------- Einträge ---------- */
-const TYPES = ['pushups', 'strength', 'bp', 'hr', 'weight', 'steps', 'activity'];
+const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity'];
 
 function clean_entry(array $e): array {
     $type = (string)($e['type'] ?? '');

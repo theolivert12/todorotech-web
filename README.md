@@ -393,7 +393,7 @@ Eine installierbare Web-App (PWA) nur für dich unter **https://todorotech.de/fi
 | Bereich | Funktion |
 |---|---|
 | Heute | Tageswerte, Wochenkilometer, Fortschritt der Ziele |
-| Erfassen | Liegestütz-Zähler (Tippen oder Bewegungssensor in der Hosentasche), Blutdruck per Bluetooth (Standard-Profil 0x1810) oder manuell, Puls per Bluetooth-Brustgurt (0x180D) oder manuell, Gewicht, Krafttraining, Aktivitäten, Schritte |
+| Erfassen | Sensor-Trainer für 14 Übungen (Winkel-, Bewegungs-, Sprung- und Zeitmessung, Sprachansage, automatisches Satzende, Pausentimer, Sprunghöhe über Flugzeit), Blutdruck per Bluetooth (Standard-Profil 0x1810) oder manuell, Puls und HRV (RMSSD) per Bluetooth-Brustgurt (0x180D) oder manuell, Gewicht, Krafttraining, Aktivitäten, Schritte |
 | Ziele | Jahres-, Halbjahres- oder eigene Ziele mit automatischer Fortschrittsberechnung und Soll-Markierung |
 | Verlauf | Diagramme und Einträge je Messgröße |
 | Mehr | Strava-Anbindung, Import (Google-Takeout-CSV, eigene CSV), Export (JSON), Passwort |

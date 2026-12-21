@@ -146,6 +146,10 @@
     }
     pct = Math.max(0, Math.min(1.5, pct || 0));
     const done = pct >= 1;
+    if (g.start > today()) { // Ziel beginnt erst in der Zukunft
+      const until = Math.ceil((new Date(g.start) - new Date(today())) / 864e5);
+      return { value, pct: 0, expected: null, upcoming: until, status: [`Startet ${dateDE(g.start)}`, ""], daysLeft: Math.max(0, Math.ceil((new Date(g.end) - new Date(today())) / 864e5)), m };
+    }
     const status = done ? ["Erreicht", "ok"] : g.end < today() ? ["Abgelaufen", "warn"]
       : expected != null ? (pct + 0.02 >= expected ? ["Im Plan", "ok"] : ["Hinter Plan", "warn"]) : ["Läuft", ""];
     return { value, pct, expected, status, daysLeft: Math.max(0, Math.ceil((new Date(g.end) - new Date(today())) / 864e5)), m };
@@ -281,7 +285,7 @@
     const dec = p.m.dec || 0;
     return `<div class="goal"><div class="goal-top"><span class="goal-title">${esc(g.title)}</span><span class="pill ${p.status[1]}">${p.status[0]}</span></div>
       <div class="bar"><i style="width:${Math.min(100, p.pct * 100)}%"></i>${p.expected != null && p.expected < 1 ? `<b style="left:${p.expected * 100}%" title="Soll heute"></b>` : ""}</div>
-      <div class="goal-meta"><span>${p.value == null ? "noch keine Daten" : `${fmt(p.value, dec)} von ${fmt(g.target, dec)} ${esc(p.m.unit)}`}</span><span>${Math.round(p.pct * 100)} % · ${p.daysLeft} Tage</span></div></div>`;
+      <div class="goal-meta">${p.upcoming != null ? `<span>Ziel: ${fmt(g.target, dec)} ${esc(p.m.unit)} · gezählt wird ab ${dateDE(g.start)}</span><span>in ${p.upcoming} ${p.upcoming === 1 ? "Tag" : "Tagen"}</span>` : `<span>${p.value == null ? "noch keine Daten" : `${fmt(p.value, dec)} von ${fmt(g.target, dec)} ${esc(p.m.unit)}`}</span><span>${Math.round(p.pct * 100)} % · ${p.daysLeft} Tage</span>`}</div></div>`;
   }
 
   /* ================= Erfassen ================= */
@@ -791,8 +795,8 @@
     app.innerHTML = shell(`
       <section><h1>Mehr</h1></section>
       ${state.installEvt ? `<button class="btn block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
-      <details class="card" ${location.hash.includes("strava") || !st.connected ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon("run")}</span><span><h3>Strava</h3><span class="small muted">${st.connected ? "Verbunden" + (st.last_sync ? " · zuletzt " + new Date(st.last_sync).toLocaleString("de-DE") : "") : st.configured ? "Bereit zum Verbinden" : "Nicht eingerichtet"}</span></span></span></summary>
-        ${st.connected ? `<div class="btns"><button class="btn" id="sSync">Jetzt synchronisieren</button><button class="btn ghost" id="sFull">Alles neu laden</button><button class="btn ghost" id="sDis">Trennen</button></div>` : `
+      <details class="card" ${location.hash.includes("strava") || !st.connected ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon("run")}</span><span><h3>Strava</h3><span class="small muted">${st.connected ? "Verbunden · " + (st.count || 0) + " Aktivitäten" + (st.last_sync ? " · zuletzt " + new Date(st.last_sync).toLocaleString("de-DE") : "") : st.configured ? "Bereit zum Verbinden" : "Nicht eingerichtet"}</span></span></span></summary>
+        ${st.connected ? `<p class="small muted">Neue Aktivitäten kommen automatisch (stündlich bzw. beim Öffnen der App).${st.last_result?.error ? ` <b>Letzter Fehler:</b> ${esc(st.last_result.error)}` : ""}</p><div class="btns"><button class="btn" id="sSync">Jetzt synchronisieren</button><button class="btn ghost" id="sFull">Alles neu laden</button><button class="btn ghost" id="sDis">Trennen</button></div>` : `
         <ol class="small muted" style="margin:0;padding-left:18px">
           <li>Auf <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> eine API-Anwendung anlegen.</li>
           <li>Als <b>Authorization Callback Domain</b> eintragen: <b>${esc(st.callback_domain || "todorotech.de")}</b></li>
@@ -822,7 +826,7 @@
     $("#logout").onclick = async () => { await api("logout", {}); state.logged = false; render(); };
     $("#pwForm").onsubmit = async (ev) => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); try { await api("password", { old: d.old, new: d.new }); toast("Passwort geändert ✓"); ev.target.reset(); } catch (e) { toast(e.message); } };
     const sf = $("#sForm"); if (sf) sf.onsubmit = async (ev) => { ev.preventDefault(); try { await api("strava_config", Object.fromEntries(new FormData(sf))); toast("Gespeichert ✓"); render(); } catch (e) { toast(e.message); } };
-    const sync = async (full) => { toast("Synchronisiere …"); try { const r = await api("strava_sync", { full }); await loadData(); toast(`Strava: ${r.added} neu, ${r.skipped} vorhanden`); render(); } catch (e) { toast(e.message); } };
+    const sync = async (full) => { toast("Synchronisiere …"); try { const r = await api("strava_sync", { full }); await loadData(); toast(`Strava: ${r.fetched} geladen · ${r.added} neu · ${r.updated || 0} aktualisiert`); render(); } catch (e) { toast(e.message); } };
     $("#sSync") && ($("#sSync").onclick = () => sync(false));
     $("#sFull") && ($("#sFull").onclick = () => sync(true));
     $("#sDis") && ($("#sDis").onclick = async () => { if (!confirm("Strava trennen? Bereits importierte Aktivitäten bleiben erhalten.")) return; await api("strava_disconnect", {}); render(); });

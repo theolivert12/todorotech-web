@@ -104,13 +104,26 @@ function run_cron(): array {
         if ($at > $last && $at <= $now) { push_all(['title' => $r['title'] ?? 'Todorotech Fit', 'body' => $r['body'] ?? '', 'url' => $r['url'] ?? '/fit/', 'tag' => $r['id'] ?? 'fit']); $sent[] = $r['id'] ?? $r['title']; }
     }
     setting('cron_last', (string)$now);
-    // Tägliche Sicherung, 14 Tage aufbewahren
+    $b = run_backup();
+    return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
+}
+/** Tägliche Sicherung (14 Tage). Gibt true zurück, wenn heute neu angelegt. */
+function run_backup(): bool {
+    global $DIR;
+    date_default_timezone_set('Europe/Berlin');
     $bdir = $DIR . '/backups'; if (!is_dir($bdir)) @mkdir($bdir, 0700, true);
     $file = $bdir . '/fit-' . date('Y-m-d') . '.sqlite';
     $backup = false;
     if (!file_exists($file)) { db()->exec('VACUUM INTO ' . db()->quote($file)); $backup = true;
         $all = glob($bdir . '/fit-*.sqlite'); sort($all); foreach (array_slice($all, 0, max(0, count($all) - 14)) as $old) @unlink($old); }
-    return ['sent' => $sent, 'backup' => $backup, 'time' => date('c')];
+    return $backup;
+}
+/** Strava stündlich abgleichen, falls verbunden. */
+function run_housekeeping() {
+    if (!setting('strava_token')) return null;
+    $last = strtotime(setting('strava_last_sync') ?? '2000-01-01');
+    if (time() - $last < 3600) return null;
+    try { return strava_pull(false); } catch (Throwable $e) { return ['error' => $e->getMessage()]; }
 }
 
 /* ---------------- CBOR (nur was WebAuthn braucht) ---------------- */

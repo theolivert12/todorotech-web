@@ -132,6 +132,40 @@ function clean_entry(array $e): array {
         'ext_id' => isset($e['ext_id']) && $e['ext_id'] !== '' ? mb_substr((string)$e['ext_id'], 0, 120) : null,
     ];
 }
+/** Holt Strava-Aktivitäten. $full = kompletter Verlauf (bis 5.000 Aktivitäten). */
+function strava_pull(bool $full): array {
+    @set_time_limit(240);
+    $token = strava_token();
+    $after = $full ? 0 : max(0, (int)(setting('strava_last_ts') ?? 0) - 3 * 86400); // 3 Tage Überlappung für nachträgliche Uploads
+    $items = []; $maxTs = (int)(setting('strava_last_ts') ?? 0);
+    for ($page = 1; $page <= 25; $page++) {
+        $acts = http_json('https://www.strava.com/api/v3/athlete/activities?' . http_build_query(['after' => $after, 'per_page' => 200, 'page' => $page]),
+                          null, ['Authorization: Bearer ' . $token]);
+        if (!$acts) break;
+        foreach ($acts as $a) {
+            $maxTs = max($maxTs, strtotime($a['start_date']));
+            $local = preg_replace('/Z$/', '', $a['start_date_local'] ?? $a['start_date']); // Strava liefert Ortszeit mit "Z"
+            $items[] = ['type' => 'activity', 'ts' => $local,
+                'v1' => round(($a['distance'] ?? 0) / 1000, 3), 'v2' => round(($a['moving_time'] ?? 0) / 60, 1),
+                'v3' => $a['average_heartrate'] ?? null, 'note' => $a['name'] ?? '', 'source' => 'strava',
+                'ext_id' => 'strava:' . $a['id'], 'upsert' => true,
+                'meta' => array_filter(['sport' => $a['sport_type'] ?? $a['type'] ?? '', 'elev' => $a['total_elevation_gain'] ?? null,
+                           'max_hr' => $a['max_heartrate'] ?? null, 'elapsed_min' => isset($a['elapsed_time']) ? round($a['elapsed_time'] / 60, 1) : null,
+                           'speed_kmh' => isset($a['average_speed']) ? round($a['average_speed'] * 3.6, 2) : null,
+                           'cadence' => $a['average_cadence'] ?? null, 'watts' => $a['average_watts'] ?? null,
+                           'kj' => $a['kilojoules'] ?? null, 'effort' => $a['suffer_score'] ?? null,
+                           'workout' => $a['workout_type'] ?? null, 'trainer' => !empty($a['trainer']) ?: null,
+                           'commute' => !empty($a['commute']) ?: null, 'pr' => $a['pr_count'] ?? null, 'strava_id' => $a['id']],
+                           fn($v) => $v !== null && $v !== '')];
+        }
+        if (count($acts) < 200) break;
+    }
+    $res = $items ? insert_entries($items) : ['added' => 0, 'updated' => 0, 'skipped' => 0];
+    setting('strava_last_ts', (string)$maxTs);
+    setting('strava_last_sync', now());
+    unset($res['ids']);
+    return $res + ['fetched' => count($items), 'full' => $full];
+}
 function insert_entries(array $items): array {
     $cols = '(type, ts, v1, v2, v3, note, meta, source, ext_id, created) VALUES(:type, :ts, :v1, :v2, :v3, :note, :meta, :source, :ext_id, :created)';
     $st = db()->prepare('INSERT OR IGNORE INTO entries' . $cols);
@@ -215,6 +249,11 @@ case 'POST password':
 
 case 'GET entries':
     require_login();
+    // Ohne Server-Cron: Sicherung + Strava-Abgleich nach der Antwort im Hintergrund erledigen
+    register_shutdown_function(function () {
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        try { require_once __DIR__ . '/ext.php'; run_backup(); run_housekeeping(); } catch (Throwable $e) {}
+    });
     $sql = 'SELECT * FROM entries WHERE 1=1'; $p = [];
     if (!empty($_GET['type'])) { $sql .= ' AND type = ?'; $p[] = $_GET['type']; }
     if (!empty($_GET['from'])) { $sql .= ' AND ts >= ?'; $p[] = $_GET['from']; }
@@ -270,7 +309,8 @@ case 'GET export':
 case 'GET strava_status':
     require_login();
     out(['configured' => (bool)setting('strava_client_id'), 'connected' => (bool)setting('strava_token'),
-         'last_sync' => setting('strava_last_sync'), 'callback_domain' => parse_url($CFG['base_url'], PHP_URL_HOST)]);
+         'last_sync' => setting('strava_last_sync'), 'last_result' => json_decode(setting('strava_last_result') ?? 'null', true),
+         'count' => (int)db()->query("SELECT COUNT(*) FROM entries WHERE source = 'strava'")->fetchColumn(), 'callback_domain' => parse_url($CFG['base_url'], PHP_URL_HOST)]);
 
 case 'POST strava_config':
     require_login();
@@ -303,34 +343,12 @@ case 'GET strava_callback':
         'client_id' => setting('strava_client_id'), 'client_secret' => setting('strava_client_secret'),
         'code' => (string)$_GET['code'], 'grant_type' => 'authorization_code']);
     setting('strava_token', json_encode(['access_token' => $tok['access_token'], 'refresh_token' => $tok['refresh_token'], 'expires_at' => $tok['expires_at']]));
+    try { $r = strava_pull(true); setting('strava_last_result', json_encode($r)); } catch (Throwable $e) { setting('strava_last_result', json_encode(['error' => $e->getMessage()])); }
     header('Location: ../#einstellungen'); http_response_code(302); exit;
 
 case 'POST strava_sync':
     require_login();
-    $token = strava_token();
-    $full = !empty(body()['full']);
-    $after = $full ? 0 : (int)(setting('strava_last_ts') ?? 0);
-    $items = []; $maxTs = $after;
-    for ($page = 1; $page <= 20; $page++) {
-        $acts = http_json('https://www.strava.com/api/v3/athlete/activities?' . http_build_query(['after' => $after, 'per_page' => 100, 'page' => $page]),
-                          null, ['Authorization: Bearer ' . $token]);
-        if (!$acts) break;
-        foreach ($acts as $a) {
-            $t = strtotime($a['start_date']);
-            $maxTs = max($maxTs, $t);
-            $items[] = ['type' => 'activity', 'ts' => $a['start_date_local'] ?? $a['start_date'],
-                'v1' => round(($a['distance'] ?? 0) / 1000, 3), 'v2' => round(($a['moving_time'] ?? 0) / 60, 1),
-                'v3' => $a['average_heartrate'] ?? null, 'note' => $a['name'] ?? '', 'source' => 'strava',
-                'ext_id' => 'strava:' . $a['id'],
-                'meta' => ['sport' => $a['sport_type'] ?? $a['type'] ?? '', 'elev' => $a['total_elevation_gain'] ?? null,
-                           'max_hr' => $a['max_heartrate'] ?? null]];
-        }
-        if (count($acts) < 100) break;
-    }
-    $res = $items ? insert_entries($items) : ['added' => 0, 'skipped' => 0];
-    setting('strava_last_ts', (string)$maxTs);
-    setting('strava_last_sync', now());
-    out($res + ['fetched' => count($items)]);
+    out(strava_pull(!empty(body()['full'])));
 
 default:
     require_once __DIR__ . '/ext.php';

@@ -7,7 +7,7 @@ val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "de.todorotech.fit"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "de.todorotech.fit"
         minSdk = 28

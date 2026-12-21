@@ -408,3 +408,31 @@ Der Code funktioniert nur, solange noch kein Konto existiert, und nur bis zum `s
 Im Repo steht nur sein Hash. Für eine Neueinrichtung `fit-data/fit.sqlite` per FTP löschen und einen neuen Hash eintragen.
 
 **Backup:** Unter „Mehr“ gibt es den Export als JSON. Zusätzlich sichert das Plesk-Backup den Ordner `fit-data/`.
+
+### 12.x Ausbau „Pro“ (Dezember 2026)
+
+Neue Bausteine: `pro.js` (Tagesform, Lauf-Analyse, Rekorde/Abzeichen, Wochenbericht, Trainingspläne,
+Blutdruck-Protokoll, Passkey, verschlüsselte Sicherung), `pose.js` (Kamera-Zähler mit Haltungs-Check,
+MediaPipe Pose liegt lokal unter `vendor/pose`, Apache-2.0) und `api/ext.php` (Speicher, Web-Push,
+Geräte-Schlüssel, Cron, WebAuthn).
+
+**Einmalig einrichten**
+
+1. **Erinnerungen & tägliche Sicherung (Plesk):** In der Fit-App unter *Mehr → Erinnerungen* steht eine
+   persönliche Cron-URL. In Plesk → *Geplante Aufgaben* → *Aufgabe hinzufügen* → *URL abrufen*, diese URL
+   eintragen, Zeitplan `*/5 * * * *` (alle 5 Minuten). Die Sicherung liegt danach täglich in `fit-data/backups`
+   (die letzten 14 Tage, außerhalb des Webroots).
+2. **Benachrichtigungen:** Am Pixel in der installierten Fit-App unter *Mehr* „Benachrichtigungen aktivieren“
+   und „Test senden“.
+3. **Passkey / Fingerabdruck:** *Mehr → Passkey hinzufügen*. Danach auf der Anmeldeseite „Mit Fingerabdruck anmelden“.
+   Das Passwort bleibt als Ersatz bestehen.
+4. **Android-App (Health Connect):** *Mehr → Android-App → Schlüssel erzeugen*, dann
+   `https://todorotech.de/fit/download/todorotech-fit.apk` am Pixel installieren (Installation aus unbekannter
+   Quelle erlauben), Schlüssel einfügen, „Berechtigungen erteilen“ (inkl. *Im Hintergrund* und *Verlauf*),
+   „Verlauf übertragen (30 Tage)“. Quellcode und Details: `android/README.md`. Die APK wird automatisch von
+   `.github/workflows/android-apk.yml` gebaut und hochgeladen.
+5. **Verschlüsselte Sicherung zum Mitnehmen:** *Mehr → Sicherung herunterladen* (eigenes Passwort, AES-GCM).
+   Wiederherstellen ebendort. Ohne dieses Passwort lässt sich die Datei nicht öffnen.
+
+Hinweis: Tagesform, VO₂max und Laufprognosen sind Schätzwerte aus Formeln (Banister, Karvonen, Riegel,
+Uth-Sørensen) und keine medizinischen Messungen.

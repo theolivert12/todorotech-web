@@ -1,4 +1,4 @@
 # Nur index.php direkt aufrufbar
-<FilesMatch "^(config\.php)$">
+<FilesMatch "^(config|ext)\.php$">
   Require all denied
 </FilesMatch>

@@ -55,6 +55,7 @@
     try {
       const r = await api("entries", { items });
       await loadData();
+      ADDED.forEach((fn) => { try { fn(items, r); } catch (e) { console.error(e); } });
       return r;
     } catch (e) {
       if (e instanceof TypeError) { // offline -> zwischenspeichern
@@ -93,7 +94,7 @@
     train_days:   { label: "Trainingstage im Zeitraum", unit: "Tage", kind: "days" },
     steps_avg:    { label: "Schritte pro Tag (Durchschnitt)", unit: "Schritte", kind: "avg", type: "steps" },
     weight:       { label: "Körpergewicht", unit: "kg", kind: "last", type: "weight", dec: 1 },
-    rest_hr:      { label: "Ruhepuls (Ø der letzten 7 Tage)", unit: "bpm", kind: "avg7", type: "hr", filter: (e) => (e.meta?.context || "ruhe") === "ruhe" },
+    rest_hr:      { label: "Ruhepuls (Ø der letzten 7 Tage)", unit: "bpm", kind: "avg7", type: "hr", filter: (e) => e.v1 != null && (e.meta?.context || "ruhe") === "ruhe" },
     bp_sys:       { label: "Blutdruck systolisch (Ø 7 Tage)", unit: "mmHg", kind: "avg7", type: "bp" },
     bp_dia:       { label: "Blutdruck diastolisch (Ø 7 Tage)", unit: "mmHg", kind: "avg7", type: "bp", val: (e) => e.v2 },
   };
@@ -181,6 +182,8 @@
     const legend = series.length > 1 ? `<div class="btns small muted">${series.map((s) => `<span><i style="display:inline-block;width:10px;height:3px;background:${s.color};vertical-align:middle;margin-right:5px"></i>${esc(s.name)}</span>`).join(" ")}</div>` : "";
     return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${esc(unit)}">${g}</svg>${legend}</div>`;
   }
+  // Exponentiell geglätteter Trend über Tage (Lücken werden berücksichtigt)
+  function ema(pts, days) { let v = null, lt = null; return pts.map(([t, y]) => { if (v == null) v = y; else { const a = 1 - Math.exp(-((t - lt) / 864e5) / days); v = v + a * (y - v); } lt = t; return [t, Math.round(v * 10) / 10]; }); }
   const pad2 = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}`;
   const tsNum = (key) => new Date(String(key).slice(0, 10) + "T12:00:00").getTime();
   function dailyAgg(list, fn = "sum", val = (e) => e.v1) {
@@ -195,7 +198,7 @@
   }
 
   /* ================= Rahmen ================= */
-  const TABS = [["heute", "Heute", "home"], ["erfassen", "Erfassen", "plus"], ["ziele", "Ziele", "target"], ["verlauf", "Verlauf", "chart"], ["einstellungen", "Mehr", "cog"]];
+  const TABS = [["heute", "Heute", "home"], ["erfassen", "Erfassen", "plus"], ["ziele", "Ziele", "target"], ["verlauf", "Analyse", "chart"], ["einstellungen", "Mehr", "cog"]];
   function shell(inner, title) {
     return `<header class="top"><span class="wm">Todo<b>rotech</b> Fit</span><span class="mono muted">${esc(title)}</span></header>
       <main>${inner}</main>
@@ -216,7 +219,8 @@
         ${setup ? `<label>Passwort wiederholen<input name="password2" type="password" required minlength="12" autocomplete="new-password"></label>` : ""}
         <p class="err" id="authErr" hidden></p>
         <button class="btn block">${setup ? "Einrichten" : "Anmelden"}</button>
-      </form></div></div>`;
+      </form>${setup ? "" : `<div data-hook="auth"></div>`}</div></div>`;
+    fillHooks();
     $("#authForm").onsubmit = async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target), err = $("#authErr");
@@ -237,7 +241,7 @@
     const t = today();
     const push = byType("pushups").filter((e) => dayKey(e.ts) === t).reduce((s, e) => s + (e.v1 || 0), 0);
     const lastOf = (type, f = () => true) => state.entries.find((e) => e.type === type && f(e));
-    const steps = lastOf("steps"), bp = lastOf("bp"), w = lastOf("weight"), hr = lastOf("hr");
+    const steps = lastOf("steps"), bp = lastOf("bp"), w = lastOf("weight"), hr = lastOf("hr", (e) => e.v1 != null);
     const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoLocal(d).slice(0, 10); })();
     const runKm = state.entries.filter((e) => isRun(e) && dayKey(e.ts) >= monday).reduce((s, e) => s + (e.v1 || 0), 0);
     const when = (e) => (e ? (dayKey(e.ts) === t ? "heute " + timeDE(e.ts) : dateDE(e.ts)) : "noch kein Wert");
@@ -247,6 +251,7 @@
     app.innerHTML = shell(`
       <section><h1>${hello}, Oliver.</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
+      <div data-hook="heute-top"></div>
       <section class="grid2">
         <a class="stat" href="#erfassen"><span class="l">Liegestütze heute</span><span class="v">${fmt(push)}</span><span class="d">${byType("pushups").filter((e) => dayKey(e.ts) === t).length} Sätze</span></a>
         <a class="stat" href="#verlauf" data-series="run"><span class="l">Laufen diese Woche</span><span class="v">${fmt(runKm, 1)}<small>km</small></span><span class="d">seit Montag</span></a>
@@ -264,6 +269,7 @@
       <section class="card"><div class="card-head"><h2>Ziele</h2><a href="#ziele" class="small">Alle →</a></div>
         ${goals.length ? goals.map(goalHTML).join("") : `<div class="empty">Noch keine Ziele. <a href="#ziele">Jetzt ein Jahres- oder Halbjahresziel setzen</a>.</div>`}
       </section>
+      <div data-hook="heute-bottom"></div>
       <section class="btns"><a class="btn" href="#erfassen" data-open="train">Training starten</a><a class="btn ghost" href="#erfassen" data-open="bp">Blutdruck messen</a></section>
     `, "Heute");
     $$("[data-series]").forEach((a) => a.addEventListener("click", () => { state.hist.series = a.dataset.series; }));
@@ -287,6 +293,7 @@
       ${card("train", "push", "Training mit Sensor", "Übung wählen – das Handy zählt mit", `
         <div class="exgrid">${Object.entries(EX).map(([k, x]) => `<button class="exbtn" data-ex="${k}"><b>${esc(x.name)}</b><span>${x.modes.map((m) => MODE_LABEL[m]).join(" · ")}</span></button>`).join("")}</div>
         <p class="hint"><b>Automatik:</b> Ansage jeder Wiederholung, Satz endet nach 9 s ohne Bewegung von selbst, danach läuft der Pausentimer und der nächste Satz startet automatisch.</p>`)}
+      <div data-hook="erfassen"></div>
       ${card("push", "push", "Liegestütze manuell", "Wiederholungen eintragen", `
         <form data-type="pushups"><div class="row"><label>Wiederholungen<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Satz speichern</button></form>`)}
       ${card("bp", "bp", "Blutdruck", "Bluetooth-Messgerät oder manuell", `
@@ -392,8 +399,9 @@
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text)); u.lang = "de-DE"; u.rate = 1.15; speechSynthesis.speak(u); } catch (e) {}
   }
 
-  function openTrainer(key, mode) {
-    const ex = EX[key]; mode = mode || ex.modes[0];
+  function openTrainer(key, mode, opts = {}) {
+    const ex = EX[key]; mode = mode || opts.mode || ex.modes[0];
+    const plan = opts.targets ? { targets: opts.targets, idx: 0, onDone: opts.onDone, label: opts.label } : null;
     const P = prefs();
     const sensKey = `fitSens:${key}:${mode}`;
     let sens = Number(localStorage.getItem(sensKey) || 1);
@@ -420,12 +428,16 @@
     keepAwake(true);
     const num = $("[data-num]", el), sub = $("[data-sub]", el), setsEl = $("[data-sets]", el), meter = () => $("[data-meter]", el);
     const fmtTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
-    const showSets = () => { setsEl.textContent = session.length ? `Heute: ${session.map((x) => ex.hold ? fmtTime(x) : x).join(" · ")}` : ""; };
+    const showSets = () => {
+      const done = session.length ? `Heute: ${session.map((x) => ex.hold ? fmtTime(x) : x).join(" · ")}` : "";
+      setsEl.innerHTML = esc(done) + (plan ? `<br><b style="color:var(--fg)">${plan.idx < plan.targets.length ? `Plan: Satz ${plan.idx + 1}/${plan.targets.length} · Ziel ${ex.hold ? fmtTime(plan.targets[plan.idx]) : plan.targets[plan.idx]}` : "Plan-Training abgeschlossen ✓"}</b>` : "");
+    };
     const show = () => { if (isRep) num.textContent = count; showSets(); };
     const rep = () => {
       const t = Date.now(); if (t - lastRep < 300) return;
       if (lastRep && t - lastRep < 15000) repTimes.push((t - lastRep) / 1000);
       lastRep = t; count++; show(); vibrate(25); beep(); say(count);
+      if (plan && plan.targets[plan.idx] === count) { setTimeout(() => { beep(1320, 160); say("Ziel erreicht"); }, 350); }
       el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150);
       const avg = repTimes.length ? repTimes.reduce((a, b) => a + b, 0) / repTimes.length : null;
       sub.textContent = avg ? `Ø ${avg.toFixed(1)} s pro Wiederholung` : "";
@@ -530,11 +542,12 @@
       try {
         await addEntries([entry]);
         session.push(ex.test ? entry.v1 : count);
+        if (plan && plan.idx < plan.targets.length) { plan.idx++; if (plan.idx >= plan.targets.length) { say("Training abgeschlossen. Stark!"); plan.onDone && plan.onDone(session.slice()); } }
         toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(count) : count + " Wdh."} gespeichert ✓`);
-        if (!ex.test) say(auto ? `Satz gespeichert. ${ex.hold ? "" : count + " Wiederholungen."}` : "Gespeichert");
+        if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(auto ? `Satz gespeichert. ${ex.hold ? "" : count + " Wiederholungen."}` : "Gespeichert");
       } catch (e) { toast(e.message); return; }
       count = 0; repTimes = []; lastRep = 0; jumps = []; show();
-      if (!ex.test) startRest();
+      if (!ex.test && !(plan && plan.idx >= plan.targets.length)) startRest();
     }
     function startRest() {
       let r = prefs().rest; clearInterval(restTimer);
@@ -561,7 +574,7 @@
     $("[data-save]", el).onclick = () => { if (ex.hold && running) return stopHold(false); saveSet(false); };
     $$("[data-pref]", el).forEach((b) => b.onclick = () => { const p = prefs(); p[b.dataset.pref] = !p[b.dataset.pref]; savePrefs(p); b.classList.toggle("on"); });
     $("[data-rest]", el).onclick = (e) => { const opts = [45, 60, 90, 120, 180]; const p = prefs(); p.rest = opts[(opts.indexOf(p.rest) + 1) % opts.length]; savePrefs(p); e.target.textContent = `Pause ${p.rest}s`; };
-    $$("[data-m]", el).forEach((b) => b.onclick = () => { cleanup(); openTrainer(key, b.dataset.m); });
+    $$("[data-m]", el).forEach((b) => b.onclick = () => { cleanup(); openTrainer(key, b.dataset.m, opts); });
     function cleanup() { stopSensors(); clearInterval(holdTimer); clearInterval(restTimer); clearTimeout(idleTimer); try { speechSynthesis.cancel(); } catch (e) {} el.remove(); }
     $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); keepAwake(false); render(); };
     show();
@@ -658,7 +671,9 @@
       ${chart([{ name: g.title, color: "#FB3B63", area: true, pts: goalSeries(g) }], { target: Number(g.target), dec: p?.m.dec || 0 })}
       <div class="goal-meta"><span>${dateDE(g.start)} – ${dateDE(g.end)}</span><span><button class="x small" data-edit="${g.id}">Bearbeiten</button><button class="x small" data-del="${g.id}">Löschen</button></span></div></div>`; };
     app.innerHTML = shell(`
-      <section><h1>Ziele</h1><p class="muted small">Setze dir Jahres- oder Halbjahresziele. Der Fortschritt wird automatisch aus deinen Einträgen berechnet.</p></section>
+      <section><h1>Ziele & Pläne</h1><p class="muted small">Ziele messen, Pläne bringen dich hin: Trainingspläne steigern sich automatisch mit deinen Leistungen.</p></section>
+      <div data-hook="ziele-top"></div>
+      <h2 style="margin-top:6px">Ziele</h2>
       ${active.map(goalRow).join("") || `<div class="card empty">Noch keine aktiven Ziele.</div>`}
       <details class="card" id="goalForm" ${state.goals.length ? "" : "open"}><summary><h2>Neues Ziel</h2></summary>
         <form id="gForm"><input type="hidden" name="id">
@@ -713,21 +728,23 @@
     pushups: ["Liegestütze", () => [{ name: "pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("pushups")) }, { name: "bester Satz", color: "#F1F5F9", pts: dailyAgg(byType("pushups"), "max") }], "pushups"],
     run: ["Laufen", () => [{ name: "km pro Woche", color: "#FB3B63", bars: true, zero: true, pts: weeklySum(state.entries.filter(isRun)) }], "activity"],
     steps: ["Schritte", () => [{ name: "Schritte", color: "#FB3B63", area: true, zero: true, pts: dailyAgg(byType("steps"), "max") }], "steps"],
-    weight: ["Gewicht", () => [{ name: "kg", color: "#FB3B63", area: true, pts: dailyAgg(byType("weight"), "avg") }], "weight"],
+    weight: ["Gewicht", () => { const d = dailyAgg(byType("weight"), "avg").sort((a, b) => a[0] - b[0]); return [{ name: "Messwert", color: "#64748B", pts: d }, { name: "Trend (7-Tage-geglättet)", color: "#FB3B63", pts: ema(d, 7) }]; }, "weight"],
     bp: ["Blutdruck", () => [{ name: "systolisch", color: "#FB3B63", pts: dailyAgg(byType("bp"), "avg") }, { name: "diastolisch", color: "#F1F5F9", pts: dailyAgg(byType("bp"), "avg", (e) => e.v2) }], "bp"],
-    hr: ["Puls", () => [{ name: "Ruhepuls", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => (e.meta?.context || "ruhe") === "ruhe"), "avg") }], "hr"],
+    hr: ["Puls", () => [{ name: "Ruhepuls", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => e.v1 != null && (e.meta?.context || "ruhe") === "ruhe"), "avg") }], "hr"],
     exercise: ["Übungen", () => { const k = state.hist.ex, L = state.entries.filter((e) => exKey(e) === k && ["strength", "hold", "pushups"].includes(e.type));
       return EX[k]?.hold ? [{ name: "Sekunden (bester Wert pro Tag)", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "max") }]
         : [{ name: "Wdh. pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "sum", (e) => (e.v1 || 0) * (e.v3 || 1)) }, { name: "bester Satz", color: "#F1F5F9", pts: dailyAgg(L, "max") }]; }, "exercise"],
     tests: ["Sprunghöhe", () => [{ name: "cm (bester Sprung)", color: "#FB3B63", pts: dailyAgg(byType("test").filter((e) => e.meta?.test === "jump"), "max") }], "test"],
+    sleep: ["Schlaf", () => [{ name: "Stunden", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("sleep"), "sum") }], "sleep"],
     hrv: ["HRV", () => [{ name: "RMSSD (ms)", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => e.meta?.rmssd != null), "avg", (e) => e.meta.rmssd) }], "hr"],
   };
   function describe(e) {
     switch (e.type) {
       case "pushups": return [`${fmt(e.v1)} Liegestütze`, e.meta?.mode === "motion" ? "Sensor" : e.meta?.mode === "tap" ? "Tipp-Zähler" : ""];
       case "bp": return [`${fmt(e.v1)}/${fmt(e.v2)} mmHg${e.v3 ? ` · Puls ${fmt(e.v3)}` : ""}`, e.source === "bluetooth" ? "Bluetooth" : ""];
-      case "hr": return [`${fmt(e.v1)} bpm${e.meta?.rmssd != null ? ` · HRV ${fmt(e.meta.rmssd)} ms` : ""}`, { ruhe: "Ruhepuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
-      case "weight": return [`${fmt(e.v1, 1)} kg`, ""];
+      case "hr": return [`${e.v1 != null ? fmt(e.v1) + " bpm" : "HRV-Messung"}${e.meta?.rmssd != null ? ` · HRV ${fmt(e.meta.rmssd)} ms` : ""}`, { ruhe: "Ruhepuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
+      case "weight": return [`${fmt(e.v1, 1)} kg`, e.source === "healthconnect" ? "Health Connect" : ""];
+      case "sleep": return [`${fmt(e.v1, 1)} h Schlaf`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "steps": return [`${fmt(e.v1)} Schritte`, e.source === "import" ? "Import" : ""];
       case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : ""].filter(Boolean).join(" · ")];
       case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, "Sensor"];
@@ -736,19 +753,30 @@
     }
     return [e.type, ""];
   }
+  const VIEWS = {}; // von Modulen registriert: key -> {label, render(el)}
+  const viewSeg = () => `<section class="seg" id="vSeg"><button data-v="" class="${!state.aview ? "on" : ""}">Verlauf</button>${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" class="${state.aview === k ? "on" : ""}">${v.label}</button>`).join("")}</section>`;
+  function bindViewSeg() { $$("#vSeg button").forEach((b) => b.onclick = () => { state.aview = b.dataset.v || null; render(); }); }
   function renderVerlauf() {
+    if (state.aview && VIEWS[state.aview]) {
+      app.innerHTML = shell(`${viewSeg()}<div id="viewRoot" style="display:grid;gap:16px"></div>`, VIEWS[state.aview].label);
+      bindViewSeg();
+      return VIEWS[state.aview].render($("#viewRoot"));
+    }
     const h = state.hist, [label, fn, type] = SERIES[h.series];
     const from = h.range ? tsNum(addDays(today(), -h.range)) : 0;
     const series = fn().map((s) => ({ ...s, pts: s.pts.filter((p) => p[0] >= from) }));
     const list = state.entries.filter((e) => (type === "exercise" ? exKey(e) === h.ex && ["strength", "hold", "pushups"].includes(e.type) : e.type === type) && (h.series !== "run" || isRun(e)) && (h.series !== "hrv" || e.meta?.rmssd != null) && tsNum(dayKey(e.ts)) >= from).slice(0, 60);
     const used = [...new Set(state.entries.map(exKey).filter((k) => k && k !== "jump"))];
     app.innerHTML = shell(`
+      ${viewSeg()}
+      <h2>Verlauf</h2>
       <section class="seg" id="sSeg">${Object.entries(SERIES).map(([k, v]) => `<button data-s="${k}" class="${k === h.series ? "on" : ""}">${v[0]}</button>`).join("")}</section>
       ${h.series === "exercise" ? `<label>Übung<select id="exSel">${Object.entries(EX).filter(([k, x]) => !x.test).map(([k, x]) => `<option value="${k}" ${k === h.ex ? "selected" : ""}>${esc(x.name)}${used.includes(k) ? "" : " (noch keine Daten)"}</option>`).join("")}</select></label>` : ""}
       <section class="card"><div class="card-head"><h2>${h.series === "exercise" ? esc(EX[h.ex]?.name || "") : label}</h2><div class="seg" id="rSeg">${[[30, "30 T"], [90, "90 T"], [365, "1 J"], [0, "Alle"]].map(([r, l]) => `<button data-r="${r}" class="${r === h.range ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${chart(series)}</section>
       <section class="card"><h2>Einträge</h2><div class="list">${list.length ? list.map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div></section>
     `, "Verlauf");
+    bindViewSeg();
     $$("#sSeg button").forEach((b) => b.onclick = () => { h.series = b.dataset.s; render(); });
     $$("#rSeg button").forEach((b) => b.onclick = () => { h.range = Number(b.dataset.r); render(); });
     $("#exSel") && ($("#exSel").onchange = (e) => { h.ex = e.target.value; render(); });
@@ -773,6 +801,7 @@
         <form id="sForm"><div class="row"><label>Client-ID<input name="client_id" inputmode="numeric" required></label><label>Client-Secret<input name="client_secret" type="password" required autocomplete="off"></label></div><button class="btn ghost">Speichern</button></form>
         ${st.configured ? `<a class="btn" href="api/?r=strava_connect">Mit Strava verbinden</a>` : ""}`}
       </details>
+      <div data-hook="mehr"></div>
       <details class="card"><summary><span class="sum-l"><span class="ico">${icon("steps")}</span><span><h3>Import: Schritte & Gewicht</h3><span class="small muted">Google Fit (Takeout) oder CSV</span></span></span></summary>
         <p class="small muted">Google Fit wird 2026 eingestellt. Sichere deine Daten über <a href="https://takeout.google.com" target="_blank" rel="noopener">Google Takeout</a> (nur „Fit“ auswählen). Im Archiv die Datei <b>Daily activity metrics.csv</b> (bzw. „Tägliche Aktivitätsmesswerte“) hier hochladen.</p>
         <label>Takeout-CSV (Tageswerte)<input type="file" id="fTakeout" accept=".csv,text/csv"></label>
@@ -856,12 +885,24 @@
   async function install() { if (!state.installEvt) return; state.installEvt.prompt(); await state.installEvt.userChoice; state.installEvt = null; render(); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
 
+  /* ================= Erweiterungen (Module) ================= */
+  const HOOKS = {}; const ADDED = [];
+  function fillHooks() {
+    $$("[data-hook]").forEach((el) => {
+      if (el.dataset.filled) return; el.dataset.filled = "1"; el.style.display = "grid"; el.style.gap = "16px";
+      (HOOKS[el.dataset.hook] || []).forEach((fn) => { const box = document.createElement("div"); box.style.display = "contents"; el.appendChild(box); Promise.resolve().then(() => fn(box)).catch((e) => console.error(e)); });
+    });
+  }
+  window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
+    METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS,
+    hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
+
   /* ================= Router ================= */
   function render() {
     if (!state.logged) return renderAuth();
     state.tab = (location.hash.slice(1).split("?")[0] || "heute");
     if (!TABS.some((t) => t[0] === state.tab)) state.tab = "heute";
-    ({ heute: renderHeute, erfassen: renderErfassen, ziele: renderZiele, verlauf: renderVerlauf, einstellungen: renderEinstellungen })[state.tab]();
+    Promise.resolve(({ heute: renderHeute, erfassen: renderErfassen, ziele: renderZiele, verlauf: renderVerlauf, einstellungen: renderEinstellungen })[state.tab]()).then(fillHooks);
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", render);
@@ -880,7 +921,7 @@
     } catch (e) {}
   }
 
-  (async () => {
+  const boot = async () => {
     try {
       const s = await api("status");
       state.setup = s.setup_needed; state.logged = s.logged_in;
@@ -888,5 +929,6 @@
     } catch (e) {
       app.innerHTML = `<div class="auth"><div class="card"><h1>Keine Verbindung</h1><p class="muted">${esc(e.message)}</p><p class="small muted">Wenn der Server erreichbar ist, aber diese Meldung bleibt: In Plesk prüfen, ob PHP für die Domain aktiviert ist.</p><button class="btn" onclick="location.reload()">Erneut versuchen</button></div></div>`;
     }
-  })();
+  };
+  window.addEventListener("load", boot); // Module (pro.js, pose.js) sind dann registriert
 })();

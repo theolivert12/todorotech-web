@@ -1,0 +1,160 @@
+package de.todorotech.fit
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Period
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+import kotlin.reflect.KClass
+
+/** Liest Daten aus Health Connect und überträgt sie an die Fit-API (todorotech.de/fit). */
+object HealthSync {
+    const val API = "https://todorotech.de/fit/api/?r=entries"
+    const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+    const val HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY"
+
+    val READ = setOf(
+        HealthPermission.getReadPermission(StepsRecord::class),
+        HealthPermission.getReadPermission(SleepSessionRecord::class),
+        HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
+        HealthPermission.getReadPermission(WeightRecord::class),
+        HealthPermission.getReadPermission(BloodPressureRecord::class),
+    )
+    val ALL = READ + BACKGROUND + HISTORY
+
+    fun prefs(ctx: Context) = ctx.getSharedPreferences("fit", Context.MODE_PRIVATE)
+
+    fun log(ctx: Context, msg: String) {
+        val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM. HH:mm"))
+        val old = prefs(ctx).getString("log", "") ?: ""
+        prefs(ctx).edit().putString("log", ("$time  $msg\n$old").take(3000)).apply()
+    }
+
+    private suspend fun <T : Record> readAll(c: HealthConnectClient, type: KClass<T>, f: TimeRangeFilter): List<T> {
+        val out = mutableListOf<T>()
+        var token: String? = null
+        do {
+            val r = c.readRecords(ReadRecordsRequest(recordType = type, timeRangeFilter = f, pageToken = token))
+            out += r.records
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        return out
+    }
+
+    private fun iso(i: Instant, z: ZoneId) = ZonedDateTime.ofInstant(i, z).truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+    private fun r1(d: Double) = (d * 10).roundToInt() / 10.0
+
+    /** Überträgt die letzten [days] Tage. Gibt eine kurze Zusammenfassung zurück. */
+    suspend fun run(ctx: Context, days: Long = 3): String {
+        val token = prefs(ctx).getString("token", "")?.trim() ?: ""
+        if (token.isBlank()) return "Kein Zugangsschlüssel gespeichert."
+        if (HealthConnectClient.getSdkStatus(ctx) != HealthConnectClient.SDK_AVAILABLE) return "Health Connect ist auf diesem Gerät nicht verfügbar."
+        val c = HealthConnectClient.getOrCreate(ctx)
+        val granted = c.permissionController.getGrantedPermissions()
+        if (granted.intersect(READ).isEmpty()) return "Keine Berechtigungen erteilt."
+        fun has(t: KClass<out Record>) = HealthPermission.getReadPermission(t) in granted
+
+        val z = ZoneId.systemDefault()
+        val start = LocalDate.now(z).minusDays(days - 1)
+        val fromI = start.atStartOfDay(z).toInstant()
+        val range = TimeRangeFilter.between(fromI.minus(Duration.ofHours(12)), Instant.now())
+        val items = JSONArray()
+        val n = linkedMapOf<String, Int>()
+        fun add(o: JSONObject, label: String) { items.put(o.put("source", "healthconnect")); n[label] = (n[label] ?: 0) + 1 }
+
+        // Schritte je Tag (Summe aller Quellen, von Health Connect bereinigt)
+        if (has(StepsRecord::class)) {
+            val res = c.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start.atStartOfDay(), LocalDateTime.now(z)),
+                timeRangeSlicer = Period.ofDays(1)))
+            for (r in res) {
+                val steps = r.result[StepsRecord.COUNT_TOTAL] ?: continue
+                val d = r.startTime.toLocalDate()
+                add(JSONObject().put("type", "steps").put("ts", "${d}T12:00:00").put("v1", steps).put("ext_id", "hc:steps:$d").put("upsert", true), "Schritte")
+            }
+        }
+        // Schlaf: Summe der Schlafphasen, dem Aufwach-Tag zugeordnet
+        if (has(SleepSessionRecord::class)) {
+            readAll(c, SleepSessionRecord::class, range).groupBy { it.endTime.atZone(z).toLocalDate() }
+                .filterKeys { !it.isBefore(start) }
+                .forEach { (d, l) ->
+                    val h = l.sumOf { Duration.between(it.startTime, it.endTime).toMinutes() } / 60.0
+                    add(JSONObject().put("type", "sleep").put("ts", "${d}T07:00:00").put("v1", r1(h)).put("ext_id", "hc:sleep:$d").put("upsert", true)
+                        .put("meta", JSONObject().put("sessions", l.size)), "Schlaf")
+                }
+        }
+        // Ruhepuls + HRV: ein Morgenwert je Tag
+        val rhr = if (has(RestingHeartRateRecord::class)) readAll(c, RestingHeartRateRecord::class, range).groupBy { it.time.atZone(z).toLocalDate() } else emptyMap()
+        val hrv = if (has(HeartRateVariabilityRmssdRecord::class)) readAll(c, HeartRateVariabilityRmssdRecord::class, range).groupBy { it.time.atZone(z).toLocalDate() } else emptyMap()
+        (rhr.keys + hrv.keys).filter { !it.isBefore(start) }.toSortedSet().forEach { d ->
+            val bpm = rhr[d]?.map { it.beatsPerMinute }?.average()
+            val ms = hrv[d]?.map { it.heartRateVariabilityMillis }?.average()
+            val o = JSONObject().put("type", "hr").put("ts", "${d}T06:30:00").put("ext_id", "hc:rest:$d").put("upsert", true)
+            if (bpm != null) o.put("v1", bpm.roundToInt())
+            val meta = JSONObject().put("context", "ruhe")
+            if (ms != null) meta.put("rmssd", ms.roundToInt())
+            add(o.put("meta", meta), if (ms != null) "Ruhepuls/HRV" else "Ruhepuls")
+        }
+        // Gewicht
+        if (has(WeightRecord::class)) readAll(c, WeightRecord::class, range).filter { !it.time.isBefore(fromI) }.forEach {
+            add(JSONObject().put("type", "weight").put("ts", iso(it.time, z)).put("v1", r1(it.weight.inKilograms)).put("ext_id", "hc:w:${it.metadata.id}"), "Gewicht")
+        }
+        // Blutdruck
+        if (has(BloodPressureRecord::class)) readAll(c, BloodPressureRecord::class, range).filter { !it.time.isBefore(fromI) }.forEach {
+            add(JSONObject().put("type", "bp").put("ts", iso(it.time, z)).put("v1", it.systolic.inMillimetersOfMercury.roundToInt())
+                .put("v2", it.diastolic.inMillimetersOfMercury.roundToInt()).put("ext_id", "hc:bp:${it.metadata.id}"), "Blutdruck")
+        }
+
+        if (items.length() == 0) return "Keine neuen Daten gefunden."
+        var added = 0; var updated = 0
+        for (chunk in (0 until items.length()).chunked(500)) {
+            val arr = JSONArray(); chunk.forEach { arr.put(items.get(it)) }
+            val res = post(token, JSONObject().put("items", arr).toString())
+            added += res.optInt("added"); updated += res.optInt("updated")
+        }
+        prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply()
+        return "Übertragen: " + n.entries.joinToString(", ") { "${it.key} ${it.value}" } + " ($added neu, $updated aktualisiert)"
+    }
+
+    private suspend fun post(token: String, body: String): JSONObject = withContext(Dispatchers.IO) {
+        val con = (URL(API).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 30000
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-Fit", "1")
+            setRequestProperty("X-Fit-Token", token)
+        }
+        con.outputStream.use { it.write(body.toByteArray()) }
+        val code = con.responseCode
+        val text = (if (code < 400) con.inputStream else con.errorStream)?.bufferedReader()?.readText() ?: ""
+        con.disconnect()
+        if (code == 401) throw IllegalStateException("Zugangsschlüssel ungültig – in der Fit-App unter „Mehr“ neu erzeugen.")
+        if (code >= 400) throw IllegalStateException("Server-Fehler $code: ${text.take(120)}")
+        JSONObject(text)
+    }
+}

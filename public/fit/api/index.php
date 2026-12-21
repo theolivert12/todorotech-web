@@ -95,6 +95,12 @@ function body(): array {
 }
 function has_user(): bool { return (bool)db()->query('SELECT COUNT(*) FROM user')->fetchColumn(); }
 function logged_in(): bool { return !empty($_SESSION['uid']); }
+// Zugang für die Android-Begleit-App (nur zum Hochladen von Einträgen)
+function device_ok(): bool {
+    $t = (string)($_SERVER['HTTP_X_FIT_TOKEN'] ?? '');
+    $h = setting('device_token_hash');
+    return $t !== '' && $h && hash_equals($h, hash('sha256', $t));
+}
 function require_login(): void { if (!logged_in()) fail('Bitte anmelden.', 401); }
 function client_ip(): string { return $_SERVER['REMOTE_ADDR'] ?? '0'; }
 function too_many_attempts(): bool {
@@ -109,7 +115,7 @@ function note_attempt(): void {
 function login_ok(): void { session_regenerate_id(true); $_SESSION['uid'] = 1; }
 
 /* ---------- Einträge ---------- */
-const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity'];
+const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep'];
 
 function clean_entry(array $e): array {
     $type = (string)($e['type'] ?? '');
@@ -127,17 +133,24 @@ function clean_entry(array $e): array {
     ];
 }
 function insert_entries(array $items): array {
-    $st = db()->prepare('INSERT OR IGNORE INTO entries(type, ts, v1, v2, v3, note, meta, source, ext_id, created)
-                         VALUES(:type, :ts, :v1, :v2, :v3, :note, :meta, :source, :ext_id, :created)');
-    $added = 0; $ids = [];
+    $cols = '(type, ts, v1, v2, v3, note, meta, source, ext_id, created) VALUES(:type, :ts, :v1, :v2, :v3, :note, :meta, :source, :ext_id, :created)';
+    $st = db()->prepare('INSERT OR IGNORE INTO entries' . $cols);
+    // "upsert": Tageswerte (z. B. Schritte aus Health Connect) dürfen sich im Laufe des Tages ändern
+    $up = db()->prepare('INSERT INTO entries' . $cols . ' ON CONFLICT(ext_id) DO UPDATE SET ts = excluded.ts, v1 = excluded.v1, v2 = excluded.v2, v3 = excluded.v3, meta = excluded.meta');
+    $added = 0; $updated = 0; $ids = [];
     db()->beginTransaction();
     foreach ($items as $it) {
         $e = clean_entry($it); $e['created'] = now();
+        if (!empty($it['upsert']) && $e['ext_id']) {
+            $ex = db()->prepare('SELECT id FROM entries WHERE ext_id = ?'); $ex->execute([$e['ext_id']]); $had = $ex->fetchColumn();
+            $up->execute($e); if ($had) $updated++; else { $added++; $ids[] = (int)db()->lastInsertId(); }
+            continue;
+        }
         $st->execute($e);
         if ($st->rowCount()) { $added++; $ids[] = (int)db()->lastInsertId(); }
     }
     db()->commit();
-    return ['added' => $added, 'skipped' => count($items) - $added, 'ids' => $ids];
+    return ['added' => $added, 'updated' => $updated, 'skipped' => count($items) - $added - $updated, 'ids' => $ids];
 }
 
 /* ---------- Strava ---------- */
@@ -213,7 +226,7 @@ case 'GET entries':
     out(['entries' => $rows]);
 
 case 'POST entries':
-    require_login();
+    if (!logged_in()) { if (!device_ok()) fail('Bitte anmelden.', 401); setting('device_last_sync', now()); }
     $b = body();
     $items = isset($b['items']) && is_array($b['items']) ? $b['items'] : [$b];
     if (count($items) > 5000) fail('Zu viele Einträge auf einmal (max. 5000).');
@@ -251,7 +264,8 @@ case 'GET export':
     header('Content-Disposition: attachment; filename="todorotech-fit-export-' . date('Y-m-d') . '.json"');
     out(['exported' => now(),
          'entries' => db()->query('SELECT type, ts, v1, v2, v3, note, meta, source, ext_id FROM entries ORDER BY ts')->fetchAll(),
-         'goals' => db()->query('SELECT title, metric, target, start, end, baseline FROM goals')->fetchAll()]);
+         'goals' => db()->query('SELECT title, metric, target, start, end, baseline FROM goals')->fetchAll(),
+         'kv' => (function () { require_once __DIR__ . '/ext.php'; $o = []; foreach (KV_KEYS as $k) $o[$k] = kv_get($k); return $o; })()]);
 
 case 'GET strava_status':
     require_login();
@@ -319,5 +333,6 @@ case 'POST strava_sync':
     out($res + ['fetched' => count($items)]);
 
 default:
-    fail('Unbekannte Route.', 404);
+    require_once __DIR__ . '/ext.php';
+    ext_route("$method $route");
 }

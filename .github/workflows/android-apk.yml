@@ -1,0 +1,44 @@
+name: Android-App bauen (Health Connect Sync)
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android-apk.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: APK bauen
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+      - name: APK bereitstellen
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/todorotech-fit.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: todorotech-fit-apk, path: out/todorotech-fit.apk }
+      - name: Auf den Webspace laden (/fit/download/)
+        if: vars.DEPLOY_TARGET == 'ftp'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_VERIFY_CERT: ${{ vars.FTP_VERIFY_CERT || 'yes' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" -e "
+            set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true;
+            set ssl:verify-certificate $FTP_VERIFY_CERT; set net:max-retries 3; set net:timeout 30;
+            mkdir -p ./httpdocs/fit/download;
+            put out/todorotech-fit.apk -o ./httpdocs/fit/download/todorotech-fit.apk;
+            bye"

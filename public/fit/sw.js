@@ -1,7 +1,7 @@
 /* Service Worker – Todorotech Fit
    App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "fit-v8";
-const SHELL = ["./", "index.html", "app.css", "app.js", "pro.js", "plus.js", "pose.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
+const CACHE = "fit-v10";
+const SHELL = ["./", "index.html", "app.css", "app.js", "pro.js", "plus.js", "next.js", "pose.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
   "/assets/fonts/space-grotesk-latin-wght-normal.woff2", "/assets/fonts/inter-latin-wght-normal.woff2", "/assets/fonts/jetbrains-mono-latin-wght-normal.woff2"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -26,6 +26,15 @@ self.addEventListener("push", (e) => {
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   // Aktion direkt aus der Benachrichtigung: Liegestütze eintragen, ohne die App zu öffnen
+  if (e.action && e.action.startsWith("supp:")) {
+    const g = e.action.slice(5), d = new Date(), p = (x) => String(x).padStart(2, "0");
+    const ts = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    e.waitUntil(fetch("api/?r=entries", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-Fit": "1" },
+      body: JSON.stringify({ items: [{ type: "supp", ts, v1: 1, source: "notification", ext_id: `supp:${g}:${ts.slice(0, 10)}`, meta: { group: g } }] }) })
+      .then((r) => self.registration.showNotification(r.ok ? "✓ Abgehakt" : "Konnte nicht speichern", { body: r.ok ? "Gut gemacht – deine Serie läuft weiter." : "Bitte in der App abhaken.", tag: "fit-done", badge: "icons/badge-96.png", data: { url: "/fit/#heute" } }))
+      .catch(() => {}));
+    return;
+  }
   if (e.action && e.action.startsWith("push:")) {
     const n = Number(e.action.slice(5)) || 0, d = new Date(), p = (x) => String(x).padStart(2, "0");
     const ts = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;

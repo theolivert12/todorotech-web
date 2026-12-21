@@ -22,10 +22,14 @@
     const activeMin = Math.round(sum((e) => e.type === "activity", (e) => e.v2 || 0) + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2 + sum((e) => e.type === "hold") / 60);
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0));
     const weight = L.some((e) => e.type === "weight"), morning = L.some((e) => isRestHr(e) || e.type === "bp");
+    const groups = (F.state._supps?.groups || []).filter((g) => g.items?.length);
+    const supps = groups.length ? groups.every((g) => L.some((e) => e.type === "supp" && e.meta?.group === g.id)) : null;
+    const mood = L.some((e) => e.type === "mood" && !e.meta?.breath);
     const runKm = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
-    return { push, activeMin, steps, weight, morning, runKm, checks: (weight ? 1 : 0) + (morning ? 1 : 0) };
+    const checks = (weight ? 1 : 0) + (morning ? 1 : 0) + (supps ? 1 : 0) + (mood ? 1 : 0), checkMax = supps === null ? 3 : 4;
+    return { push, activeMin, steps, weight, morning, supps, mood, runKm, checks, checkMax };
   }
-  const ringPct = (d, g) => [Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / 2];
+  const ringPct = (d, g) => [Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / d.checkMax];
   const closedAll = (d, g) => ringPct(d, g).every((p) => p >= 1);
 
   /* ============ Grafik-Helfer ============ */
@@ -89,7 +93,7 @@
 
   /* ============ Startseite: Ringe, Heute zu tun, Kacheln ============ */
   F.hook("heute-hero", async (el) => {
-    const g = await goalsDaily(); F.state._daily = g;
+    const g = await goalsDaily(); F.state._daily = g; F.state._supps = (await F.kv()).supps || F.DEF_SUPPS || null;
     const t = today(), d = dayData(t), p = ringPct(d, g);
     const ws = weekStartK(t), week = [...Array(7)].map((_, i) => addDays(ws, i));
     let perfect = 0; for (let k = closedAll(d, g) ? t : addDays(t, -1); closedAll(dayData(k), g); k = addDays(k, -1)) perfect++;
@@ -100,6 +104,8 @@
       [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
       [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
       [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
+      ...(d.supps !== null ? [[d.supps, "Supplements", d.supps ? "alle genommen 💊" : (F.state._supps.groups || []).filter((x) => x.items?.length).map((x) => `${x.name} ${E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t) ? "✓" : "offen"}`).join(" · "), "#supps"]] : []),
+      [d.mood, "Abend-Check-in", d.mood ? "erledigt" : "Stimmung · Energie · Stress", "#q/mood"],
       [d.activeMin >= g.activeMin, `${fmt(g.activeMin)} Min. Bewegung`, d.activeMin >= g.activeMin ? `${fmt(d.activeMin)} Min.` : `noch ${fmt(restMin)} Min.`, "#erfassen"],
     ];
     if (g.weeklyKm) todo.push([wkKm >= g.weeklyKm, `${fmt(g.weeklyKm)} km diese Woche`, wkKm >= g.weeklyKm ? `${fmt(wkKm, 1)} km 🏁` : `${fmt(wkKm, 1)} km – noch ${fmt(g.weeklyKm - wkKm, 1)} km`, "#d/run"]);
@@ -111,7 +117,7 @@
           <div class="ring-legend">
             <div><span class="l" style="color:${COL.push}">Kraft</span><b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b></div>
             <div><span class="l" style="color:${COL.move}">Bewegung</span><b>${fmt(d.activeMin)}<small>/${fmt(g.activeMin)} min</small></b></div>
-            <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/2</small></b></div>
+            <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/${d.checkMax}</small></b></div>
           </div></div>
         <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? [0, 0, 0] : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
         ${perfect ? `<p class="small" style="margin:0">⭐ ${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge – alle Ringe geschlossen.</p>` : `<p class="small muted" style="margin:0">Schließe alle drei Ringe für einen perfekten Tag.</p>`}
@@ -206,8 +212,9 @@
     sleep: { title: "Schlaf letzte Nacht", unit: "h", step: 0.25, dec: 2, init: () => byType("sleep")[0]?.v1 ?? 7, save: (v) => [{ type: "sleep", ts: today() + "T07:00:00", v1: v }] },
     steps: { title: "Schritte heute", unit: "", step: 500, dec: 0, init: () => 8000, save: (v) => [{ type: "steps", ts: today() + "T12:00:00", v1: v }] },
   };
-  F.ROUTES.q = { tab: "erfassen", title: (k) => (Q[k]?.title || (k === "bp" ? "Blutdruck" : k === "run" ? "Lauf" : "Erfassen")), render: async (root, key) => {
+  F.ROUTES.q = { tab: "erfassen", title: (k) => (Q[k]?.title || F.QXT?.[k] || (k === "bp" ? "Blutdruck" : k === "run" ? "Lauf" : "Erfassen")), render: async (root, key) => {
     if (key === "train" || key === "bp" || key === "run") { F.state.openCard = key === "run" ? "activity" : key; location.replace("#erfassen"); return; }
+    if (F.QX?.[key]) return F.QX[key](root);
     const C = Q[key]; if (!C) { location.replace("#erfassen"); return; }
     let v = Number(C.init());
     root.innerHTML = `<section class="q">
@@ -237,13 +244,13 @@
         <h3 style="margin-top:8px">Coach-Erinnerungen</h3>
         <label class="check"><input type="checkbox" name="enabled" ${c.enabled ? "checked" : ""}> Motivierende Push-Nachrichten</label>
         <div class="row"><label>Morgens (Gewicht)<input type="time" name="morning" value="${esc(c.morning)}"></label><label>Abends (Ziele)<input type="time" name="evening" value="${esc(c.evening)}"></label></div>
-        <label>Letzte Erinnerung<input type="time" name="late" value="${esc(c.late)}"></label>
+        <div class="row"><label>Letzte Erinnerung<input type="time" name="late" value="${esc(c.late)}"></label><label>Abend-Check-in<input type="time" name="moodTime" value="${esc(c.moodTime || "21:30")}"></label></div>
         <p class="small muted">Der Coach meldet sich nur, wenn etwas fehlt – z. B. „Noch 40 Liegestütze bis 100“ oder wenn deine Serie reißen würde. Voraussetzung: Benachrichtigungen unter „Erinnerungen“ aktiviert.</p>
         <button class="btn">Speichern</button></form></details>`;
     $("#dgForm", el).onsubmit = async (ev) => {
       ev.preventDefault(); const d = new FormData(ev.target), n = (k) => (d.get(k) === "" ? "" : Number(String(d.get(k)).replace(",", ".")));
       await F.kvSet("daily", { pushups: n("pushups"), activeMin: n("activeMin"), steps: n("steps"), weeklyKm: n("weeklyKm"), weightTarget: n("weightTarget"), sleepH: n("sleepH") });
-      await F.kvSet("coach", { enabled: !!d.get("enabled"), morning: d.get("morning"), evening: d.get("evening"), late: d.get("late") });
+      await F.kvSet("coach", { enabled: !!d.get("enabled"), morning: d.get("morning"), evening: d.get("evening"), late: d.get("late"), moodTime: d.get("moodTime") });
       F.state._daily = null; toast("✓ Tagesziele & Coach gespeichert"); F.render();
     };
   });

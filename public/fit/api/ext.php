@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -104,7 +104,7 @@ function run_cron(): array {
         if ($at > $last && $at <= $now) { push_all(['title' => $r['title'] ?? 'Todorotech Fit', 'body' => $r['body'] ?? '', 'url' => $r['url'] ?? '/fit/', 'tag' => $r['id'] ?? 'fit']); $sent[] = $r['id'] ?? $r['title']; }
     }
     // Coach: meldet sich nur, wenn etwas fehlt
-    $coach = array_merge(['enabled' => true, 'morning' => '07:30', 'evening' => '19:00', 'late' => '21:00'], kv_get('coach', []) ?: []);
+    $coach = array_merge(['enabled' => true, 'morning' => '07:30', 'evening' => '19:00', 'late' => '21:00', 'moodTime' => '21:30'], kv_get('coach', []) ?: []);
     if (!empty($coach['enabled'])) {
         $due = fn($hm) => ($at = strtotime(date('Y-m-d') . ' ' . $hm)) > $last && $at <= $now;
         foreach (coach_messages($coach, $due) as $m) { push_all($m); $sent[] = $m['tag']; }
@@ -159,6 +159,16 @@ function coach_messages(array $c, callable $due): array {
         if ($rest > 0) $out[] = ['title' => "Noch $rest Liegestütze bis {$g['pushups']}", 'body' => $push > 0 ? "Schon " . (int)$push . " geschafft – z. B. $sets Sätze à $per und der Ring ist zu." : "Heute noch keine – $sets Sätze à $per reichen. Los geht's! 💪", 'url' => '/fit/#q/push', 'tag' => 'coach-evening', 'actions' => [['action' => "push:$per", 'title' => "+$per eingetragen"], ['action' => 'open', 'title' => 'Öffnen']]];
         elseif (!$trained && $streak >= 2) $out[] = ['title' => "🔥 $streak Tage in Folge", 'body' => 'Heute fehlt noch eine Einheit, damit die Serie hält.', 'url' => '/fit/#heute', 'tag' => 'coach-evening'];
     }
+    // Supplements: Erinnerung nur, wenn die Gruppe heute noch nicht abgehakt ist
+    foreach ((kv_get('supps', [])['groups'] ?? []) as $grp) {
+        if (empty($grp['remind']) || empty($grp['items'])) continue;
+        $done = false; foreach ($L as $e) { if ($e['type'] === 'supp' && ((json_decode($e['meta'] ?? 'null', true) ?: [])['group'] ?? '') === $grp['id']) $done = true; }
+        if (!$done && $due($grp['remind'])) $out[] = ['title' => '💊 ' . ($grp['name'] ?? 'Supplements'), 'body' => implode(', ', array_map(fn($i) => $i['name'], $grp['items'])) . ' – schon genommen?', 'url' => '/fit/#heute', 'tag' => 'supp-' . $grp['id'],
+            'actions' => [['action' => 'supp:' . $grp['id'], 'title' => '✓ Genommen'], ['action' => 'open', 'title' => 'Öffnen']]];
+    }
+    // Abend-Check-in (Stimmung/Energie/Stress)
+    $mood = false; foreach ($L as $e) if ($e['type'] === 'mood' && empty((json_decode($e['meta'] ?? 'null', true) ?: [])['breath'])) $mood = true;
+    if (!$mood && !empty($c['moodTime']) && $due($c['moodTime'])) $out[] = ['title' => 'Wie war dein Tag?', 'body' => '10 Sekunden: Stimmung, Energie, Stress – daraus lernst du, was dir guttut.', 'url' => '/fit/#q/mood', 'tag' => 'coach-mood'];
     if ($due($c['late']) && $rest > 0 && $rest < (int)$g['pushups'])
         $out[] = ['title' => 'Letzter Aufruf für heute', 'body' => "Nur noch $rest Liegestütze – das schaffst du vor dem Schlafen.", 'url' => '/fit/#q/push', 'tag' => 'coach-late', 'actions' => [['action' => "push:" . min($rest, 30), 'title' => '+' . min($rest, 30) . ' eingetragen'], ['action' => 'open', 'title' => 'Öffnen']]];
     elseif ($due($c['late']) && $rest > 0 && $streak >= 3)

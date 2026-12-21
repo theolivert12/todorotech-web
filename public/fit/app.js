@@ -261,6 +261,7 @@
       <section><h1>${hello}, Oliver.</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <div data-hook="heute-hero"></div>
+      <div data-hook="heute-mid"></div>
       <div data-hook="heute-top"></div>
       ${(() => { const td = state.entries.filter((e) => dayKey(e.ts) === t && ["pushups", "strength", "hold", "test"].includes(e.type));
         if (!td.length) return "";
@@ -770,6 +771,9 @@
       case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : ""].filter(Boolean).join(" · ")];
       case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, "Sensor"];
       case "test": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, e.meta?.tries ? `${e.meta.tries.length} Versuche` : ""];
+      case "supp": return [`💊 ${esc(e.meta?.groupName || "Supplements")} genommen`, esc((e.meta?.items || []).join(", "))];
+      case "mood": return e.meta?.breath ? [`🫁 Atemübung ${Math.round(e.meta.breath / 60)} Min.`, e.meta?.rmssd ? `HRV ${fmt(e.meta.rmssd)} ms` : ""] : [`Stimmung ${e.v1}/5 · Energie ${e.v2}/5 · Stress ${e.v3}/5`, esc(e.note || "")];
+      case "lab": return [`🧪 ${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, "Laborwert"];
       case "activity": return [`${esc(e.note || e.meta?.sport)}: ${e.v1 ? fmt(e.v1, 2) + " km · " : ""}${fmt(e.v2)} Min.${e.v3 ? ` · Ø ${fmt(e.v3)} bpm` : ""}`, e.source === "strava" ? "Strava" : ""];
     }
     return [e.type, ""];

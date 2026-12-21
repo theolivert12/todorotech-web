@@ -447,3 +447,13 @@ Uth-Sørensen) und keine medizinischen Messungen.
 * App-Kürzel (Icon gedrückt halten): Liegestütze, Gewicht, Training mit Sensor, Blutdruck.
 * Für pünktliche Coach-Nachrichten braucht es einen Zeitplan: Plesk-Aufgabe (alle 5 Min.) oder das GitHub-Secret
   `FIT_CRON_URL` für `.github/workflows/fit-cron.yml` (stündlich).
+
+### 12.z Next Level (Dezember 2026) – `next.js`
+
+* **Supplement-Stack** (`#supps`): Gruppen (Frühstück/Abend …) mit einem Tipp abhaken (Eintragstyp `supp`, eine pro Gruppe und Tag),
+  Serie, Treue-Kalender, Vorrat mit Nachkauf-Warnung, Laborwerte (Typ `lab`). Coach erinnert zur Gruppen-Uhrzeit mit „✓ Genommen“.
+* **Kraft-Logger** (`#w`): ~65 Übungen mit Muskelgruppen, Vorlagen (Push/Pull/Beine/Ganzkörper/Oberkörper + eigene),
+  kg × Wdh. × RPE, Vorschläge (+2,5/+5 kg), Pausentimer, 1RM (Epley), Muskel-Heatmap; Analyse → „Kraft“.
+* **Kopf & Erholung**: Abend-Check-in `#q/mood` (Typ `mood`), Atemübung `#atem`, Analyse → „Kopf“ mit Zusammenhängen.
+* **XP/Level, Monats-Challenges, Abzeichen** (`#erfolge`), **Jahresrückblick** (`#rueckblick/<Jahr>`).
+* **Laufplan** (`#lauf`): Wettkampfziel → Wochenplan (max. +8 %/Woche, jede 4. Woche Entlastung, Tapering), Tempi, Prognose.

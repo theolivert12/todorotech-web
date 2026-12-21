@@ -216,6 +216,7 @@
   // Neuer Rekord -> Feier
   F.onAdded((items) => {
     items.forEach((it) => {
+      if (it.source === "workout" || !["pushups", "strength", "hold", "test"].includes(it.type)) return; // Kraft-Logger feiert selbst (über 1RM)
       const k = it.meta?.ex || it.meta?.test || (it.type === "pushups" ? "pushups" : null); if (!k || it.v1 == null) return;
       const prev = E().filter((e) => (e.meta?.ex || e.meta?.test || (e.type === "pushups" ? "pushups" : null)) === k && !(e.ts === it.ts && e.v1 === it.v1));
       if (prev.length && it.v1 > Math.max(...prev.map((e) => e.v1 || 0))) celebrate(`Neuer Rekord: ${EX[k]?.name || k} – ${EX[k]?.hold ? it.v1 + " s" : EX[k]?.test ? fmt(it.v1, 1) + " cm" : it.v1}`);
@@ -601,5 +602,5 @@
   });
   // Erinnerungen bei jedem App-Start aktuell halten (Plan-Sätze ändern sich)
   F.hook("heute-bottom", () => { if (!F.state._remSynced) { F.state._remSynced = true; kv().then((s) => { if (s.reminders || s.plans?.length) syncReminders(); }).catch(() => {}); } });
-  F.syncReminders = syncReminders; F.readinessNow = async () => { const p = (await kv()).profile || {}, prof = hrProfile(p); return readiness(today(), prof, dayLoads(prof)); }; F.band = band; F.streak = streak;
+  F.syncReminders = syncReminders; F.readinessNow = async () => { const p = (await kv()).profile || {}, prof = hrProfile(p); return readiness(today(), prof, dayLoads(prof)); }; F.band = band; F.streak = streak; F.celebrate = celebrate; F.hrProfile = hrProfile;
 })();

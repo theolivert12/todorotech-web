@@ -104,7 +104,8 @@
       [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
       [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
       [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
-      ...(d.supps !== null ? [[d.supps, "Supplements", d.supps ? "alle genommen 💊" : (F.state._supps.groups || []).filter((x) => x.items?.length).map((x) => `${x.name} ${E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t) ? "✓" : "offen"}`).join(" · "), "#supps"]] : []),
+      ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);
+        return [on, `💊 ${x.name}`, on ? "genommen – zum Zurücknehmen antippen" : `${x.items.map((i) => i.name).join(", ")} – antippen zum Abhaken`, "", "supp:" + x.id]; })),
       [d.mood, "Abend-Check-in", d.mood ? "erledigt" : "Stimmung · Energie · Stress", "#q/mood"],
       [d.activeMin >= g.activeMin, `${fmt(g.activeMin)} Min. Bewegung`, d.activeMin >= g.activeMin ? `${fmt(d.activeMin)} Min.` : `noch ${fmt(restMin)} Min.`, "#erfassen"],
     ];
@@ -124,11 +125,16 @@
       </section>
       <section class="card">
         <div class="card-head"><h2>Heute zu tun</h2><span class="small muted">${done} von ${todo.length}</span></div>
-        <div class="todo">${todo.map(([ok, ti, sub, href, kind]) => `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
+        <div class="todo">${todo.map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
           ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}</div>
       </section>
       <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
           <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;
+    $$("[data-supp]", el).forEach((b) => b.onclick = async () => {
+      if (b.disabled) return; b.disabled = true; b.classList.add("busy");
+      const g = (F.state._supps?.groups || []).find((x) => x.id === b.dataset.supp);
+      try { await F.toggleSupp(g); } catch (e) { toast("Konnte nicht speichern: " + e.message, "err"); b.disabled = false; b.classList.remove("busy"); }
+    });
     $$("[data-push]", el).forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); b.disabled = true; await F.addEntries([{ type: "pushups", ts: F.isoLocal(), v1: Number(b.dataset.push), source: "quick", meta: { ex: "pushups", mode: "quick" } }]); toast(`+${b.dataset.push} Liegestütze ✓`); F.render(); });
     const rc = $(".ringcard", el); rc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = rc.dataset.go; };
   });

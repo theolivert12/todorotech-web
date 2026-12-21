@@ -33,9 +33,14 @@
   async function toggleSupp(g) {
     const t = today(), ex = suppEntry(g.id, t);
     if (ex) { await F.api("entries_delete", { id: ex.id }); await F.loadData(); toast(`${g.name}: zurückgenommen`); }
-    else { await F.addEntries([{ type: "supp", ts: iso(), v1: 1, ext_id: `supp:${g.id}:${t}`, meta: { group: g.id, groupName: g.name, items: g.items.map((i) => i.name) } }]); vib([12, 50, 12]); toast(`✓ ${g.name} genommen · Serie ${suppStreak(g.id)} Tage`, "ok"); }
+    else {
+      const r = await F.addEntries([{ type: "supp", ts: iso(), v1: 1, ext_id: `supp:${g.id}:${t}`, meta: { group: g.id, groupName: g.name, items: g.items.map((i) => i.name) } }]);
+      if (!r?.queued && !suppEntry(g.id, t)) throw new Error("Server hat den Eintrag nicht bestätigt");
+      vib([12, 50, 12]); toast(`✓ ${g.name} genommen · Serie ${suppStreak(g.id)} Tag${suppStreak(g.id) === 1 ? "" : "e"}`, "ok");
+    }
     F.render();
   }
+  F.toggleSupp = toggleSupp;
   function suppCard(cfg) {
     const t = today(), groups = cfg.groups.filter((g) => g.items.length);
     if (!groups.length) return "";
@@ -398,7 +403,7 @@
       <section class="quick">
         <a class="qa" href="#w"><span>🏋️</span>Krafttraining</a><a class="qa" href="#q/mood"><span>🧠</span>Check-in</a><a class="qa" href="#atem"><span>🫁</span>Atmen</a><a class="qa" href="#lauf"><span>🏃</span>Laufplan</a>
       </section>`;
-    $$("[data-sg]", el).forEach((b) => b.onclick = () => toggleSupp(cfg.groups.find((g) => g.id === b.dataset.sg)));
+    $$("[data-sg]", el).forEach((b) => b.onclick = async () => { if (b.disabled) return; b.disabled = true; b.classList.add("busy"); try { await toggleSupp(cfg.groups.find((g) => g.id === b.dataset.sg)); } catch (e) { toast("Konnte nicht speichern: " + e.message, "err"); b.disabled = false; b.classList.remove("busy"); } });
     const lc = $(".lvl", el); lc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = "#erfolge"; };
   });
   F.ROUTES.erfolge = { tab: "ziele", title: () => "Erfolge", render: async (root) => {

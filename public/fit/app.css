@@ -351,3 +351,8 @@ dialog.sheet form::before { content: ""; justify-self: center; width: 40px; heig
 .wr b { font-family: var(--display); font-size: 3.2rem; line-height: 1.05; letter-spacing: -.03em; } .wr b small { font-size: 1.1rem; color: var(--muted); margin-left: 6px; }
 .wr .s { color: var(--muted); font-size: .88rem; }
 .wr.hero { --c: #FBBF24; text-align: center; } .wr.hero b { font-size: 4.5rem; }
+
+button.todo-i { width: 100%; background: none; border: 0; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+button.todo-i .tick { border-color: color-mix(in srgb, #38BDF8 60%, transparent); }
+button.todo-i.ok .tick { background: #38BDF8; border-color: #38BDF8; }
+.busy { opacity: .55; pointer-events: none; }

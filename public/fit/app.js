@@ -203,8 +203,8 @@
 
   /* ================= Rahmen ================= */
   const TABS = [["heute", "Heute", "home"], ["erfassen", "Erfassen", "plus"], ["ziele", "Ziele", "target"], ["verlauf", "Analyse", "chart"], ["einstellungen", "Mehr", "cog"]];
-  function shell(inner, title) {
-    return `<header class="top"><span class="wm">Todo<b>rotech</b> Fit</span><span class="mono muted">${esc(title)}</span></header>
+  function shell(inner, title, opt = {}) {
+    return `<header class="top">${opt.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#heute')" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>` : `<span class="wm">Todo<b>rotech</b> Fit</span><span class="mono muted">${esc(title)}</span>`}</header>
       <main>${inner}</main>
       <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => `<a href="#${k}" class="${state.tab === k ? "on" : ""}">${icon(i)}<span>${l}</span></a>`).join("")}</nav>`;
   }
@@ -255,23 +255,16 @@
     app.innerHTML = shell(`
       <section><h1>${hello}, Oliver.</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
+      <div data-hook="heute-hero"></div>
       <div data-hook="heute-top"></div>
-      <section class="grid2">
-        <a class="stat" href="#erfassen"><span class="l">Liegestütze heute</span><span class="v">${fmt(push)}</span><span class="d">${byType("pushups").filter((e) => dayKey(e.ts) === t).length} Sätze</span></a>
-        ${(() => { const sl = lastOf("sleep"); return `<a class="stat" href="#verlauf" data-series="sleep"><span class="l">Schlaf</span><span class="v">${sl ? fmt(sl.v1, 1) : "–"}<small>h</small></span><span class="d">${sl ? dateDE(sl.ts) : "über die Android-App"}</span></a>`; })()}
-        <a class="stat" href="#verlauf" data-series="bp"><span class="l">Blutdruck</span><span class="v">${bp ? `${fmt(bp.v1)}/${fmt(bp.v2)}` : "–"}</span><span class="d">${when(bp)}${bp?.v3 ? ` · Puls ${fmt(bp.v3)}` : ""}</span></a>
-        <a class="stat" href="#verlauf" data-series="hr"><span class="l">Puls</span><span class="v">${hr ? fmt(hr.v1) : "–"}<small>bpm</small></span><span class="d">${when(hr)}</span></a>
-        <a class="stat" href="#verlauf" data-series="weight"><span class="l">Gewicht</span><span class="v">${w ? fmt(w.v1, 1) : "–"}<small>kg</small></span><span class="d">${when(w)}</span></a>
-        <a class="stat" href="#verlauf" data-series="steps"><span class="l">Schritte</span><span class="v">${steps ? fmt(steps.v1) : "–"}</span><span class="d">${steps ? dateDE(steps.ts) : "Import unter „Mehr“"}</span></a>
-      </section>
       ${(() => { const td = state.entries.filter((e) => dayKey(e.ts) === t && ["pushups", "strength", "hold", "test"].includes(e.type));
         if (!td.length) return "";
         const m = new Map(); td.forEach((e) => { const k = e.type === "strength" && !exKey(e) ? "m:" + e.note : exKey(e) || e.type; const a = m.get(k) || []; a.push(e); m.set(k, a); });
         return `<section class="card"><h2>Training heute</h2><div class="list">${[...m].map(([k, L]) => { const x = EX[k], hold = L[0].type === "hold", test = L[0].type === "test";
           const v = test ? `${fmt(Math.max(...L.map((e) => e.v1)), 1)} cm` : hold ? L.map((e) => `${Math.floor(e.v1 / 60)}:${pad(e.v1 % 60)}`).join(" · ") : `${fmt(L.reduce((s, e) => s + (e.v1 || 0) * (e.v3 || 1), 0))} Wdh.`;
           return `<div class="li"><span><span class="t">${esc(x?.name || L[0].note || k)}</span><br><span class="s">${test ? "bester Sprung" : hold ? L.length + "× gehalten" : L.length + " Sätze · bester " + fmt(Math.max(...L.map((e) => e.v1)))}</span></span><span class="mono">${v}</span></div>`; }).join("")}</div></section>`; })()}
-      <section class="card"><div class="card-head"><h2>Ziele</h2><a href="#ziele" class="small">Alle →</a></div>
-        ${goals.length ? goals.map(goalHTML).join("") : `<div class="empty">Noch keine Ziele. <a href="#ziele">Jetzt ein Jahres- oder Halbjahresziel setzen</a>.</div>`}
+      <section class="card"><div class="card-head"><h2>Alle Ziele</h2><a href="#ziele" class="small">Verwalten →</a></div>
+        ${goals.length ? goals.map(goalHTML).join("") : `<div class="empty">Noch keine Ziele. <a href="#ziele">Jetzt ein Ziel setzen</a>.</div>`}
       </section>
       <div data-hook="heute-bottom"></div>
       <section class="btns"><a class="btn" href="#erfassen" data-open="train">Training starten</a><a class="btn ghost" href="#erfassen" data-open="bp">Blutdruck messen</a></section>
@@ -897,19 +890,34 @@
       (HOOKS[el.dataset.hook] || []).forEach((fn) => { const box = document.createElement("div"); box.style.display = "contents"; el.appendChild(box); Promise.resolve().then(() => fn(box)).catch((e) => console.error(e)); });
     });
   }
+  const ROUTES = {};
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS,
+    METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */
-  function render() {
+  function renderNow() {
     if (!state.logged) return renderAuth();
-    state.tab = (location.hash.slice(1).split("?")[0] || "heute");
+    const [r, ...args] = (location.hash.slice(1).split("?")[0] || "heute").split("/");
+    if (ROUTES[r]) {
+      const R = ROUTES[r]; state.tab = R.tab || "heute";
+      app.innerHTML = shell(`<div id="routeRoot" class="route"></div>`, R.title ? R.title(...args) : "", { back: true });
+      Promise.resolve(R.render($("#routeRoot"), ...args)).then(fillHooks).catch((e) => console.error(e));
+      window.scrollTo(0, 0); return;
+    }
+    state.tab = r;
     if (!TABS.some((t) => t[0] === state.tab)) state.tab = "heute";
     Promise.resolve(({ heute: renderHeute, erfassen: renderErfassen, ziele: renderZiele, verlauf: renderVerlauf, einstellungen: renderEinstellungen })[state.tab]()).then(fillHooks);
     window.scrollTo(0, 0);
   }
+  function render() {
+    // weiche Übergänge zwischen Seiten (Chrome auf Android unterstützt View Transitions)
+    if (document.startViewTransition && state.logged && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const vt = document.startViewTransition(() => renderNow()); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p?.catch?.(() => {})); }
+    else renderNow();
+  }
   window.addEventListener("hashchange", render);
+  // spürbares Feedback beim Antippen (wie native Apps)
+  document.addEventListener("click", (e) => { if (e.target.closest(".tabs a, .btn, .tile, .seg button, .chip, .ringcard")) try { navigator.vibrate?.(8); } catch (x) {} }, true);
   window.addEventListener("online", flushQueue);
 
   async function start() {

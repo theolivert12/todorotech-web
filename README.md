@@ -436,3 +436,14 @@ Geräte-Schlüssel, Cron, WebAuthn).
 
 Hinweis: Tagesform, VO₂max und Laufprognosen sind Schätzwerte aus Formeln (Banister, Karvonen, Riegel,
 Uth-Sørensen) und keine medizinischen Messungen.
+
+### 12.y Premium-Ausbau (Dezember 2026)
+
+* `plus.js`: Tagesringe (Kraft = Liegestütze/Tag, Bewegung = Minuten/Tag, Check-in = Gewicht + Morgenmessung),
+  „Heute zu tun“ mit Schnell-Knöpfen (+10/+20/+25), KPI-Kacheln mit 14-Tage-Verlauf, Detailseiten `#d/<kpi>`
+  (7T/30T/90T/1J/Alles, Kennzahlen, Erkenntnisse, Gewichtsprognose), Schnell-Erfassen `#q/<typ>`, Ziehen zum Aktualisieren.
+* Tagesziele & Coach: *Mehr → Tagesziele & Coach*. Der Coach (in `api/ext.php`, `coach_messages`) schickt nur Push-Nachrichten,
+  wenn etwas fehlt; abends mit Knopf „+N eingetragen“ direkt in der Benachrichtigung (Service Worker).
+* App-Kürzel (Icon gedrückt halten): Liegestütze, Gewicht, Training mit Sensor, Blutdruck.
+* Für pünktliche Coach-Nachrichten braucht es einen Zeitplan: Plesk-Aufgabe (alle 5 Min.) oder das GitHub-Secret
+  `FIT_CRON_URL` für `.github/workflows/fit-cron.yml` (stündlich).

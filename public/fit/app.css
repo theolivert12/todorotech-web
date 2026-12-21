@@ -175,3 +175,96 @@ details[open].card > summary::after { content: "–"; }
 .okc { color: var(--ok); } .warnc { color: var(--warn); }
 label.check { display: flex; gap: 8px; align-items: center; }
 label.check input { width: auto; }
+
+/* ===== Premium-Schliff für Android / Pixel (PWA) ===== */
+:root { --r: 22px; --safe-t: env(safe-area-inset-top, 0px); --ease: cubic-bezier(.2,.8,.2,1); }
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { overscroll-behavior-y: none; }
+.top { padding-top: calc(14px + var(--safe-t)); }
+.tabs a, .btn, .chip, .tile, .seg button, .todo-i, .q-btn { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+/* Material-3-Navigationsleiste: aktives Symbol in einer Pille */
+.tabs { padding-top: 6px; }
+.tabs a { position: relative; padding: 6px 0 10px; font-weight: 500; transition: color .2s var(--ease); }
+.tabs a svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: 99px; transition: background .25s var(--ease); box-sizing: border-box; }
+.tabs a.on svg { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.top .back { background: none; border: 0; padding: 6px; margin: -6px 4px -6px -8px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.top .back svg { width: 26px; height: 26px; stroke: var(--fg); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.top .back:active { background: var(--line); }
+.top .ttl { font-family: var(--display); font-weight: 600; font-size: 1.15rem; margin-right: auto; }
+.card { box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px -18px rgba(0,0,0,.6); }
+.btn { border-radius: 99px; min-height: 48px; }
+.btn.big { min-height: 58px; font-size: 1.1rem; }
+.btn:active, .tile:active, .todo-i:active, .chip:active { transform: scale(.97); }
+.center { text-align: center; justify-content: center; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+
+/* Tagesringe */
+.ringcard { cursor: pointer; gap: 14px; background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 10%, var(--card)), var(--card) 60%); }
+.ring-row { display: flex; align-items: center; gap: 20px; }
+.rings { flex: none; }
+.ring-arc { animation: ringIn 1s var(--ease) both; }
+@keyframes ringIn { from { stroke-dashoffset: var(--c); } }
+.ring-legend { display: grid; gap: 8px; min-width: 0; }
+.ring-legend .l { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.ring-legend b { font-family: var(--display); font-size: 1.45rem; font-weight: 600; letter-spacing: -.02em; }
+.ring-legend small { font-size: .8rem; color: var(--muted); font-weight: 400; margin-left: 2px; }
+.week-rings { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.week-rings span { display: grid; justify-items: center; gap: 3px; font-size: .68rem; color: var(--muted); }
+.week-rings span i { font-style: normal; }
+.week-rings span.today i { color: var(--fg); font-weight: 700; }
+
+/* Heute zu tun */
+.todo { display: grid; gap: 4px; }
+.todo-i { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 10px 4px; border-radius: 14px; text-decoration: none; color: inherit; }
+.todo-i .tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: .85rem; font-weight: 700; }
+.todo-i.ok .tick { background: var(--ok); border-color: var(--ok); color: var(--bg); }
+.todo-i.ok b { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.todo-i .s { font-size: .8rem; color: var(--muted); }
+.todo-i .chev { color: var(--muted); font-size: 1.4rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 6px 42px; }
+.chips.center { padding: 0; justify-content: center; }
+.chip { border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg); border-radius: 99px; padding: 8px 14px; font-weight: 600; font-size: .9rem; text-decoration: none; cursor: pointer; transition: transform .12s var(--ease); }
+.chip.ghost { background: transparent; border-color: var(--line); font-weight: 500; }
+
+/* KPI-Kacheln */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 14px 0; display: grid; gap: 1px; text-decoration: none; color: inherit; transition: transform .12s var(--ease); }
+.tile::before { content: ""; position: absolute; left: 14px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.tile .l { font-size: .75rem; color: var(--muted); padding-left: 14px; }
+.tile .v { font-family: var(--display); font-size: 1.65rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; }
+.tile .v small { font-size: .78rem; color: var(--muted); font-weight: 400; margin-left: 3px; }
+.tile .s { font-size: .72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .dd { position: absolute; right: 12px; top: 13px; }
+.tile .sp { width: calc(100% + 28px); height: 34px; margin: 6px -14px 0; display: block; }
+
+/* Detailseiten */
+.route { display: grid; gap: 16px; padding-bottom: 70px; }
+.d-hero { display: grid; gap: 2px; padding: 4px 2px 0; }
+.d-hero .l { font-size: .8rem; color: var(--muted); }
+.d-hero .v { font-family: var(--display); font-size: 3.2rem; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; color: var(--fg); }
+.d-hero .v small { font-size: 1rem; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.seg.rng { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg2); border-radius: 99px; padding: 4px; gap: 2px; }
+.seg.rng button { border: 0; padding: 8px 0; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stats div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 2px; min-width: 0; }
+.stats .l { font-size: .7rem; color: var(--muted); }
+.stats b { font-family: var(--display); font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .92rem; }
+.fab { position: fixed; right: 18px; bottom: calc(86px + var(--safe-b)); width: 60px; height: 60px; border-radius: 20px; background: var(--accent2); color: #fff; display: grid; place-items: center; font-size: 2rem; font-weight: 300; text-decoration: none; box-shadow: 0 10px 24px -6px color-mix(in srgb, var(--accent2) 70%, transparent); z-index: 15; }
+.fab:active { transform: scale(.94); }
+
+/* Schnell-Erfassen */
+.q { display: grid; gap: 18px; padding-top: 6vh; }
+.q-val { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 10px; }
+.q-val input { text-align: center; font-family: var(--display); font-size: clamp(3.4rem, 18vw, 5rem); font-weight: 600; background: none; border: 0; padding: 0; letter-spacing: -.03em; }
+.q-btn { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 2rem; cursor: pointer; }
+.q-btn:active { background: var(--line); }
+.q-unit { text-align: center; color: var(--muted); margin-top: -14px; }
+
+/* Ziehen zum Aktualisieren */
+.ptr { position: fixed; top: calc(10px + var(--safe-t)); left: 50%; transform: translate(-50%, -60px); opacity: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; z-index: 40; transition: opacity .2s; pointer-events: none; }
+.ptr svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.ptr.spin { opacity: 1 !important; transform: translate(-50%, 30px) !important; }
+.ptr.spin svg { animation: ptrspin .8s linear infinite; }
+@keyframes ptrspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ring-arc { animation: none; } }

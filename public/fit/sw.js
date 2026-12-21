@@ -1,7 +1,7 @@
 /* Service Worker – Todorotech Fit
    App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "fit-v5";
-const SHELL = ["./", "index.html", "app.css", "app.js", "pro.js", "pose.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
+const CACHE = "fit-v7";
+const SHELL = ["./", "index.html", "app.css", "app.js", "pro.js", "plus.js", "pose.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
   "/assets/fonts/space-grotesk-latin-wght-normal.woff2", "/assets/fonts/inter-latin-wght-normal.woff2", "/assets/fonts/jetbrains-mono-latin-wght-normal.woff2"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -18,10 +18,21 @@ self.addEventListener("fetch", (e) => {
 // Push-Benachrichtigungen (Erinnerungen)
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Todorotech Fit", { body: d.body || "", tag: d.tag || "fit", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: d.url || "/fit/" } }));
+  e.waitUntil(self.registration.showNotification(d.title || "Todorotech Fit", { body: d.body || "", tag: d.tag || "fit", icon: "icons/icon-192.png", badge: "icons/badge-96.png",
+    actions: d.actions || [], vibrate: [30, 60, 30], data: { url: d.url || "/fit/" } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  // Aktion direkt aus der Benachrichtigung: Liegestütze eintragen, ohne die App zu öffnen
+  if (e.action && e.action.startsWith("push:")) {
+    const n = Number(e.action.slice(5)) || 0, d = new Date(), p = (x) => String(x).padStart(2, "0");
+    const ts = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    e.waitUntil(fetch("api/?r=entries", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-Fit": "1" },
+      body: JSON.stringify({ items: [{ type: "pushups", ts, v1: n, source: "notification", meta: { ex: "pushups", mode: "quick" } }] }) })
+      .then((r) => self.registration.showNotification(r.ok ? `+${n} Liegestütze eingetragen 💪` : "Konnte nicht speichern", { body: r.ok ? "Stark! Öffne die App, um deine Ringe zu sehen." : "Bitte in der App anmelden und erneut versuchen.", tag: "fit-done", icon: "icons/icon-192.png", badge: "icons/badge-96.png", data: { url: "/fit/#heute" } }))
+      .catch(() => self.registration.showNotification("Offline – nicht gespeichert", { body: "Bitte später in der App eintragen.", tag: "fit-done", badge: "icons/badge-96.png", data: { url: "/fit/#q/push" } })));
+    return;
+  }
   const url = e.notification.data?.url || "/fit/";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
     const c = cs.find((x) => x.url.includes("/fit/"));

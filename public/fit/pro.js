@@ -11,6 +11,7 @@
   let KV = null;
   async function kv() { if (!KV) KV = await api("kv"); return KV; }
   async function kvSet(k, v) { (await kv())[k] = v; await api("kv", { k, v }); }
+  F.kv = kv; F.kvSet = kvSet;
 
   /* ============ Profil & Herzfrequenz-Grundlagen ============ */
   const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -578,10 +579,8 @@
         </div>
         ${lastFull && wk > lastFull * 1.1 ? `<p class="hint">Schon ${Math.round((wk / lastFull - 1) * 100)} % mehr als letzte Woche – Umfang nicht weiter steigern (10-%-Regel).</p>` : ""}
       </section>
-      <section class="card cockpit">
-        <div class="card-head"><h2>Diese Woche</h2><span class="small muted">${trained.size} von 7 Tagen aktiv</span></div>
-        <div class="dots">${dots}</div>
-        ${chall ? `<div class="card-head" style="margin-top:14px"><h2>Liegestütz-Challenge</h2><span class="small muted">heute ${fmt(pushToday)}</span></div>${chall}` : later.length ? `<p class="small muted">Liegestütz-Ziel startet am ${dateDE(later[0].start)}.</p>` : ""}
+      ${chall || later.length ? `<section class="card cockpit">` : `<section hidden>`}
+        ${chall ? `<div class="card-head"><h2>Liegestütz-Challenge</h2><span class="small muted">heute ${fmt(pushToday)}</span></div>${chall}` : later.length ? `<p class="small muted">Liegestütz-Ziel startet am ${dateDE(later[0].start)}.</p>` : ""}
       </section>
       ${rep ? `<section class="card cockpit"><div class="card-head"><h2>Letzte Woche</h2><a class="small" href="#verlauf" data-view="woche">Bericht →</a></div>
         <p class="small" style="margin:0">${esc(rep.short)}</p>${rep.tips?.[0] ? `<p class="small muted" style="margin:6px 0 0">${esc(rep.tips[0])}</p>` : ""}</section>` : ""}`;
@@ -602,5 +601,5 @@
   });
   // Erinnerungen bei jedem App-Start aktuell halten (Plan-Sätze ändern sich)
   F.hook("heute-bottom", () => { if (!F.state._remSynced) { F.state._remSynced = true; kv().then((s) => { if (s.reminders || s.plans?.length) syncReminders(); }).catch(() => {}); } });
-  F.syncReminders = syncReminders;
+  F.syncReminders = syncReminders; F.readinessNow = async () => { const p = (await kv()).profile || {}, prof = hrProfile(p); return readiness(today(), prof, dayLoads(prof)); }; F.band = band; F.streak = streak;
 })();

@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -103,6 +103,12 @@ function run_cron(): array {
         $at = strtotime(date('Y-m-d') . ' ' . $r['time']);
         if ($at > $last && $at <= $now) { push_all(['title' => $r['title'] ?? 'Todorotech Fit', 'body' => $r['body'] ?? '', 'url' => $r['url'] ?? '/fit/', 'tag' => $r['id'] ?? 'fit']); $sent[] = $r['id'] ?? $r['title']; }
     }
+    // Coach: meldet sich nur, wenn etwas fehlt
+    $coach = array_merge(['enabled' => true, 'morning' => '07:30', 'evening' => '19:00', 'late' => '21:00'], kv_get('coach', []) ?: []);
+    if (!empty($coach['enabled'])) {
+        $due = fn($hm) => ($at = strtotime(date('Y-m-d') . ' ' . $hm)) > $last && $at <= $now;
+        foreach (coach_messages($coach, $due) as $m) { push_all($m); $sent[] = $m['tag']; }
+    }
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -126,6 +132,38 @@ function run_housekeeping() {
     $last = strtotime(setting('strava_last_sync') ?? '2000-01-01');
     if (time() - $last < 3600) return null;
     try { return strava_pull(false); } catch (Throwable $e) { return ['error' => $e->getMessage()]; }
+}
+
+/* ---------------- Coach ---------------- */
+function coach_messages(array $c, callable $due): array {
+    $g = array_merge(['pushups' => 100, 'activeMin' => 30, 'weeklyKm' => 30], kv_get('daily', []) ?: []);
+    $t = date('Y-m-d'); $out = [];
+    $q = db()->prepare("SELECT type, v1, v3, meta FROM entries WHERE substr(ts,1,10) = ?"); $q->execute([$t]); $L = $q->fetchAll();
+    $push = 0; $trained = false; $weight = false;
+    foreach ($L as $e) {
+        $m = json_decode($e['meta'] ?? 'null', true) ?: [];
+        if ($e['type'] === 'pushups') $push += (float)$e['v1'];
+        if ($e['type'] === 'strength' && ($m['ex'] ?? '') === 'pushups') $push += (float)$e['v1'] * ((float)($e['v3'] ?? 1) ?: 1);
+        if (in_array($e['type'], ['pushups', 'strength', 'hold', 'activity'], true)) $trained = true;
+        if ($e['type'] === 'weight') $weight = true;
+    }
+    // Serie bis gestern
+    $streak = 0; $d = date('Y-m-d', strtotime('-1 day'));
+    $st = db()->prepare("SELECT 1 FROM entries WHERE type IN ('pushups','strength','hold','activity') AND substr(ts,1,10) = ? LIMIT 1");
+    while (true) { $st->execute([$d]); if (!$st->fetchColumn()) break; $streak++; $d = date('Y-m-d', strtotime("$d -1 day")); if ($streak > 999) break; }
+    $rest = max(0, (int)$g['pushups'] - (int)$push);
+    $sets = $rest ? max(2, (int)ceil($rest / 25)) : 0; $per = $sets ? (int)ceil($rest / $sets) : 0;
+    if ($due($c['morning']) && !$weight)
+        $out[] = ['title' => 'Guten Morgen 👋', 'body' => 'Kurz aufs Gewicht – dauert 10 Sekunden und hält deinen Trend genau.', 'url' => '/fit/#q/weight', 'tag' => 'coach-morning'];
+    if ($due($c['evening'])) {
+        if ($rest > 0) $out[] = ['title' => "Noch $rest Liegestütze bis {$g['pushups']}", 'body' => $push > 0 ? "Schon " . (int)$push . " geschafft – z. B. $sets Sätze à $per und der Ring ist zu." : "Heute noch keine – $sets Sätze à $per reichen. Los geht's! 💪", 'url' => '/fit/#q/push', 'tag' => 'coach-evening', 'actions' => [['action' => "push:$per", 'title' => "+$per eingetragen"], ['action' => 'open', 'title' => 'Öffnen']]];
+        elseif (!$trained && $streak >= 2) $out[] = ['title' => "🔥 $streak Tage in Folge", 'body' => 'Heute fehlt noch eine Einheit, damit die Serie hält.', 'url' => '/fit/#heute', 'tag' => 'coach-evening'];
+    }
+    if ($due($c['late']) && $rest > 0 && $rest < (int)$g['pushups'])
+        $out[] = ['title' => 'Letzter Aufruf für heute', 'body' => "Nur noch $rest Liegestütze – das schaffst du vor dem Schlafen.", 'url' => '/fit/#q/push', 'tag' => 'coach-late', 'actions' => [['action' => "push:" . min($rest, 30), 'title' => '+' . min($rest, 30) . ' eingetragen'], ['action' => 'open', 'title' => 'Öffnen']]];
+    elseif ($due($c['late']) && $rest > 0 && $streak >= 3)
+        $out[] = ['title' => "Serie retten: $streak Tage", 'body' => "Ein schneller Satz $per Liegestütze reicht, damit die Serie weiterläuft.", 'url' => '/fit/#q/push', 'tag' => 'coach-late'];
+    return $out;
 }
 
 /* ---------------- Wochenbericht ---------------- */

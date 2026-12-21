@@ -1,0 +1,261 @@
+/* Todorotech Fit – Plus
+   Tagesringe & Tagesziele · "Heute zu tun" · KPI-Kacheln mit Detailseiten · Schnell-Erfassen
+   Coach-Einstellungen · Ziehen zum Aktualisieren */
+(() => {
+  "use strict";
+  const F = window.FIT; if (!F) return;
+  const { $, $$, esc, fmt, pad, toast, dayKey, today, addDays, dateDE, chart, dailyAgg, ema, tsNum, isRun, byType, exKey } = F;
+  const E = () => F.state.entries;
+  const COL = { push: "#FB3B63", move: "#34D399", check: "#38BDF8", run: "#F97316", weight: "#A78BFA", rhr: "#F472B6", hrv: "#2DD4BF", bp: "#FB7185", sleep: "#818CF8", steps: "#FBBF24" };
+
+  /* ============ Tagesziele ============ */
+  const DEF = { pushups: 100, activeMin: 30, steps: 8000, weeklyKm: 30, weightTarget: "", sleepH: 7.5 };
+  async function goalsDaily() { const s = F.kv ? await F.kv() : {}; return { ...DEF, ...(s.daily || {}) }; }
+
+  /* ============ Tageswerte ============ */
+  const isRestHr = (e) => e.type === "hr" && (e.meta?.context || "ruhe") === "ruhe";
+  function dayData(k) {
+    const L = E().filter((e) => dayKey(e.ts) === k);
+    const sum = (f, v = (e) => e.v1 || 0) => L.filter(f).reduce((s, e) => s + v(e), 0);
+    const push = sum((e) => e.type === "pushups") + sum((e) => e.type === "strength" && exKey(e) === "pushups", (e) => (e.v1 || 0) * (e.v3 || 1));
+    // Bewegungsminuten: Aktivitäten + grobe Schätzung für Krafttraining/Halteübungen
+    const activeMin = Math.round(sum((e) => e.type === "activity", (e) => e.v2 || 0) + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2 + sum((e) => e.type === "hold") / 60);
+    const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0));
+    const weight = L.some((e) => e.type === "weight"), morning = L.some((e) => isRestHr(e) || e.type === "bp");
+    const runKm = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
+    return { push, activeMin, steps, weight, morning, runKm, checks: (weight ? 1 : 0) + (morning ? 1 : 0) };
+  }
+  const ringPct = (d, g) => [Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / 2];
+  const closedAll = (d, g) => ringPct(d, g).every((p) => p >= 1);
+
+  /* ============ Grafik-Helfer ============ */
+  function rings(pcts, size = 132, stroke = 13, gap = 3) {
+    const cols = [COL.push, COL.move, COL.check]; let out = "";
+    pcts.forEach((p, i) => {
+      const r = size / 2 - stroke / 2 - i * (stroke + gap), c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p));
+      out += `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${cols[i]}" stroke-opacity=".16" stroke-width="${stroke}" fill="none"/>`;
+      if (v > 0) out += `<circle class="ring-arc" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${cols[i]}" stroke-width="${stroke}" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}" style="--c:${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`;
+    });
+    return `<svg class="rings" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${out}</svg>`;
+  }
+  function spark(pts, color, w = 96, h = 30) {
+    if (pts.length < 2) return `<svg class="sp" viewBox="0 0 ${w} ${h}"></svg>`;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const X = (x) => ((x - x0) / (x1 - x0 || 1)) * (w - 4) + 2, Y = (y) => h - 3 - ((y - y0) / (y1 - y0 || 1)) * (h - 6);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
+    return `<svg class="sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d} L${X(x1)} ${h} L${X(x0)} ${h}Z" fill="${color}" fill-opacity=".14"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  const delta = (d, dec = 0, unit = "", better = 1) => d == null || !isFinite(d) ? "" : Math.abs(d) < Math.pow(10, -dec) / 2 ? `<span class="delta">±0${unit}</span>`
+    : `<span class="delta ${better === 0 ? "" : d * better > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${fmt(Math.abs(d), dec)}${unit}</span>`;
+  const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const fmtPace = (m) => (m ? `${Math.floor(m)}:${pad(Math.round((m % 1) * 60) % 60)}` : "–");
+
+  /* ============ KPI-Definitionen (Kachel + Detailseite) ============ */
+  const inRange = (e, from) => dayKey(e.ts) >= from;
+  const KPI = {
+    push: { title: "Liegestütze", unit: "Wdh.", color: COL.push, dec: 0, agg: "sum", add: "push",
+      list: () => E().filter((e) => e.type === "pushups" || (e.type === "strength" && exKey(e) === "pushups")), val: (e) => (e.v1 || 0) * (e.type === "strength" ? e.v3 || 1 : 1) },
+    run: { title: "Laufen", unit: "km", color: COL.run, dec: 1, agg: "sum", add: "run", weekly: true, list: () => E().filter(isRun), val: (e) => e.v1 },
+    weight: { title: "Gewicht", unit: "kg", color: COL.weight, dec: 1, agg: "avg", add: "weight", better: -1, trend: true, list: () => byType("weight"), val: (e) => e.v1 },
+    rhr: { title: "Ruhepuls", unit: "bpm", color: COL.rhr, dec: 0, agg: "avg", add: "hr", better: -1, list: () => E().filter((e) => isRestHr(e) && e.v1 != null), val: (e) => e.v1 },
+    hrv: { title: "HRV", unit: "ms", color: COL.hrv, dec: 0, agg: "avg", add: "hr", list: () => E().filter((e) => e.meta?.rmssd != null), val: (e) => e.meta.rmssd },
+    bp: { title: "Blutdruck", unit: "mmHg", color: COL.bp, dec: 0, agg: "avg", add: "bp", better: -1, list: () => byType("bp"), val: (e) => e.v1, val2: (e) => e.v2 },
+    sleep: { title: "Schlaf", unit: "h", color: COL.sleep, dec: 1, agg: "sum", add: "sleep", list: () => byType("sleep"), val: (e) => e.v1 },
+    steps: { title: "Schritte", unit: "", color: COL.steps, dec: 0, agg: "max", add: "steps", list: () => byType("steps"), val: (e) => e.v1 },
+    move: { title: "Bewegungsminuten", unit: "min", color: COL.move, dec: 0, agg: "sum", derived: true },
+  };
+  function series(key, from) {
+    const K = KPI[key];
+    if (K.derived) { const out = []; for (let d = from; d <= today(); d = addDays(d, 1)) { const v = dayData(d).activeMin; if (v) out.push([tsNum(d), v]); } return out; }
+    return dailyAgg(K.list().filter((e) => inRange(e, from)), K.agg, K.val).sort((a, b) => a[0] - b[0]);
+  }
+  function summary(key) {
+    const t = today(), K = KPI[key], s14 = series(key, addDays(t, -13)), g = F.state._daily || DEF;
+    const last = s14.length ? s14[s14.length - 1] : null, lastDay = last ? F.isoLocal(new Date(last[0])).slice(0, 10) : null;
+    const sumIn = (a, b) => series(key, a).filter((p) => p[0] <= tsNum(b)).reduce((s, p) => s + p[1], 0);
+    const avgIn = (a, b) => avg(series(key, a).filter((p) => p[0] <= tsNum(b)).map((p) => p[1]));
+    switch (key) {
+      case "push": { const td = dayData(t).push; return { v: fmt(td), sub: `heute · Ziel ${fmt(g.pushups)}`, d: delta(td - dayData(addDays(t, -1)).push, 0, "", 1), pts: s14 }; }
+      case "run": { const ws = weekStartK(t), wk = sumIn(ws, t); return { v: fmt(wk, 1), u: "km", sub: `diese Woche · Ziel ${fmt(g.weeklyKm)}`, d: delta(wk - sumIn(addDays(ws, -7), addDays(t, -7)), 1, "", 1), pts: weeklyPts(key, 10) }; }
+      case "weight": { const all = series(key, addDays(t, -60)), tr = ema(all, 7), cur = tr.length ? tr[tr.length - 1][1] : null; const old = tr.find((p) => p[0] >= tsNum(addDays(t, -30))); return { v: cur != null ? fmt(cur, 1) : "–", u: "kg", sub: "Trend (geglättet)", d: cur != null && old && old !== tr[tr.length - 1] ? delta(cur - old[1], 1, " / 30T", -1) : "", pts: tr.slice(-30) }; }
+      case "bp": { const e = byType("bp")[0]; return { v: e ? `${fmt(e.v1)}/${fmt(e.v2)}` : "–", sub: e ? (dayKey(e.ts) === t ? "heute" : dateDE(e.ts)) : "noch kein Wert", d: "", pts: s14 }; }
+      case "steps": case "sleep": case "move": { const v = last && lastDay === t ? last[1] : key === "move" ? dayData(t).activeMin : null; const target = key === "steps" ? g.steps : key === "sleep" ? g.sleepH : g.activeMin;
+        return { v: v != null ? fmt(v, K.dec) : "–", u: K.unit, sub: v != null ? `heute · Ziel ${fmt(target, K.dec)}` : last ? `zuletzt ${fmt(last[1], K.dec)} (${dateDE(lastDay)})` : "noch keine Daten", d: "", pts: s14 }; }
+      default: { const a7 = avgIn(addDays(t, -6), t), p7 = avgIn(addDays(t, -13), addDays(t, -7)); return { v: a7 != null ? fmt(a7, K.dec) : "–", u: K.unit, sub: a7 != null ? "Ø 7 Tage" : "noch keine Daten", d: a7 != null && p7 != null ? delta(a7 - p7, K.dec, "", K.better ?? 1) : "", pts: s14 }; }
+    }
+  }
+  function weekStartK(k) { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return F.isoLocal(d).slice(0, 10); }
+  function weeklyPts(key, n) { const ws = weekStartK(today()); return [...Array(n)].map((_, i) => { const a = addDays(ws, -7 * (n - 1 - i)); return [tsNum(a), series(key, a).filter((p) => p[0] <= tsNum(addDays(a, 6))).reduce((s, p) => s + p[1], 0)]; }); }
+
+  /* ============ Startseite: Ringe, Heute zu tun, Kacheln ============ */
+  F.hook("heute-hero", async (el) => {
+    const g = await goalsDaily(); F.state._daily = g;
+    const t = today(), d = dayData(t), p = ringPct(d, g);
+    const ws = weekStartK(t), week = [...Array(7)].map((_, i) => addDays(ws, i));
+    let perfect = 0; for (let k = closedAll(d, g) ? t : addDays(t, -1); closedAll(dayData(k), g); k = addDays(k, -1)) perfect++;
+    const restPush = Math.max(0, g.pushups - d.push), restMin = Math.max(0, g.activeMin - d.activeMin);
+    const wkKm = week.filter((k) => k <= t).reduce((s, k) => s + dayData(k).runKm, 0);
+    const sets = restPush ? Math.max(2, Math.ceil(restPush / 25)) : 0, per = sets ? Math.ceil(restPush / sets) : 0;
+    const todo = [
+      [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
+      [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
+      [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
+      [d.activeMin >= g.activeMin, `${fmt(g.activeMin)} Min. Bewegung`, d.activeMin >= g.activeMin ? `${fmt(d.activeMin)} Min.` : `noch ${fmt(restMin)} Min.`, "#erfassen"],
+    ];
+    if (g.weeklyKm) todo.push([wkKm >= g.weeklyKm, `${fmt(g.weeklyKm)} km diese Woche`, wkKm >= g.weeklyKm ? `${fmt(wkKm, 1)} km 🏁` : `${fmt(wkKm, 1)} km – noch ${fmt(g.weeklyKm - wkKm, 1)} km`, "#d/run"]);
+    const done = todo.filter((x) => x[0]).length;
+    const tiles = ["push", "run", "weight", "rhr", "hrv", "bp", "sleep", "steps"];
+    el.innerHTML = `
+      <section class="card ringcard" data-go="#d/push">
+        <div class="ring-row">${rings(p)}
+          <div class="ring-legend">
+            <div><span class="l" style="color:${COL.push}">Kraft</span><b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b></div>
+            <div><span class="l" style="color:${COL.move}">Bewegung</span><b>${fmt(d.activeMin)}<small>/${fmt(g.activeMin)} min</small></b></div>
+            <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/2</small></b></div>
+          </div></div>
+        <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? [0, 0, 0] : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
+        ${perfect ? `<p class="small" style="margin:0">⭐ ${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge – alle Ringe geschlossen.</p>` : `<p class="small muted" style="margin:0">Schließe alle drei Ringe für einen perfekten Tag.</p>`}
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Heute zu tun</h2><span class="small muted">${done} von ${todo.length}</span></div>
+        <div class="todo">${todo.map(([ok, ti, sub, href, kind]) => `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
+          ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}</div>
+      </section>
+      <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
+          <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;
+    $$("[data-push]", el).forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); b.disabled = true; await F.addEntries([{ type: "pushups", ts: F.isoLocal(), v1: Number(b.dataset.push), source: "quick", meta: { ex: "pushups", mode: "quick" } }]); toast(`+${b.dataset.push} Liegestütze ✓`); F.render(); });
+    const rc = $(".ringcard", el); rc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = rc.dataset.go; };
+  });
+
+  /* ============ Detailseiten #d/<kpi> ============ */
+  const RANGES = [["7T", 7], ["30T", 30], ["90T", 90], ["1J", 365], ["Alles", 3650]];
+  F.ROUTES.d = { tab: "verlauf", title: (k) => KPI[k]?.title || "Detail", render: async (root, key) => {
+    const K = KPI[key]; if (!K) { root.innerHTML = `<div class="empty">Unbekannt.</div>`; return; }
+    const g = F.state._daily || await goalsDaily();
+    const days = F.state.drange || 30, t = today(), from = addDays(t, -(days - 1)), pfrom = addDays(from, -days), pto = addDays(from, -1);
+    let pts = series(key, from);
+    const prev = series(key, pfrom).filter((p) => p[0] <= tsNum(pto));
+    const vals = pts.map((p) => p[1]), pvals = prev.map((p) => p[1]);
+    const total = vals.reduce((s, v) => s + v, 0), ptotal = pvals.reduce((s, v) => s + v, 0);
+    const isSum = K.agg === "sum" && !["sleep"].includes(key);
+    const head = isSum ? total : avg(vals), phead = isSum ? ptotal : avg(pvals);
+    const target = { push: g.pushups, move: g.activeMin, steps: g.steps, sleep: g.sleepH, weight: g.weightTarget ? Number(g.weightTarget) : null }[key] ?? null;
+    // Diagramm
+    let ser;
+    if (K.weekly && days >= 60) ser = [{ name: "km/Woche", color: K.color, bars: true, zero: true, pts: weeklyPts(key, Math.ceil(days / 7)).filter((p) => p[1] > 0 || true) }];
+    else if (key === "bp") ser = [{ name: "systolisch", color: K.color, pts }, { name: "diastolisch", color: "#F1F5F9", pts: dailyAgg(K.list().filter((e) => inRange(e, from)), "avg", K.val2).sort((a, b) => a[0] - b[0]) }];
+    else if (K.trend) ser = [{ name: "Messung", color: "rgba(241,245,249,.45)", pts }, { name: "Trend", color: K.color, area: true, pts: ema(series(key, addDays(from, -30)), 7).filter((p) => p[0] >= tsNum(from)) }];
+    else ser = [{ name: K.title, color: K.color, bars: K.agg === "sum", zero: K.agg === "sum", area: K.agg !== "sum", pts }];
+    // Kennzahlen
+    const stat = [];
+    if (isSum) stat.push(["Summe", fmt(total, K.dec)], ["Ø pro Tag", fmt(total / days, K.dec + (total / days < 10 ? 1 : 0))], ["Aktive Tage", `${pts.length} / ${days}`]);
+    else stat.push(["Durchschnitt", head != null ? fmt(head, K.dec) : "–"]);
+    if (vals.length) stat.push([isSum ? "Bester Tag" : "Höchster", fmt(Math.max(...vals), K.dec)], [key === "weight" || key === "rhr" ? "Tiefster" : "Kleinster Tag", fmt(Math.min(...vals), K.dec)]);
+    // Erkenntnisse
+    const ins = [];
+    if (key === "push") {
+      const sets = K.list().filter((e) => inRange(e, from)), best = sets.length ? Math.max(...sets.map((e) => e.v1 || 0)) : 0, allBest = Math.max(0, ...K.list().map((e) => e.v1 || 0));
+      stat.push(["Bester Satz", fmt(best)], ["Rekord (immer)", fmt(allBest)]);
+      const hit = pts.filter((p) => p[1] >= g.pushups).length; ins.push(`Tagesziel ${fmt(g.pushups)} an ${hit} von ${days} Tagen erreicht.`);
+      if (sets.length) { const hrs = {}; sets.forEach((e) => { const h = Number(String(e.ts).slice(11, 13)); const b = h < 12 ? "morgens" : h < 17 ? "mittags" : "abends"; hrs[b] = (hrs[b] || 0) + (e.v1 || 0); }); const top = Object.entries(hrs).sort((a, b) => b[1] - a[1])[0]; ins.push(`Am meisten trainierst du ${top[0]}.`); }
+    }
+    if (key === "run") {
+      const runs = K.list().filter((e) => inRange(e, from)), km = runs.reduce((s, e) => s + (e.v1 || 0), 0), min = runs.reduce((s, e) => s + (e.v2 || 0), 0);
+      stat.push(["Läufe", String(runs.length)], ["Ø Tempo", `${fmtPace(km ? min / km : null)} /km`], ["Längster", `${fmt(Math.max(0, ...runs.map((e) => e.v1 || 0)), 1)} km`], ["Zeit", `${Math.floor(min / 60)} h ${pad(Math.round(min % 60))}`]);
+      const hrRuns = runs.filter((e) => e.v3); if (hrRuns.length) stat.push(["Ø Puls", `${fmt(avg(hrRuns.map((e) => e.v3)))} bpm`]);
+      const elev = runs.reduce((s, e) => s + (e.meta?.elev || 0), 0); if (elev) stat.push(["Höhenmeter", fmt(elev)]);
+      if (g.weeklyKm) { const wk = weeklyPts(key, 4); const hit = wk.filter((p) => p[1] >= g.weeklyKm).length; ins.push(`Wochenziel ${fmt(g.weeklyKm)} km in ${hit} der letzten 4 Wochen erreicht.`); }
+    }
+    if (key === "weight") {
+      const tr = ema(series(key, addDays(t, -90)), 7), recent = tr.filter((p) => p[0] >= tsNum(addDays(t, -28)));
+      if (recent.length >= 2) {
+        const n = recent.length, mx = avg(recent.map((p) => p[0])), my = avg(recent.map((p) => p[1]));
+        const slope = recent.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / (recent.reduce((s, p) => s + (p[0] - mx) ** 2, 0) || 1) * 7 * 864e5;
+        ins.push(`Tendenz: ${slope >= 0 ? "+" : "−"}${fmt(Math.abs(slope), 2)} kg pro Woche.`);
+        if (target && Math.sign(target - tr[tr.length - 1][1]) === Math.sign(slope) && Math.abs(slope) > 0.02) {
+          const weeks = Math.abs((target - tr[tr.length - 1][1]) / slope); ins.push(`Bei diesem Tempo erreichst du ${fmt(target, 1)} kg etwa am ${dateDE(addDays(t, Math.round(weeks * 7)))}.`);
+        } else if (target) ins.push(`Zielgewicht ${fmt(target, 1)} kg – noch ${fmt(Math.abs(tr[tr.length - 1][1] - target), 1)} kg.`);
+      } else ins.push("Ab ein paar Messungen zeige ich hier Trend und Prognose. Am besten täglich morgens wiegen.");
+      if (!target) ins.push("Tipp: Zielgewicht unter Mehr → Tagesziele eintragen, dann gibt es eine Prognose.");
+    }
+    if (key === "bp" && vals.length) { const sys = avg(vals), dia = avg(ser[1].pts.map((p) => p[1])); ins.push(`Ø ${fmt(sys)}/${fmt(dia)} mmHg im Zeitraum.`); ins.push("Für ärztliche Beurteilung: 7-Tage-Protokoll unter Erfassen → Blutdruck-Protokoll."); }
+    if (key === "rhr" || key === "hrv") ins.push(key === "rhr" ? "Ein über mehrere Tage erhöhter Ruhepuls kann auf Stress, Schlafmangel oder einen Infekt hinweisen." : "HRV schwankt stark – aussagekräftig ist der Trend über Wochen, gemessen immer morgens im Liegen.");
+    if (key === "steps" && !vals.length) ins.push("Schritte kommen über die Android-App aus Health Connect – sobald eine App dort Schritte speichert.");
+    if (key === "sleep" && !vals.length) ins.push("Schlaf kommt über die Android-App aus Health Connect (z. B. von Fitbit oder einer Uhr).");
+    if (phead != null && head != null && pvals.length) ins.unshift(`Gegenüber den ${days} Tagen davor: ${head - phead >= 0 ? "+" : "−"}${fmt(Math.abs(head - phead), K.dec)} ${K.unit}${isSum ? "" : " im Schnitt"}.`);
+    // letzte Einträge
+    const entries = K.derived ? [] : K.list().slice(0, 12);
+    const desc = (e) => key === "bp" ? `${fmt(e.v1)}/${fmt(e.v2)} mmHg${e.v3 ? ` · Puls ${fmt(e.v3)}` : ""}` : key === "run" ? `${fmt(e.v1, 1)} km · ${fmtPace(e.v1 ? e.v2 / e.v1 : null)} /km${e.v3 ? ` · ${fmt(e.v3)} bpm` : ""}` : key === "hrv" ? `${fmt(e.meta.rmssd)} ms` : `${fmt(K.val(e), K.dec)} ${K.unit}`;
+    root.innerHTML = `
+      <section class="d-hero" style="--c:${K.color}"><span class="l">${isSum ? `${K.agg === "sum" ? "Summe" : ""} letzte ${days} Tage` : `Ø letzte ${days} Tage`}</span>
+        <span class="v">${head != null ? fmt(head, K.dec) : "–"}<small>${K.unit}</small></span>${phead != null && head != null && pvals.length ? delta(head - phead, K.dec, ` ${K.unit} ggü. davor`, K.better ?? 1) : ""}</section>
+      <section class="seg rng">${RANGES.map(([l, n]) => `<button data-r="${n}" class="${days === n ? "on" : ""}">${l}</button>`).join("")}</section>
+      <section class="card">${chart(ser, { target, dec: K.dec, unit: K.unit, height: 210 })}</section>
+      <section class="stats">${stat.map(([l, v]) => `<div><span class="l">${l}</span><b>${v}</b></div>`).join("")}</section>
+      ${ins.length ? `<section class="card"><h2>Erkenntnisse</h2><ul class="ins">${ins.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
+      ${entries.length ? `<section class="card"><div class="card-head"><h2>Letzte Einträge</h2><a class="small" href="#verlauf">Alle →</a></div><div class="list">${entries.map((e) => `<div class="li"><span><span class="t">${desc(e)}</span><br><span class="s">${dateDE(e.ts)} ${F.timeDE(e.ts)}${e.source && e.source !== "manual" ? " · " + esc(e.source) : ""}</span></span></div>`).join("")}</div></section>` : ""}
+      ${K.add ? `<a class="fab" href="#q/${K.add}" aria-label="${K.title} eintragen">+</a>` : ""}`;
+    $$("[data-r]", root).forEach((b) => b.onclick = () => { F.state.drange = Number(b.dataset.r); F.render(); });
+  } };
+
+  /* ============ Schnell-Erfassen #q/<typ> (auch App-Kürzel) ============ */
+  const Q = {
+    weight: { title: "Gewicht", unit: "kg", step: 0.1, dec: 1, init: () => byType("weight")[0]?.v1 ?? 90, save: (v) => [{ type: "weight", ts: F.isoLocal(), v1: v }] },
+    push: { title: "Liegestütze (ein Satz)", unit: "Wdh.", step: 1, dec: 0, init: () => 20, chips: [5, 10, 15, 20, 25, 30, 40, 50], save: (v) => [{ type: "pushups", ts: F.isoLocal(), v1: v, source: "quick", meta: { ex: "pushups", mode: "quick" } }] },
+    hr: { title: "Ruhepuls (morgens)", unit: "bpm", step: 1, dec: 0, init: () => byType("hr").find((e) => e.v1 != null)?.v1 ?? 60, save: (v) => [{ type: "hr", ts: F.isoLocal(), v1: v, meta: { context: "ruhe" } }] },
+    sleep: { title: "Schlaf letzte Nacht", unit: "h", step: 0.25, dec: 2, init: () => byType("sleep")[0]?.v1 ?? 7, save: (v) => [{ type: "sleep", ts: today() + "T07:00:00", v1: v }] },
+    steps: { title: "Schritte heute", unit: "", step: 500, dec: 0, init: () => 8000, save: (v) => [{ type: "steps", ts: today() + "T12:00:00", v1: v }] },
+  };
+  F.ROUTES.q = { tab: "erfassen", title: (k) => (Q[k]?.title || (k === "bp" ? "Blutdruck" : k === "run" ? "Lauf" : "Erfassen")), render: async (root, key) => {
+    if (key === "train" || key === "bp" || key === "run") { F.state.openCard = key === "run" ? "activity" : key; location.replace("#erfassen"); return; }
+    const C = Q[key]; if (!C) { location.replace("#erfassen"); return; }
+    let v = Number(C.init());
+    root.innerHTML = `<section class="q">
+      <div class="q-val"><button class="q-btn" data-d="-1" aria-label="weniger">−</button><input id="qv" inputmode="decimal" value="${fmt(v, C.dec).replace(/\./g, "")}"><button class="q-btn" data-d="1" aria-label="mehr">+</button></div>
+      <div class="q-unit">${C.unit}</div>
+      ${C.chips ? `<div class="chips center">${C.chips.map((c) => `<button class="chip" data-v="${c}">${c}</button>`).join("")}</div>` : ""}
+      <button class="btn block big" id="qs">Speichern</button>
+      <p class="small muted center">${key === "push" ? "Tipp: Mit dem Sensor-Trainer zählt das Handy automatisch – unter Erfassen." : key === "weight" ? "Am aussagekräftigsten: morgens nach dem Aufstehen, vor dem Frühstück." : ""}</p></section>`;
+    const inp = $("#qv", root), read = () => Number(String(inp.value).replace(",", ".")) || 0, write = (x) => { v = Math.max(0, Math.round(x / C.step) * C.step); inp.value = fmt(v, C.dec).replace(/\./g, ""); };
+    let hold; $$("[data-d]", root).forEach((b) => {
+      const go = () => { write(read() + Number(b.dataset.d) * C.step); try { navigator.vibrate?.(5); } catch (e) {} };
+      b.onpointerdown = () => { go(); hold = setTimeout(function rep() { go(); hold = setTimeout(rep, 70); }, 400); };
+      b.onpointerup = b.onpointerleave = () => clearTimeout(hold);
+    });
+    $$("[data-v]", root).forEach((b) => b.onclick = () => write(Number(b.dataset.v)));
+    $("#qs", root).onclick = async () => { const x = read(); if (!x) return toast("Bitte einen Wert eingeben"); $("#qs", root).disabled = true; await F.addEntries(C.save(x)); try { navigator.vibrate?.([15, 40, 15]); } catch (e) {} toast(`${C.title}: ${fmt(x, C.dec)} ${C.unit} gespeichert ✓`); location.hash = "#heute"; };
+  } };
+
+  /* ============ Einstellungen: Tagesziele & Coach ============ */
+  F.hook("mehr", async (el) => {
+    const g = await goalsDaily(), c = { enabled: true, morning: "07:30", evening: "19:00", late: "21:00", ...((await F.kv()).coach || {}) };
+    const num = (k, l, step = 1) => `<label>${l}<input name="${k}" type="number" inputmode="decimal" step="${step}" value="${esc(g[k])}"></label>`;
+    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">🎯</span><span><h3>Tagesziele & Coach</h3><span class="small muted">${fmt(g.pushups)} Liegestütze · ${fmt(g.activeMin)} Min. · ${c.enabled ? "Coach an" : "Coach aus"}</span></span></span></summary>
+      <form id="dgForm"><div class="row">${num("pushups", "Liegestütze pro Tag")}${num("activeMin", "Bewegung (Min./Tag)")}</div>
+        <div class="row">${num("steps", "Schritte pro Tag", 500)}${num("weeklyKm", "Laufen (km/Woche)")}</div>
+        <div class="row">${num("weightTarget", "Zielgewicht (kg)", 0.1)}${num("sleepH", "Schlaf (Std.)", 0.25)}</div>
+        <h3 style="margin-top:8px">Coach-Erinnerungen</h3>
+        <label class="check"><input type="checkbox" name="enabled" ${c.enabled ? "checked" : ""}> Motivierende Push-Nachrichten</label>
+        <div class="row"><label>Morgens (Gewicht)<input type="time" name="morning" value="${esc(c.morning)}"></label><label>Abends (Ziele)<input type="time" name="evening" value="${esc(c.evening)}"></label></div>
+        <label>Letzte Erinnerung<input type="time" name="late" value="${esc(c.late)}"></label>
+        <p class="small muted">Der Coach meldet sich nur, wenn etwas fehlt – z. B. „Noch 40 Liegestütze bis 100“ oder wenn deine Serie reißen würde. Voraussetzung: Benachrichtigungen unter „Erinnerungen“ aktiviert.</p>
+        <button class="btn">Speichern</button></form></details>`;
+    $("#dgForm", el).onsubmit = async (ev) => {
+      ev.preventDefault(); const d = new FormData(ev.target), n = (k) => (d.get(k) === "" ? "" : Number(String(d.get(k)).replace(",", ".")));
+      await F.kvSet("daily", { pushups: n("pushups"), activeMin: n("activeMin"), steps: n("steps"), weeklyKm: n("weeklyKm"), weightTarget: n("weightTarget"), sleepH: n("sleepH") });
+      await F.kvSet("coach", { enabled: !!d.get("enabled"), morning: d.get("morning"), evening: d.get("evening"), late: d.get("late") });
+      F.state._daily = null; toast("Gespeichert ✓");
+    };
+  });
+
+  /* ============ Ziehen zum Aktualisieren ============ */
+  let y0 = null, pulling = false;
+  const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>`; document.body.appendChild(ind);
+  addEventListener("touchstart", (e) => { if (scrollY <= 0 && F.state.logged && !document.querySelector(".counter")) { y0 = e.touches[0].clientY; pulling = true; } }, { passive: true });
+  addEventListener("touchmove", (e) => { if (!pulling || y0 == null) return; const dy = Math.min(120, e.touches[0].clientY - y0); if (dy > 0) { ind.style.transform = `translate(-50%, ${dy - 40}px) rotate(${dy * 3}deg)`; ind.style.opacity = Math.min(1, dy / 80); } }, { passive: true });
+  addEventListener("touchend", async (e) => {
+    if (!pulling || y0 == null) return; const dy = e.changedTouches[0].clientY - y0; pulling = false; y0 = null;
+    if (dy > 90) { ind.classList.add("spin"); try { navigator.vibrate?.(10); await F.api("strava_sync", {}).catch(() => {}); await F.loadData(); F.render(); toast("Aktualisiert ✓"); } finally { ind.classList.remove("spin"); } }
+    ind.style.transform = ""; ind.style.opacity = 0;
+  });
+})();

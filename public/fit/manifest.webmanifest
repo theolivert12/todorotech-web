@@ -1,7 +1,7 @@
 {
   "name": "Todorotech Fit",
   "short_name": "Fit",
-  "description": "Private Fitness-App: Liegestütze, Blutdruck, Puls, Gewicht, Läufe und Ziele.",
+  "description": "Deine private Fitness-App: Tagesringe, Liegestütz-Challenge, Laufen, Gewicht, Puls, Blutdruck und Coach.",
   "lang": "de",
   "id": "/fit/",
   "start_url": "/fit/#heute",
@@ -11,12 +11,107 @@
   "background_color": "#0B1120",
   "theme_color": "#0B1120",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Liegestütze zählen", "url": "/fit/#erfassen" },
-    { "name": "Ziele", "url": "/fit/#ziele" }
+    {
+      "name": "Liegestütze eintragen",
+      "short_name": "Liegestütze",
+      "url": "/fit/#q/push",
+      "icons": [
+        {
+          "src": "icons/sc-push.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Gewicht eintragen",
+      "short_name": "Gewicht",
+      "url": "/fit/#q/weight",
+      "icons": [
+        {
+          "src": "icons/sc-weight.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Training mit Sensor",
+      "short_name": "Training",
+      "url": "/fit/#q/train",
+      "icons": [
+        {
+          "src": "icons/sc-train.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Blutdruck messen",
+      "short_name": "Blutdruck",
+      "url": "/fit/#q/bp",
+      "icons": [
+        {
+          "src": "icons/sc-bp.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "categories": [
+    "health",
+    "fitness",
+    "sports"
+  ],
+  "display_override": [
+    "standalone"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "icons/shot-heute.png",
+      "sizes": "824x1830",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Tagesringe und Heute zu tun"
+    },
+    {
+      "src": "icons/shot-detail.png",
+      "sizes": "824x1830",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Detailansicht Laufen"
+    }
   ]
 }

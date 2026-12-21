@@ -131,7 +131,8 @@ object HealthSync {
                 .put("v2", it.diastolic.inMillimetersOfMercury.roundToInt()).put("ext_id", "hc:bp:${it.metadata.id}"), "Blutdruck")
         }
 
-        if (items.length() == 0) return "Keine neuen Daten gefunden."
+        prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply()
+        if (items.length() == 0) return "Health Connect enthält für diesen Zeitraum keine Werte – siehe „Was liegt in Health Connect?“."
         var added = 0; var updated = 0
         for (chunk in (0 until items.length()).chunked(500)) {
             val arr = JSONArray(); chunk.forEach { arr.put(items.get(it)) }
@@ -140,6 +141,30 @@ object HealthSync {
         }
         prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply()
         return "Übertragen: " + n.entries.joinToString(", ") { "${it.key} ${it.value}" } + " ($added neu, $updated aktualisiert)"
+    }
+
+    /** Zeigt je Datenart, wie viele Einträge der letzten 30 Tage in Health Connect liegen und von welcher App. */
+    suspend fun diagnose(ctx: Context): String {
+        if (HealthConnectClient.getSdkStatus(ctx) != HealthConnectClient.SDK_AVAILABLE) return "Health Connect ist nicht verfügbar."
+        val c = HealthConnectClient.getOrCreate(ctx)
+        val granted = c.permissionController.getGrantedPermissions()
+        val range = TimeRangeFilter.between(Instant.now().minus(Duration.ofDays(30)), Instant.now())
+        val pm = ctx.packageManager
+        fun appName(pkg: String) = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+        val types: List<Pair<String, KClass<out Record>>> = listOf(
+            "Schritte" to StepsRecord::class, "Schlaf" to SleepSessionRecord::class, "Ruhepuls" to RestingHeartRateRecord::class,
+            "HRV" to HeartRateVariabilityRmssdRecord::class, "Gewicht" to WeightRecord::class, "Blutdruck" to BloodPressureRecord::class)
+        val sb = StringBuilder("Health Connect, letzte 30 Tage:\n")
+        var total = 0
+        for ((label, t) in types) {
+            if (HealthPermission.getReadPermission(t) !in granted) { sb.append("○ $label: keine Berechtigung\n"); continue }
+            val recs = try { readAll(c, t, range) } catch (e: Exception) { sb.append("○ $label: Fehler ${e.message}\n"); continue }
+            total += recs.size
+            val apps = recs.map { it.metadata.dataOrigin.packageName }.distinct().joinToString(", ") { appName(it) }
+            sb.append(if (recs.isEmpty()) "○ $label: keine Einträge\n" else "● $label: ${recs.size} Einträge (von $apps)\n")
+        }
+        if (total == 0) sb.append("\nHealth Connect ist leer. Keine App auf dem Handy schreibt dort Daten hinein – siehe Hinweis unten.")
+        return sb.toString().trim()
     }
 
     private suspend fun post(token: String, body: String): JSONObject = withContext(Dispatchers.IO) {

@@ -258,7 +258,7 @@
       <div data-hook="heute-top"></div>
       <section class="grid2">
         <a class="stat" href="#erfassen"><span class="l">Liegestütze heute</span><span class="v">${fmt(push)}</span><span class="d">${byType("pushups").filter((e) => dayKey(e.ts) === t).length} Sätze</span></a>
-        <a class="stat" href="#verlauf" data-series="run"><span class="l">Laufen diese Woche</span><span class="v">${fmt(runKm, 1)}<small>km</small></span><span class="d">seit Montag</span></a>
+        ${(() => { const sl = lastOf("sleep"); return `<a class="stat" href="#verlauf" data-series="sleep"><span class="l">Schlaf</span><span class="v">${sl ? fmt(sl.v1, 1) : "–"}<small>h</small></span><span class="d">${sl ? dateDE(sl.ts) : "über die Android-App"}</span></a>`; })()}
         <a class="stat" href="#verlauf" data-series="bp"><span class="l">Blutdruck</span><span class="v">${bp ? `${fmt(bp.v1)}/${fmt(bp.v2)}` : "–"}</span><span class="d">${when(bp)}${bp?.v3 ? ` · Puls ${fmt(bp.v3)}` : ""}</span></a>
         <a class="stat" href="#verlauf" data-series="hr"><span class="l">Puls</span><span class="v">${hr ? fmt(hr.v1) : "–"}<small>bpm</small></span><span class="d">${when(hr)}</span></a>
         <a class="stat" href="#verlauf" data-series="weight"><span class="l">Gewicht</span><span class="v">${w ? fmt(w.v1, 1) : "–"}<small>kg</small></span><span class="d">${when(w)}</span></a>

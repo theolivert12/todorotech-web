@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -118,12 +118,110 @@ function run_backup(): bool {
         $all = glob($bdir . '/fit-*.sqlite'); sort($all); foreach (array_slice($all, 0, max(0, count($all) - 14)) as $old) @unlink($old); }
     return $backup;
 }
-/** Strava stündlich abgleichen, falls verbunden. */
+/** Strava stündlich abgleichen (falls verbunden) und montags den Wochenbericht verschicken. */
 function run_housekeeping() {
-    if (!setting('strava_token')) return null;
+    $rep = null;
+    try { $rep = maybe_weekly_report(); } catch (Throwable $e) { $rep = ['error' => $e->getMessage()]; }
+    if (!setting('strava_token')) return $rep ? ['report' => $rep] : null;
     $last = strtotime(setting('strava_last_sync') ?? '2000-01-01');
     if (time() - $last < 3600) return null;
     try { return strava_pull(false); } catch (Throwable $e) { return ['error' => $e->getMessage()]; }
+}
+
+/* ---------------- Wochenbericht ---------------- */
+function week_stats(string $from, string $to): array {
+    $q = db()->prepare("SELECT * FROM entries WHERE substr(ts,1,10) BETWEEN ? AND ?"); $q->execute([$from, $to]);
+    $L = $q->fetchAll(); $meta = fn($e) => json_decode($e['meta'] ?? 'null', true) ?: [];
+    $isRun = fn($e) => $e['type'] === 'activity' && preg_match('/run/i', (string)($meta($e)['sport'] ?? ''));
+    $runs = array_values(array_filter($L, $isRun));
+    $km = array_sum(array_map(fn($e) => (float)$e['v1'], $runs)); $min = array_sum(array_map(fn($e) => (float)$e['v2'], $runs));
+    $push = array_values(array_filter($L, fn($e) => $e['type'] === 'pushups'));
+    $days = count(array_unique(array_map(fn($e) => substr($e['ts'], 0, 10), array_filter($L, fn($e) => in_array($e['type'], ['pushups', 'strength', 'hold', 'activity'], true)))));
+    $avg = function ($a) { $a = array_values(array_filter($a, fn($v) => $v !== null && $v !== '')); return $a ? array_sum($a) / count($a) : null; };
+    $rest = array_filter($L, fn($e) => $e['type'] === 'hr' && (($meta($e)['context'] ?? 'ruhe') === 'ruhe'));
+    return ['km' => $km, 'runs' => count($runs), 'pace' => $km > 0 ? $min / $km : null, 'longest' => $runs ? max(array_map(fn($e) => (float)$e['v1'], $runs)) : 0,
+        'push' => array_sum(array_map(fn($e) => (float)$e['v1'], $push)), 'push_best' => $push ? max(array_map(fn($e) => (float)$e['v1'], $push)) : 0,
+        'days' => $days, 'rhr' => $avg(array_map(fn($e) => $e['v1'], $rest)), 'hrv' => $avg(array_map(fn($e) => $meta($e)['rmssd'] ?? null, $rest)),
+        'sleep' => $avg(array_map(fn($e) => $e['v1'], array_filter($L, fn($e) => $e['type'] === 'sleep'))),
+        'weight' => $avg(array_map(fn($e) => $e['v1'], array_filter($L, fn($e) => $e['type'] === 'weight'))),
+        'steps' => $avg(array_map(fn($e) => $e['v1'], array_filter($L, fn($e) => $e['type'] === 'steps')))];
+}
+function build_weekly_report(?string $monday = null): array {
+    date_default_timezone_set('Europe/Berlin');
+    $thisMon = $monday ?? date('Y-m-d', strtotime('monday this week'));
+    $ws = date('Y-m-d', strtotime("$thisMon -7 days")); $we = date('Y-m-d', strtotime("$thisMon -1 day"));
+    $ps = date('Y-m-d', strtotime("$ws -7 days")); $pe = date('Y-m-d', strtotime("$ws -1 day"));
+    $A = week_stats($ws, $we); $P = week_stats($ps, $pe);
+    $n = fn($v, $d = 0) => $v === null ? '–' : number_format((float)$v, $d, ',', '.');
+    $delta = function ($a, $b, $d = 0, $better = 1) use ($n) {
+        if ($a === null || $b === null) return '';
+        $x = $a - $b; if (abs($x) < pow(10, -$d) / 2) return ' (±0)';
+        return ' (' . ($x > 0 ? '+' : '−') . $n(abs($x), $d) . ($x * $better > 0 ? ' ▲' : ' ▼') . ')';
+    };
+    $pace = fn($p) => $p ? sprintf('%d:%02d /km', floor($p), round(($p - floor($p)) * 60)) : '–';
+    $rows = [
+        ['Laufen', $n($A['km'], 1) . ' km in ' . $A['runs'] . ($A['runs'] === 1 ? ' Lauf' : ' Läufen') . $delta($A['km'], $P['km'], 1)],
+        ['Längster Lauf', $n($A['longest'], 1) . ' km'], ['Ø Tempo', $pace($A['pace'])],
+        ['Trainingstage', $A['days'] . ' von 7' . $delta($A['days'], $P['days'])],
+        ['Liegestütze', $n($A['push']) . ' (bester Satz ' . $n($A['push_best']) . ')' . $delta($A['push'], $P['push'])],
+    ];
+    if ($A['rhr'] !== null) $rows[] = ['Ruhepuls Ø', $n($A['rhr']) . ' bpm' . $delta($A['rhr'], $P['rhr'], 0, -1)];
+    if ($A['hrv'] !== null) $rows[] = ['HRV Ø', $n($A['hrv']) . ' ms' . $delta($A['hrv'], $P['hrv'])];
+    if ($A['sleep'] !== null) $rows[] = ['Schlaf Ø', $n($A['sleep'], 1) . ' h' . $delta($A['sleep'], $P['sleep'], 1)];
+    if ($A['steps'] !== null) $rows[] = ['Schritte Ø', $n($A['steps']) . $delta($A['steps'], $P['steps'])];
+    if ($A['weight'] !== null) $rows[] = ['Gewicht Ø', $n($A['weight'], 1) . ' kg' . $delta($A['weight'], $P['weight'], 1, 0)];
+    // Ziele
+    $goals = [];
+    foreach (db()->query("SELECT * FROM goals WHERE end >= '$ws' AND start <= '$we'")->fetchAll() as $g) {
+        $to = min($we, $g['end']);
+        if ($g['metric'] === 'pushups_sum' || $g['metric'] === 'pushups_max') {
+            $q = db()->prepare("SELECT " . ($g['metric'] === 'pushups_sum' ? 'SUM(v1)' : 'MAX(v1)') . " FROM entries WHERE type='pushups' AND substr(ts,1,10) BETWEEN ? AND ?");
+            $q->execute([$g['start'], $to]); $val = (float)$q->fetchColumn();
+            $line = $n($val) . ' / ' . $n($g['target']);
+            if ($g['metric'] === 'pushups_sum') {
+                $tot = (strtotime($g['end']) - strtotime($g['start'])) / 86400 + 1; $el = (strtotime($to) - strtotime($g['start'])) / 86400 + 1;
+                $soll = $g['target'] * $el / $tot; $line .= ' · ' . ($val >= $soll ? 'Vorsprung +' . $n($val - $soll) : 'Rückstand ' . $n($soll - $val));
+            }
+            $goals[] = [$g['title'], $line];
+        }
+    }
+    $tips = [];
+    if ($P['km'] > 0 && $A['km'] > $P['km'] * 1.1) $tips[] = 'Laufumfang um ' . round(($A['km'] / $P['km'] - 1) * 100) . ' % gesteigert – diese Woche nicht weiter erhöhen.';
+    if ($A['km'] == 0 && $P['km'] > 0) $tips[] = 'Letzte Woche kein Lauf – mit einem lockeren 5–8 km Lauf wieder einsteigen.';
+    if ($A['days'] < 3) $tips[] = 'Weniger als 3 Trainingstage – kurze Einheiten (10 Min.) helfen dranzubleiben.';
+    if ($A['hrv'] !== null && $P['hrv'] !== null && $A['hrv'] < $P['hrv'] * 0.9) $tips[] = 'HRV gesunken – Schlaf und Erholung priorisieren.';
+    if (!$tips) $tips[] = 'Ausgewogene Woche – weiter so.';
+    $short = $n($A['km'], 1) . ' km Laufen · ' . $n($A['push']) . ' Liegestütze · ' . $A['days'] . ($A['days'] === 1 ? ' Trainingstag' : ' Trainingstage');
+    return ['from' => $ws, 'to' => $we, 'rows' => $rows, 'goals' => $goals, 'tips' => $tips, 'short' => $short];
+}
+function report_html(array $r): string {
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+    $tr = fn($rows) => implode('', array_map(fn($x) => '<tr><td style="padding:6px 12px 6px 0;color:#64748b">' . $e($x[0]) . '</td><td style="padding:6px 0;font-weight:600">' . $e($x[1]) . '</td></tr>', $rows));
+    $d = fn($k) => date('d.m.', strtotime($k));
+    return '<div style="font-family:Arial,sans-serif;max-width:560px;color:#0B1120"><h2 style="margin:0 0 4px">Dein Wochenbericht</h2><p style="color:#64748b;margin:0 0 16px">' . $d($r['from']) . ' – ' . $d($r['to']) . ' · Vergleich zur Vorwoche</p>'
+        . '<table style="border-collapse:collapse">' . $tr($r['rows']) . '</table>'
+        . ($r['goals'] ? '<h3 style="margin:20px 0 6px">Ziele</h3><table style="border-collapse:collapse">' . $tr($r['goals']) . '</table>' : '')
+        . '<h3 style="margin:20px 0 6px">Für diese Woche</h3><ul style="margin:0;padding-left:18px">' . implode('', array_map(fn($t) => '<li>' . $e($t) . '</li>', $r['tips'])) . '</ul>'
+        . '<p style="margin:24px 0 0"><a href="https://todorotech.de/fit/#verlauf" style="background:#E11D48;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none">In der App ansehen</a></p></div>';
+}
+function send_weekly_report(array $r): array {
+    $cfg = kv_get('report', ['push' => true, 'email' => 'info@todorotech.de']);
+    $res = [];
+    if (!empty($cfg['push'])) $res['push'] = push_all(['title' => 'Dein Wochenbericht', 'body' => $r['short'], 'url' => '/fit/#verlauf', 'tag' => 'weekly']);
+    if (!empty($cfg['email']) && filter_var($cfg['email'], FILTER_VALIDATE_EMAIL)) {
+        $subj = '=?UTF-8?B?' . base64_encode('Fit-Wochenbericht ' . date('d.m.', strtotime($r['from'])) . '–' . date('d.m.', strtotime($r['to'])) . ': ' . $r['short']) . '?=';
+        $hdr = "MIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nFrom: Todorotech Fit <fit@todorotech.de>";
+        $res['email'] = @mail($cfg['email'], $subj, report_html($r), $hdr, '-ffit@todorotech.de');
+    }
+    return $res;
+}
+/** Montags ab 7 Uhr einmal pro Woche verschicken. */
+function maybe_weekly_report() {
+    date_default_timezone_set('Europe/Berlin');
+    $wk = date('o-W');
+    if ((int)date('N') !== 1 || (int)date('G') < 7 || setting('report_week') === $wk) return null;
+    setting('report_week', $wk);
+    return send_weekly_report(build_weekly_report());
 }
 
 /* ---------------- CBOR (nur was WebAuthn braucht) ---------------- */
@@ -147,6 +245,13 @@ function origin_ok(string $origin): bool { global $CFG; $u = parse_url($CFG['bas
 function ext_route(string $r): void {
     switch ($r) {
 
+    case 'GET report':
+        require_login();
+        $r = build_weekly_report($_GET['monday'] ?? null); $r['config'] = kv_get('report', ['push' => true, 'email' => 'info@todorotech.de']);
+        out($r);
+    case 'POST report_test':
+        require_login();
+        out(send_weekly_report(build_weekly_report()));
     case 'GET kv':
         require_login();
         $out = []; foreach (KV_KEYS as $k) $out[$k] = kv_get($k);

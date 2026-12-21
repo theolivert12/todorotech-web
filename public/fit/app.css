@@ -150,3 +150,28 @@ details[open].card > summary::after { content: "–"; }
 .camnum { position: absolute; top: 10px; right: 16px; font-family: var(--display); font-weight: 700; font-size: 4.5rem; line-height: 1; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
 .camfb { position: absolute; left: 12px; right: 12px; bottom: 12px; background: rgba(11,17,32,.8); border-radius: 12px; padding: 10px 12px; font-weight: 600; text-align: center; min-height: 1em; }
 .camfb:empty { display: none; }
+
+/* Cockpit */
+.cockpit .kpi-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; align-items: end; }
+.cockpit .kpi-row.three { grid-template-columns: repeat(3, 1fr); margin-top: 10px; }
+.kpi { display: grid; gap: 1px; min-width: 0; }
+.kpi .l { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.kpi .v { font-family: var(--display); font-size: 1.35rem; font-weight: 600; letter-spacing: -.02em; }
+.kpi.big .v { font-size: 2.4rem; line-height: 1.05; }
+.kpi .v.sm { font-size: 1.1rem; }
+.kpi .v small { font-size: .75rem; color: var(--muted); font-weight: 400; margin-left: 3px; }
+.kpi .s { font-size: .72rem; color: var(--muted); }
+.delta { font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+.delta.up { color: var(--ok); } .delta.down { color: var(--accent); }
+.spark { width: 100%; height: 78px; display: block; margin-top: 12px; }
+.dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: .72rem; color: var(--muted); }
+.dot { display: grid; justify-items: center; gap: 4px; }
+.dot b { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.dot.on b { background: var(--accent); border-color: var(--accent); }
+.dot.today { color: var(--fg); font-weight: 600; } .dot.today b { border-color: var(--fg); }
+.dot.future b { opacity: .4; }
+.kpi-goal { margin-top: 10px; display: grid; gap: 6px; }
+.row-b { display: flex; justify-content: space-between; gap: 10px; }
+.okc { color: var(--ok); } .warnc { color: var(--warn); }
+label.check { display: flex; gap: 8px; align-items: center; }
+label.check input { width: auto; }

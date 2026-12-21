@@ -509,6 +509,97 @@
     $("#waLogin", el).onclick = go;
   });
 
+
+  /* ============ Cockpit: alles Wichtige ohne Klick ============ */
+  const fmtPace = (minPerKm) => minPerKm ? `${Math.floor(minPerKm)}:${pad(Math.round((minPerKm % 1) * 60) % 60)}` : "–";
+  const arrow = (d, dec = 0, unit = "", better = 1) => d == null || !isFinite(d) ? "" : Math.abs(d) < Math.pow(10, -dec) / 2 ? `<span class="delta">±0</span>`
+    : `<span class="delta ${d * better > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ −"}${fmt(Math.abs(d), dec)}${unit}</span>`;
+  function bars(vals, labels, hi) {
+    const W = 300, H = 64, n = vals.length, bw = W / n, mx = Math.max(1, ...vals);
+    return `<svg class="spark" viewBox="0 0 ${W} ${H + 14}" preserveAspectRatio="none" aria-label="Kilometer der letzten ${n} Wochen">${vals.map((v, i) => {
+      const h = Math.max(v ? 3 : 1, (v / mx) * H);
+      return `<rect x="${i * bw + 3}" y="${H - h}" width="${bw - 6}" height="${h}" rx="3" fill="${i === hi ? "#FB3B63" : "rgba(241,245,249,.22)"}"><title>${labels[i]}: ${fmt(v, 1)} km</title></rect>`;
+    }).join("")}<text x="2" y="${H + 12}" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">${labels[0]}</text><text x="${W - 2}" y="${H + 12}" text-anchor="end" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">diese Woche</text></svg>`;
+  }
+  F.hook("heute-top", async (el) => {
+    const t = today(), ws = weekStart(t), runs = E().filter(isRun);
+    const kmIn = (a, b) => runs.filter((e) => dayKey(e.ts) >= a && dayKey(e.ts) <= b).reduce((s, e) => s + (e.v1 || 0), 0);
+    // gleicher Wochenabschnitt der Vorwoche (fairer Vergleich unter der Woche)
+    const dow = (new Date(t + "T12:00:00").getDay() + 6) % 7;
+    const wk = kmIn(ws, t), lastSame = kmIn(addDays(ws, -7), addDays(ws, -7 + dow)), lastFull = kmIn(addDays(ws, -7), addDays(ws, -1));
+    const mStart = t.slice(0, 8) + "01", yStart = t.slice(0, 5) + "01-01";
+    const month = kmIn(mStart, t), year = kmIn(yStart, t);
+    const weeks = [...Array(12)].map((_, i) => { const a = addDays(ws, -7 * (11 - i)); return [kmIn(a, addDays(a, 6)), dateDE(a).slice(0, 6)]; });
+    const avg4 = weeks.slice(7, 11).reduce((s, w) => s + w[0], 0) / 4;
+    const lastRun = runs[0];
+    const r4 = runs.filter((e) => dayKey(e.ts) >= addDays(t, -28) && e.v1 > 0), pace4 = r4.length ? r4.reduce((s, e) => s + e.v2, 0) / r4.reduce((s, e) => s + e.v1, 0) : null;
+    const rPrev = runs.filter((e) => dayKey(e.ts) < addDays(t, -28) && dayKey(e.ts) >= addDays(t, -56) && e.v1 > 0), pacePrev = rPrev.length ? rPrev.reduce((s, e) => s + e.v2, 0) / rPrev.reduce((s, e) => s + e.v1, 0) : null;
+    const daysAgo = lastRun ? Math.round((new Date(t) - new Date(dayKey(lastRun.ts))) / 864e5) : null;
+
+    // Trainingstage dieser Woche (Mo–So)
+    const trained = new Set(E().filter((e) => ["pushups", "strength", "hold", "activity"].includes(e.type) && dayKey(e.ts) >= ws).map((e) => dayKey(e.ts)));
+    const dots = DAYS.map((d, i) => { const k = addDays(ws, i); return `<span class="dot ${trained.has(k) ? "on" : ""} ${k === t ? "today" : ""} ${k > t ? "future" : ""}"><b></b>${d}</span>`; }).join("");
+
+    // Liegestütz-Challenge
+    const pg = F.state.goals.filter((g) => g.end >= t && g.start <= t && ["pushups_sum", "pushups_max"].includes(g.metric));
+    const pushToday = byType("pushups").filter((e) => dayKey(e.ts) === t).reduce((s, e) => s + (e.v1 || 0), 0);
+    const chall = pg.map((g) => {
+      const p = F.goalProgress(g);
+      if (g.metric === "pushups_sum") {
+        const total = (new Date(g.end) - new Date(g.start)) / 864e5 + 1, el = (new Date(t) - new Date(g.start)) / 864e5 + 1;
+        const soll = Math.round(g.target * el / total), perDay = g.target / total, diff = (p.value || 0) - soll;
+        return `<div class="kpi-goal"><div class="row-b"><span>${esc(g.title)}</span><b>${fmt(p.value)} / ${fmt(g.target)}</b></div>
+          <div class="bar"><i style="width:${Math.min(100, p.pct * 100)}%"></i><b style="left:${Math.min(100, el / total * 100)}%" title="Soll heute"></b></div>
+          <div class="row-b small"><span class="${diff >= 0 ? "okc" : "warnc"}">${diff >= 0 ? `Vorsprung +${fmt(diff)}` : `Rückstand ${fmt(-diff)} – heute ${fmt(Math.ceil(-diff + perDay))} machen`}</span><span class="muted">≈ ${fmt(Math.ceil(perDay))}/Tag</span></div></div>`;
+      }
+      return `<div class="kpi-goal"><div class="row-b"><span>${esc(g.title)}</span><b>${fmt(p.value)} / ${fmt(g.target)}</b></div>
+        <div class="bar"><i style="width:${Math.min(100, p.pct * 100)}%"></i></div><div class="row-b small"><span class="muted">bester Satz · noch ${fmt(Math.max(0, g.target - (p.value || 0)))} Wdh.</span><span class="muted">${p.daysLeft} Tage</span></div></div>`;
+    }).join("");
+
+    // Hinweis, wenn Ziele erst später starten
+    const later = F.state.goals.filter((g) => g.start > t && ["pushups_sum", "pushups_max"].includes(g.metric));
+
+    // Wochenbericht-Vorschau (letzte Woche)
+    let rep = null; try { rep = await api("report"); } catch (e) {}
+
+    el.innerHTML = `
+      <section class="card cockpit">
+        <div class="card-head"><h2>Laufen</h2><a class="small" href="#verlauf" data-view="laufen">Analyse →</a></div>
+        <div class="kpi-row">
+          <div class="kpi big"><span class="l">Diese Woche</span><span class="v">${fmt(wk, 1)}<small>km</small></span>${arrow(wk - lastSame, 1, " km")}<span class="s">bis ${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][dow]} letzter Woche: ${fmt(lastSame, 1)} km</span></div>
+          <div class="kpi"><span class="l">${new Date().toLocaleDateString("de-DE", { month: "long" })}</span><span class="v">${fmt(month, 1)}<small>km</small></span></div>
+          <div class="kpi"><span class="l">${t.slice(0, 4)}</span><span class="v">${fmt(year, 0)}<small>km</small></span></div>
+        </div>
+        ${bars(weeks.map((w) => w[0]), weeks.map((w) => w[1]), 11)}
+        <div class="kpi-row three">
+          <div class="kpi"><span class="l">Ø 4 Wochen</span><span class="v sm">${fmt(avg4, 1)}<small>km/Wo</small></span></div>
+          <div class="kpi"><span class="l">Ø Tempo 4 Wo.</span><span class="v sm">${fmtPace(pace4)}<small>/km</small></span>${pacePrev && pace4 ? arrow((pacePrev - pace4) * 60, 0, " s/km", 1) : ""}</div>
+          <div class="kpi"><span class="l">Letzter Lauf</span><span class="v sm">${lastRun ? fmt(lastRun.v1, 1) : "–"}<small>km</small></span><span class="s">${lastRun ? (daysAgo === 0 ? "heute" : daysAgo === 1 ? "gestern" : `vor ${daysAgo} Tagen`) : "noch keiner"}</span></div>
+        </div>
+        ${lastFull && wk > lastFull * 1.1 ? `<p class="hint">Schon ${Math.round((wk / lastFull - 1) * 100)} % mehr als letzte Woche – Umfang nicht weiter steigern (10-%-Regel).</p>` : ""}
+      </section>
+      <section class="card cockpit">
+        <div class="card-head"><h2>Diese Woche</h2><span class="small muted">${trained.size} von 7 Tagen aktiv</span></div>
+        <div class="dots">${dots}</div>
+        ${chall ? `<div class="card-head" style="margin-top:14px"><h2>Liegestütz-Challenge</h2><span class="small muted">heute ${fmt(pushToday)}</span></div>${chall}` : later.length ? `<p class="small muted">Liegestütz-Ziel startet am ${dateDE(later[0].start)}.</p>` : ""}
+      </section>
+      ${rep ? `<section class="card cockpit"><div class="card-head"><h2>Letzte Woche</h2><a class="small" href="#verlauf" data-view="woche">Bericht →</a></div>
+        <p class="small" style="margin:0">${esc(rep.short)}</p>${rep.tips?.[0] ? `<p class="small muted" style="margin:6px 0 0">${esc(rep.tips[0])}</p>` : ""}</section>` : ""}`;
+    $$("[data-view]", el).forEach((a) => a.onclick = () => { F.state.aview = a.dataset.view; if (a.dataset.view === "woche") F.state.weekOff = 1; });
+  });
+
+  /* ============ Wochenbericht-Einstellungen ============ */
+  F.hook("mehr", async (el) => {
+    const cfg = (await kv()).report || { push: true, email: "info@todorotech.de" };
+    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">📊</span><span><h3>Wochenbericht</h3><span class="small muted">montags ab 7 Uhr · ${cfg.email ? "E-Mail + " : ""}${cfg.push ? "Push" : ""}</span></span></span></summary>
+      <form id="repForm"><label>E-Mail-Adresse (leer = keine E-Mail)<input name="email" type="email" value="${esc(cfg.email || "")}" placeholder="name@beispiel.de"></label>
+      <label class="check"><input type="checkbox" name="push" ${cfg.push ? "checked" : ""}> Zusätzlich als Push-Benachrichtigung</label>
+      <p class="small muted">Der Bericht enthält Kilometer, Trainingstage, Liegestütze, Ziele und – falls vorhanden – Ruhepuls, HRV, Schlaf und Gewicht. E-Mails sind nicht Ende-zu-Ende verschlüsselt.</p>
+      <div class="btns"><button class="btn">Speichern</button><button type="button" class="btn ghost" id="repTest">Jetzt Testbericht senden</button></div></form></details>`;
+    const f = $("#repForm", el);
+    f.onsubmit = async (ev) => { ev.preventDefault(); const d = new FormData(f); await kvSet("report", { email: String(d.get("email") || "").trim(), push: !!d.get("push") }); toast("Gespeichert ✓"); };
+    $("#repTest", el).onclick = async () => { try { const r = await api("report_test", {}); toast(r.email ? "Bericht verschickt ✓" : r.push?.length ? "Push verschickt ✓" : "Versand fehlgeschlagen – E-Mail-Adresse prüfen"); } catch (e) { toast(e.message); } };
+  });
   // Erinnerungen bei jedem App-Start aktuell halten (Plan-Sätze ändern sich)
   F.hook("heute-bottom", () => { if (!F.state._remSynced) { F.state._remSynced = true; kv().then((s) => { if (s.reminders || s.plans?.length) syncReminders(); }).catch(() => {}); } });
   F.syncReminders = syncReminders;

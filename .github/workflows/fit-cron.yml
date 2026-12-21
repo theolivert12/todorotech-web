@@ -1,0 +1,20 @@
+name: Fit-App Zeitplan (Erinnerungen, Wochenbericht, Strava, Sicherung)
+
+# Ersatz für eine "Geplante Aufgabe" in Plesk: ruft stündlich (06–23 Uhr deutscher Zeit)
+# die Cron-URL der Fit-App auf. Die URL liegt als Secret FIT_CRON_URL im Repository.
+on:
+  schedule:
+    - cron: "4 5-22 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cron-URL aufrufen
+        env:
+          URL: ${{ secrets.FIT_CRON_URL }}
+        run: |
+          if [ -z "$URL" ]; then echo "Secret FIT_CRON_URL fehlt – siehe README Abschnitt 12."; exit 0; fi
+          curl -fsS --max-time 240 "$URL" | head -c 400; echo

@@ -51,11 +51,15 @@ class MainActivity : ComponentActivity() {
     private val muted = Color.parseColor("#94A3B8")
     private lateinit var status: TextView
     private lateinit var logView: TextView
+    private lateinit var diag: TextView
+    private var autoRan = false
     private lateinit var permLauncher: ActivityResultLauncher<Set<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        permLauncher = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh() }
+        permLauncher = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+            refresh(); lifecycleScope.launch { diag.text = try { HealthSync.diagnose(this@MainActivity) } catch (e: Exception) { "" } }
+        }
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(28), dp(20), dp(28)) }
         root.addView(text("Todorotech Fit Sync", 26f, Color.WHITE, true))
@@ -84,6 +88,20 @@ class MainActivity : ComponentActivity() {
         root.addView(button("1. Berechtigungen erteilen", true) { requestPerms() })
         root.addView(button("2. Jetzt synchronisieren (3 Tage)", true) { sync(3) })
         root.addView(button("Verlauf übertragen (30 Tage)", false) { sync(30) })
+        root.addView(button("Was liegt in Health Connect?", false) {
+            diag.text = "Prüfe …"
+            lifecycleScope.launch { diag.text = try { HealthSync.diagnose(this@MainActivity) } catch (e: Exception) { "Fehler: ${e.message}" } }
+        })
+        diag = text("", 13f, Color.WHITE)
+        root.addView(box(null).apply { addView(diag) })
+        root.addView(text("Woher kommen die Daten? Health Connect ist nur ein Speicher. Damit etwas drinsteht, muss eine App hineinschreiben: " +
+            "z. B. die Fitbit-App (Schritte/Schlaf, mit Pixel Watch oder Fitbit), Samsung Health, Withings/Garmin-Apps oder die App deines Blutdruckmessgeräts. " +
+            "In der jeweiligen App „Mit Health Connect synchronisieren“ einschalten. Ohne Uhr/Tracker zeichnet das Handy meist nur Schritte auf – " +
+            "prüfe in Einstellungen → Health Connect, ob dort die Schrittzählung mit dem Smartphone aktiviert ist.", 12f, muted))
+        root.addView(button("Health Connect öffnen", false) {
+            try { startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")) }
+            catch (e: Exception) { try { startActivity(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")) } catch (e2: Exception) { toast("Bitte in den Einstellungen nach „Health Connect“ suchen") } }
+        })
         root.addView(button("Fit-App öffnen", false) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://todorotech.de/fit/"))) })
 
         root.addView(text("Protokoll", 13f, muted).apply { setPadding(0, dp(18), 0, dp(4)) })
@@ -97,7 +115,6 @@ class MainActivity : ComponentActivity() {
             "hc-sync", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(4, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
-        refresh()
     }
 
     override fun onResume() { super.onResume(); refresh() }
@@ -133,8 +150,10 @@ class MainActivity : ComponentActivity() {
                 append(if (last > 0) "Zuletzt: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}" else "Noch nicht synchronisiert")
             }
             logView.text = p.getString("log", "") ?: ""
+            if (diag.text.isNullOrEmpty() && read > 0) diag.text = try { HealthSync.diagnose(this@MainActivity) } catch (e: Exception) { "" }
             // Beim Öffnen automatisch abgleichen, wenn letzter Abgleich > 1 h her ist
-            if (read > 0 && !p.getString("token", "").isNullOrBlank() && System.currentTimeMillis() - last > 3_600_000) {
+            if (!autoRan && read > 0 && !p.getString("token", "").isNullOrBlank() && System.currentTimeMillis() - last > 3_600_000) {
+                autoRan = true
                 val msg = try { HealthSync.run(this@MainActivity) } catch (e: Exception) { "Fehler: ${e.message}" }
                 HealthSync.log(this@MainActivity, msg); logView.text = p.getString("log", "") ?: ""
             }

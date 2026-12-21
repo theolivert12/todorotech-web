@@ -30,6 +30,7 @@ im Repo. Bei jedem Push auf `main` wird sie per GitHub Actions automatisch verö
 9. [Fehlerbehebung](#9-fehlerbehebung)
 10. [Whitepapers & Schulungsangebot](#10-whitepapers--schulungsangebot)
 11. [Unterseiten, Kontakt & Auffindbarkeit](#11-unterseiten-kontakt--auffindbarkeit)
+12. [Private Fitness-App (/fit/)](#12-private-fitness-app-fit)
 
 ---
 
@@ -382,3 +383,28 @@ Die Angaben „kostenlos & unverbindlich · ca. 30 Minuten · Video oder Telefon
 2. **Google Unternehmensprofil:** <https://business.google.com>, Todorotech mit Servicegebiet Karlsruhe, Heidelberg, Rhein-Neckar anlegen. Die Adresse kannst du ausblenden.
 3. **Besucherstatistik ohne Cookies:** In Plesk unter *Hosting-Einstellungen → Webstatistiken* ein Tool (z. B. AWStats) aktivieren. Es wertet nur Server-Logs aus, auf der Website ist kein Code nötig. Prüfe, ob die Datenschutzerklärung die Server-Logfiles erwähnt.
 4. **LinkedIn:** Im Profil die Website verlinken und die Whitepapers als Beiträge teilen.
+
+---
+
+## 12. Private Fitness-App (`/fit/`)
+
+Eine installierbare Web-App (PWA) nur für dich unter **https://todorotech.de/fit/**. Sie ist mit eigenem Passwort geschützt, für Suchmaschinen gesperrt und von der Website nicht verlinkt.
+
+| Bereich | Funktion |
+|---|---|
+| Heute | Tageswerte, Wochenkilometer, Fortschritt der Ziele |
+| Erfassen | Liegestütz-Zähler (Tippen oder Bewegungssensor in der Hosentasche), Blutdruck per Bluetooth (Standard-Profil 0x1810) oder manuell, Puls per Bluetooth-Brustgurt (0x180D) oder manuell, Gewicht, Krafttraining, Aktivitäten, Schritte |
+| Ziele | Jahres-, Halbjahres- oder eigene Ziele mit automatischer Fortschrittsberechnung und Soll-Markierung |
+| Verlauf | Diagramme und Einträge je Messgröße |
+| Mehr | Strava-Anbindung, Import (Google-Takeout-CSV, eigene CSV), Export (JSON), Passwort |
+
+**Technik:** `public/fit/` enthält die App (HTML/CSS/JS, Service Worker, Manifest) und die API (`api/index.php`, PHP 8 + SQLite).
+**Die Datenbank liegt außerhalb des Webordners** in `fit-data/` neben `httpdocs` und wird vom Deployment nie überschrieben.
+
+**Voraussetzungen in Plesk:** PHP 8 aktiviert, mit den Erweiterungen `pdo_sqlite` und `curl` (bei Plesk Standard).
+
+**Einrichtung:** `/fit/` öffnen, den einmaligen Einrichtungscode eingeben und ein Passwort mit mindestens 12 Zeichen festlegen.
+Der Code funktioniert nur, solange noch kein Konto existiert, und nur bis zum `setup_valid_until` in `api/config.php`.
+Im Repo steht nur sein Hash. Für eine Neueinrichtung `fit-data/fit.sqlite` per FTP löschen und einen neuen Hash eintragen.
+
+**Backup:** Unter „Mehr“ gibt es den Export als JSON. Zusätzlich sichert das Plesk-Backup den Ordner `fit-data/`.

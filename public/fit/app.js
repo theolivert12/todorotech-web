@@ -20,7 +20,11 @@
   const addDays = (key, n) => { const d = new Date(key + "T12:00:00"); d.setDate(d.getDate() + n); return isoLocal(d).slice(0, 10); };
   const dateDE = (key) => { const [y, m, d] = String(key).slice(0, 10).split("-"); return `${d}.${m}.${y}`; };
   const timeDE = (ts) => (String(ts).length > 10 ? String(ts).slice(11, 16) : "");
-  const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); };
+  const toast = (msg, kind) => {
+    const t = $("#toast"); kind = kind || (/✓/.test(msg) ? "ok" : /fehl|ungültig|nicht|fehler/i.test(msg) ? "err" : "");
+    t.textContent = msg; t.className = "on " + kind; clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), kind === "err" ? 5000 : 3500);
+    try { navigator.vibrate?.(kind === "err" ? [40, 60, 40] : kind === "ok" ? [12, 50, 12] : 8); } catch (e) {}
+  };
   const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
   const ICON = {
@@ -164,6 +168,7 @@
     let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
     let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * 0.12 || Math.abs(y1) * 0.1 || 1; y0 -= pad; y1 += pad;
     if (series.every((s) => s.zero)) y0 = Math.min(0, y0);
+    if (y0 < 0 && Math.min(...ys) >= 0) y0 = 0; // keine negativen Achsenwerte bei nur positiven Daten
     const X = (x) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r), Y = (y) => H - P.b - ((y - y0) / (y1 - y0)) * (H - P.t - P.b);
     let g = "";
     for (let i = 0; i <= 4; i++) {
@@ -664,24 +669,24 @@
     const t = today(), y = Number(t.slice(0, 4)) + (t.slice(5) > "11-15" ? 1 : 0);
     const periods = [[`Jahr ${y}`, `${y}-01-01`, `${y}-12-31`], [`1. Halbjahr ${y}`, `${y}-01-01`, `${y}-06-30`], [`2. Halbjahr ${y}`, `${y}-07-01`, `${y}-12-31`], ["Nächste 90 Tage", t, addDays(t, 89)]];
     const active = state.goals.filter((g) => g.end >= t), past = state.goals.filter((g) => g.end < t);
-    const goalRow = (g) => { const p = goalProgress(g); return `<div class="card">${goalHTML(g)}
+    const goalRow = (g) => { const p = goalProgress(g); return `<div class="card goalcard" data-gid="${g.id}">${goalHTML(g)}
       ${chart([{ name: g.title, color: "#FB3B63", area: true, pts: goalSeries(g) }], { target: Number(g.target), dec: p?.m.dec || 0 })}
       <div class="goal-meta"><span>${dateDE(g.start)} – ${dateDE(g.end)}</span><span><button class="x small" data-edit="${g.id}">Bearbeiten</button><button class="x small" data-del="${g.id}">Löschen</button></span></div></div>`; };
     app.innerHTML = shell(`
       <section><h1>Ziele & Pläne</h1><p class="muted small">Ziele messen, Pläne bringen dich hin: Trainingspläne steigern sich automatisch mit deinen Leistungen.</p></section>
       <div data-hook="ziele-top"></div>
-      <h2 style="margin-top:6px">Ziele</h2>
-      ${active.map(goalRow).join("") || `<div class="card empty">Noch keine aktiven Ziele.</div>`}
-      <details class="card" id="goalForm" ${state.goals.length ? "" : "open"}><summary><h2>Neues Ziel</h2></summary>
-        <form id="gForm"><input type="hidden" name="id">
+      <div class="card-head" style="margin-top:6px"><h2>Ziele</h2><button class="btn small" id="gNew">+ Ziel</button></div>
+      ${active.map(goalRow).join("") || `<div class="card empty">Noch keine aktiven Ziele. <button class="btn small" id="gNew2">Erstes Ziel anlegen</button></div>`}
+      <dialog class="sheet" id="goalDlg"><form id="gForm" method="dialog"><input type="hidden" name="id">
+          <div class="sheet-head"><h2 id="gTitle">Neues Ziel</h2><button type="button" class="x" id="gCancel" aria-label="Schließen">✕</button></div>
           <label>Was willst du messen?<select name="metric" required>${Object.entries(METRICS).map(([k, m]) => `<option value="${k}">${m.label} (${m.unit})</option>`).join("")}</select></label>
           <label>Bezeichnung<input name="title" required placeholder="z. B. 50 Liegestütze am Stück"></label>
           <div class="row"><label>Zielwert<input name="target" type="number" inputmode="decimal" step="any" required></label><label data-base>Startwert (optional)<input name="baseline" type="number" inputmode="decimal" step="any" placeholder="automatisch"></label></div>
-          <div class="seg" id="perSeg">${periods.map((p, i) => `<button type="button" data-p="${i}" class="${i === 0 ? "on" : ""}">${p[0]}</button>`).join("")}</div>
-          <div class="row"><label>Start<input name="start" type="date" required value="${periods[0][1]}"></label><label>Ende<input name="end" type="date" required value="${periods[0][2]}"></label></div>
+          <div class="seg" id="perSeg">${periods.map((p, i) => `<button type="button" data-p="${i}">${p[0]}</button>`).join("")}<button type="button" data-p="today">Ab heute bis Jahresende ${y}</button></div>
+          <div class="row"><label>Start<input name="start" type="date" required></label><label>Ende<input name="end" type="date" required></label></div>
           <p class="hint" id="mHint"></p>
-          <button class="btn">Ziel speichern</button>
-        </form></details>
+          <div class="btns sheet-btns"><button type="button" class="btn ghost" id="gCancel2">Abbrechen</button><button type="submit" class="btn" id="gSave">Ziel speichern</button></div>
+        </form></dialog>
       ${past.length ? `<section class="card"><h2>Abgeschlossen</h2><div class="list">${past.map((g) => { const p = goalProgress(g); return `<div class="li"><span><span class="t">${esc(g.title)}</span><br><span class="s">${dateDE(g.start)} – ${dateDE(g.end)} · ${Math.round(p.pct * 100)} %</span></span><span class="pill ${p.status[1]}">${p.status[0]}</span></div>`; }).join("")}</div></section>` : ""}
     `, "Ziele");
     const f = $("#gForm");
@@ -693,19 +698,38 @@
       $("[data-base]").hidden = !["last", "avg7"].includes(m.kind);
     };
     f.metric.onchange = hint; hint();
-    $$("#perSeg button").forEach((b) => b.onclick = () => { $$("#perSeg button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); const p = periods[b.dataset.p]; f.start.value = p[1]; f.end.value = p[2]; });
+    const dlg = $("#goalDlg");
+    const setPeriod = (k) => { $$("#perSeg button").forEach((x) => x.classList.toggle("on", x.dataset.p === String(k))); if (k === "today") { f.start.value = t; f.end.value = `${y}-12-31`; } else if (k != null && periods[k]) { f.start.value = periods[k][1]; f.end.value = periods[k][2]; } };
+    const openSheet = (g) => {
+      f.reset(); f.elements.id.value = "";
+      if (g) { Object.entries(g).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v ?? ""; }); setPeriod(null); }
+      else setPeriod(0);
+      $("#gTitle").textContent = g ? "Ziel bearbeiten" : "Neues Ziel"; $("#gSave").textContent = g ? "Änderungen speichern" : "Ziel anlegen";
+      hint(); dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+    };
+    const closeSheet = () => { dlg.close ? dlg.close() : dlg.removeAttribute("open"); f.reset(); f.elements.id.value = ""; };
+    [$("#gNew"), $("#gNew2")].forEach((b) => b && (b.onclick = () => openSheet(null)));
+    [$("#gCancel"), $("#gCancel2")].forEach((b) => b.onclick = closeSheet);
+    dlg.addEventListener("click", (ev) => { if (ev.target === dlg) closeSheet(); }); // Tipp neben das Blatt schließt es
+    $$("#perSeg button").forEach((b) => b.onclick = () => setPeriod(b.dataset.p === "today" ? "today" : Number(b.dataset.p)));
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       const d = Object.fromEntries(new FormData(f));
       if (d.end < d.start) return toast("Ende liegt vor dem Start");
-      try { await api("goals", d); await loadData(); toast("Ziel gespeichert ✓"); render(); } catch (e) { toast(e.message); }
+      const btn = $("#gSave"), label = btn.textContent; btn.disabled = true; btn.textContent = "Speichere …";
+      try {
+        const r = await api("goals", d); await loadData();
+        closeSheet(); state.flashGoal = r.id;
+        const g = state.goals.find((x) => x.id === r.id);
+        render();
+        const where = g && g.end < t ? " (liegt in der Vergangenheit → unter „Abgeschlossen“)" : g && g.start > t ? ` – startet am ${dateDE(g.start)}` : "";
+        toast(`✓ ${r.created ? "Ziel angelegt" : "Änderungen gespeichert"}: „${d.title}“${where}`, "ok");
+      } catch (e) { toast(e.message, "err"); btn.disabled = false; btn.textContent = label; }
     };
-    $$("[data-del]").forEach((b) => b.onclick = async () => { if (!confirm("Ziel löschen?")) return; await api("goals_delete", { id: b.dataset.del }); await loadData(); render(); });
-    $$("[data-edit]").forEach((b) => b.onclick = () => {
-      const g = state.goals.find((x) => String(x.id) === b.dataset.edit);
-      Object.entries(g).forEach(([k, v]) => { if (f[k]) f[k].value = v ?? ""; });
-      $("#goalForm").open = true; hint(); $("#goalForm").scrollIntoView({ block: "start" });
-    });
+    $$("[data-del]").forEach((b) => b.onclick = async () => { const g = state.goals.find((x) => String(x.id) === b.dataset.del); if (!confirm(`Ziel „${g?.title || ""}“ löschen?`)) return; await api("goals_delete", { id: b.dataset.del }); await loadData(); render(); toast("Ziel gelöscht", "ok"); });
+    $$("[data-edit]").forEach((b) => b.onclick = () => openSheet(state.goals.find((x) => String(x.id) === b.dataset.edit)));
+    // gerade gespeichertes Ziel hervorheben
+    if (state.flashGoal) { const c = $(`.goalcard[data-gid="${state.flashGoal}"]`); state.flashGoal = null; if (c) { requestAnimationFrame(() => c.scrollIntoView({ block: "center", behavior: "smooth" })); c.classList.add("flash"); } }
   }
   function goalSeries(g) {
     const m = METRICS[g.metric], val = m.val || ((e) => e.v1);

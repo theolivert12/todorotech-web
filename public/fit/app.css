@@ -268,3 +268,19 @@ body { overscroll-behavior-y: none; }
 .ptr.spin svg { animation: ptrspin .8s linear infinite; }
 @keyframes ptrspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ring-arc { animation: none; } }
+
+/* Rückmeldungen & Bottom-Sheet */
+#toast { bottom: calc(96px + var(--safe-b)); padding: 12px 18px; font-size: .95rem; box-shadow: 0 12px 30px -8px rgba(0,0,0,.6); }
+#toast.ok { background: var(--ok); color: #052e1f; }
+#toast.err { background: var(--accent2); color: #fff; }
+.goalcard.flash { animation: flash 2.2s var(--ease); }
+@keyframes flash { 0%, 30% { box-shadow: 0 0 0 2px var(--ok), 0 0 30px -4px var(--ok); } 100% { box-shadow: 0 0 0 0 transparent; } }
+dialog.sheet { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 92dvh; border: 0; padding: 0; background: var(--card); color: var(--fg); border-radius: 26px 26px 0 0; overflow: auto; }
+dialog.sheet::backdrop { background: rgba(3,6,15,.6); backdrop-filter: blur(3px); }
+dialog.sheet[open] { animation: sheetUp .28s var(--ease); }
+@keyframes sheetUp { from { transform: translateY(40%); opacity: .4; } }
+dialog.sheet form { display: grid; gap: 14px; padding: 10px 18px calc(18px + var(--safe-b)); }
+dialog.sheet form::before { content: ""; justify-self: center; width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin-bottom: 4px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.sheet-btns { display: grid; grid-template-columns: 1fr 2fr; }
+@media (min-width: 720px) { dialog.sheet { margin: auto; max-width: 560px; border-radius: 26px; } }

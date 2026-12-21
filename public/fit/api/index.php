@@ -286,12 +286,15 @@ case 'POST goals':
     foreach (['title', 'metric', 'target', 'start', 'end'] as $k) if (!isset($g[$k]) || $g[$k] === '') fail('Feld fehlt: ' . $k);
     $vals = [mb_substr((string)$g['title'], 0, 120), (string)$g['metric'], (float)$g['target'], (string)$g['start'], (string)$g['end'],
              (isset($g['baseline']) && $g['baseline'] !== '' ? (float)$g['baseline'] : null)];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $vals[3]) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $vals[4])) fail('Ungültiges Datum.');
+    if ($vals[4] < $vals[3]) fail('Ende liegt vor dem Start.');
     if (!empty($g['id'])) {
-        db()->prepare('UPDATE goals SET title=?, metric=?, target=?, start=?, end=?, baseline=? WHERE id=?')->execute([...$vals, (int)$g['id']]);
-    } else {
-        db()->prepare('INSERT INTO goals(title, metric, target, start, end, baseline, created) VALUES(?,?,?,?,?,?,?)')->execute([...$vals, now()]);
+        $st = db()->prepare('UPDATE goals SET title=?, metric=?, target=?, start=?, end=?, baseline=? WHERE id=?'); $st->execute([...$vals, (int)$g['id']]);
+        if (!$st->rowCount() && !db()->query('SELECT 1 FROM goals WHERE id=' . (int)$g['id'])->fetchColumn()) fail('Ziel nicht gefunden – bitte neu laden.', 404);
+        out(['ok' => true, 'id' => (int)$g['id'], 'updated' => true]);
     }
-    out(['ok' => true]);
+    db()->prepare('INSERT INTO goals(title, metric, target, start, end, baseline, created) VALUES(?,?,?,?,?,?,?)')->execute([...$vals, now()]);
+    out(['ok' => true, 'id' => (int)db()->lastInsertId(), 'created' => true]);
 
 case 'POST goals_delete':
     require_login();

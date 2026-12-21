@@ -244,7 +244,7 @@
       ev.preventDefault(); const d = new FormData(ev.target), n = (k) => (d.get(k) === "" ? "" : Number(String(d.get(k)).replace(",", ".")));
       await F.kvSet("daily", { pushups: n("pushups"), activeMin: n("activeMin"), steps: n("steps"), weeklyKm: n("weeklyKm"), weightTarget: n("weightTarget"), sleepH: n("sleepH") });
       await F.kvSet("coach", { enabled: !!d.get("enabled"), morning: d.get("morning"), evening: d.get("evening"), late: d.get("late") });
-      F.state._daily = null; toast("Gespeichert ✓");
+      F.state._daily = null; toast("✓ Tagesziele & Coach gespeichert"); F.render();
     };
   });
 

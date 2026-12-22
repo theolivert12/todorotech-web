@@ -14,7 +14,7 @@
     let d = { invites: [], accounts: [] };
     try { d = await api("invites"); } catch (e) { return; }
     const open = d.invites.filter((i) => !i.used_at && i.expires > new Date().toISOString());
-    el.insertAdjacentHTML("beforeend", `<details class="card" id="c-invite"><summary><span class="sum-l"><span class="ico">${F.icon("target")}</span><span><h3>Freunde einladen</h3><span class="small muted">${d.accounts.length} Konto${d.accounts.length === 1 ? "" : "en"}${open.length ? ` · ${open.length} offene Einladung${open.length > 1 ? "en" : ""}` : ""}</span></span></span></summary>
+    el.insertAdjacentHTML("beforeend", `<details class="card" id="c-invite"><summary><span class="sum-l"><span class="ico">${F.icon("target")}</span><span><h3>Freunde einladen</h3><span class="small muted">${d.accounts.length} ${d.accounts.length === 1 ? "Konto" : "Konten"}${open.length ? ` · ${open.length} offene Einladung${open.length > 1 ? "en" : ""}` : ""}</span></span></span></summary>
       <p class="small muted">Jede eingeladene Person bekommt einen eigenen, komplett getrennten Bereich mit eigener Datenbank. Du siehst ihre Daten nicht – sie deine auch nicht. Ein Code gilt 7 Tage und nur einmal.</p>
       <div class="row" style="gap:8px;align-items:end"><label style="flex:1">Für wen? (nur zur Übersicht)<input id="invNote" placeholder="z. B. Max" maxlength="40"></label><button class="btn small" id="invNew">Code erzeugen</button></div>
       <div id="invOut"></div>

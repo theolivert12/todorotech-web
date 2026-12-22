@@ -38,7 +38,7 @@
     if (!drawer) buildDrawer();
     const xp = F.levelInfo ? F.levelInfo() : null;
     drawer.innerHTML = `<nav class="dr">
-      <div class="dr-head"><span class="wm">Todo<b>rotech</b> Fit</span><button class="x" data-x aria-label="Menü schließen">✕</button></div>
+      <div class="dr-head"><span class="wm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b> Fit</span></span><button class="x" data-x aria-label="Menü schließen">✕</button></div>
       ${xp ? `<a class="dr-lvl" href="#erfolge" data-i="lvl"><span class="lvl-badge">${xp.n}</span><span><b>Level ${xp.n} · ${esc(xp.name)}</b><span class="bar"><i style="width:${(xp.cur / xp.need) * 100}%"></i></span><span class="s">${fmt(xp.cur)} / ${fmt(xp.need)} XP</span></span></a>` : ""}
       ${MENU.map(([g, items], gi) => `<div class="dr-g"><span class="dr-gt">${g}</span>${items.map(([ic, l, h, fn, only], ii) => only === "admin" && !F.state.admin ? "" : `<button class="dr-i" data-i="${gi}:${ii}"><span class="ic">${ic}</span>${esc(l)}</button>`).join("")}</div>`).join("")}
       <button class="dr-i muted" data-logout><span class="ic">↩</span>Abmelden${F.state.me ? ` <span class="s" style="margin-left:auto">${esc(F.state.me)}</span>` : ""}</button>

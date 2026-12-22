@@ -212,7 +212,7 @@
   function shell(inner, title, opt = {}) {
     const sub = ["erfassen", "einstellungen"].includes(state.tab) && !opt.back;
     return `<header class="top">${opt.back || sub ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#heute')" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
-        : `<button class="iconbtn" data-menu aria-label="Menü öffnen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><span class="ttl">${esc(title)}</span><span class="wm sm">Todo<b>rotech</b></span>`}</header>
+        : `<button class="iconbtn" data-menu aria-label="Menü öffnen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><span class="ttl">${esc(title)}</span><span class="wm sm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b></span></span>`}</header>
       <main>${inner}</main>
       <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => k === "+" ? `<button class="tab-add" data-add aria-label="Schnell eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
         : k === "menu" ? `<button class="tab-btn" data-menu aria-label="Menü">${icon(i)}<span>${l}</span></button>`
@@ -229,7 +229,7 @@
       register: ["Konto erstellen", "Mit deinem Einladungscode bekommst du einen eigenen, privaten Bereich. Deine Daten sieht niemand sonst.", "Konto erstellen"],
       login: ["Anmelden", "Privater Bereich. Bitte mit Name und Passwort anmelden.", "Anmelden"] }[mode];
     app.innerHTML = `<div class="auth"><div class="card">
-      <span class="wm">Todo<b>rotech</b> Fit</span>
+      <span class="wm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b> Fit</span></span>
       <h1>${T[0]}</h1>
       <p class="muted small">${T[1]}</p>
       <form id="authForm" autocomplete="on">

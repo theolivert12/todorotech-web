@@ -46,46 +46,95 @@
 
   /* ================= API ================= */
   const QKEY = "fitQueue";
-  async function api(route, data, method) {
+  async function apiCall(route, data, method, ms) {
     const opt = { method: method || (data ? "POST" : "GET"), credentials: "same-origin", headers: { "X-Fit": "1" } };
     if (data) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(data); }
-    const res = await fetch(API + route, opt);
-    let j = {};
-    try { j = await res.json(); } catch (e) {}
-    if (res.status === 401 && !["login", "setup", "status"].includes(route)) { state.logged = false; render(); throw new Error("Bitte erneut anmelden."); }
-    if (!res.ok) throw new Error(j.error || `Fehler ${res.status}`);
-    return j;
-  }
-  async function addEntries(items) {
+    let timer = null; if (ms) { const c = new AbortController(); opt.signal = c.signal; timer = setTimeout(() => c.abort(), ms); }
     try {
-      const r = await api("entries", { items });
-      await loadData();
-      ADDED.forEach((fn) => { try { fn(items, r); } catch (e) { console.error(e); } });
-      return r;
-    } catch (e) {
-      if (e instanceof TypeError) { // offline -> zwischenspeichern
-        const q = JSON.parse(localStorage.getItem(QKEY) || "[]");
-        q.push(...items); localStorage.setItem(QKEY, JSON.stringify(q));
-        items.forEach((it) => state.entries.unshift({ ...it, id: "q" + Math.random(), queued: true }));
-        toast("Offline gespeichert – wird später übertragen");
-        return { added: items.length, queued: true };
-      }
-      throw e;
+      const res = await fetch(API + route, opt);
+      let j = {};
+      try { j = await res.json(); } catch (e) { if (e.name === "AbortError" || res.ok) throw new TypeError("Antwort unvollständig"); }
+      if (res.status === 401 && !["login", "setup", "status"].includes(route)) { state.logged = false; render(); throw new Error("Bitte erneut anmelden."); }
+      if (!res.ok) throw new Error(j.error || `Fehler ${res.status}`);
+      return j;
+    } catch (e) { if (e.name === "AbortError") throw new TypeError("Server antwortet nicht"); throw e; }
+    finally { clearTimeout(timer); }
+  }
+  /* Schutz vor Doppel-Speichern (gilt für die ganze App):
+     1. Der angetippte Knopf ist gesperrt und zeigt „arbeitet“, bis der Server geantwortet hat.
+     2. Läuft dieselbe Anfrage schon, wird sie nicht noch einmal geschickt.
+     3. Jeder Eintrag trägt eine eigene Kennung (ext_id) – der Server legt ihn auch bei Wiederholung nur einmal an. */
+  let lastBtn = null; const busy = new Map(), running = new Map();
+  const swallow = (ev) => { ev.preventDefault(); ev.stopImmediatePropagation(); };
+  window.addEventListener("click", (ev) => { const b = ev.target.closest?.("button, a.btn"); if (b?.hasAttribute("data-busy")) return swallow(ev); lastBtn = b || null; }, true);
+  window.addEventListener("submit", (ev) => { if (ev.target.querySelector("[data-busy]")) return swallow(ev); lastBtn = ev.submitter || ev.target.querySelector("button:not([type=button])") || lastBtn; }, true);
+  function lock(p) {
+    const b = lastBtn; if (!b) return p;
+    busy.set(b, (busy.get(b) || 0) + 1); b.setAttribute("data-busy", ""); b.setAttribute("aria-busy", "true");
+    const free = () => { const n = busy.get(b) - 1; if (n > 0) return busy.set(b, n); busy.delete(b); b.removeAttribute("data-busy"); b.removeAttribute("aria-busy"); };
+    p.then(free, free); return p;
+  }
+  function once(key, fn) {
+    if (running.has(key)) return running.get(key);
+    const p = fn(); running.set(key, p); const end = () => running.delete(key); p.then(end, end); return p;
+  }
+  function api(route, data, method) {
+    // Schalter und Hintergrund-Speicher (kv) nie zusammenfassen: dort zählt die Reihenfolge
+    if (!data || route === "kv" || route.startsWith("push_")) return apiCall(route, data, method);
+    return lock(once(route + JSON.stringify(data), () => apiCall(route, data, method)));
+  }
+  const newId = () => "app:" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  const readQueue = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch (e) { return []; } };
+  const asQueued = (it) => ({ ...it, id: "q" + it.ext_id, queued: true });
+  function addEntries(items) {
+    const sig = "add" + JSON.stringify(items.map(({ type, v1, v2, v3, note, meta, source }) => [type, v1, v2, v3, note, meta, source]));
+    return lock(once(sig, () => saveEntries(items.map((it) => ({ ...it, ext_id: it.ext_id || newId() })))));
+  }
+  async function saveEntries(items) {
+    let r;
+    try { r = await apiCall("entries", { items }, "POST", items.length < 50 ? 15000 : 0); }
+    catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      // offline oder keine Antwort -> zwischenspeichern; dank ext_id entsteht beim Nachsenden kein Doppel
+      localStorage.setItem(QKEY, JSON.stringify([...readQueue(), ...items]));
+      items.forEach((it) => state.entries.unshift(asQueued(it)));
+      toast("Offline gespeichert – wird später übertragen");
+      return { added: items.length, queued: true };
     }
+    // Der Eintrag ist sicher. Klappt das Neuladen nicht (oder dauert es), wird er trotzdem sofort angezeigt.
+    if (r.ids?.length === items.length) {
+      const n = (v) => (v == null || v === "" ? null : Number(v));
+      items.forEach((it, i) => state.entries.unshift({ note: null, meta: null, ...it, id: r.ids[i], v1: n(it.v1), v2: n(it.v2), v3: n(it.v3) }));
+      state.entries.sort((x, y) => (x.ts < y.ts ? 1 : x.ts > y.ts ? -1 : 0));
+    }
+    await Promise.race([loadData().catch(() => {}), new Promise((res) => setTimeout(res, 3000))]);
+    ADDED.forEach((fn) => { try { fn(items, r); } catch (e) { console.error(e); } });
+    if (readQueue().length) flushQueue();
+    return r;
   }
+  let flushing = false;
   async function flushQueue() {
-    const q = JSON.parse(localStorage.getItem(QKEY) || "[]");
-    if (!q.length) return;
-    try { await api("entries", { items: q }); localStorage.removeItem(QKEY); toast(`${q.length} offline gespeicherte Einträge übertragen`); }
-    catch (e) { if (!(e instanceof TypeError) && !/anmelden/i.test(e.message)) { localStorage.removeItem(QKEY); toast("Offline-Eintrag nicht übernommen: " + e.message, "err"); } } // vom Server abgelehnt -> nicht endlos wiederholen
+    const q = readQueue().map((it) => ({ ...it, ext_id: it.ext_id || newId() }));
+    if (!q.length || flushing) return;
+    flushing = true; localStorage.setItem(QKEY, JSON.stringify(q));
+    // nur entfernen, was wirklich gesendet wurde – inzwischen kann Neues dazugekommen sein
+    const sent = new Set(q.map((it) => it.ext_id)), drop = () => { const left = readQueue().filter((it) => !sent.has(it.ext_id)); left.length ? localStorage.setItem(QKEY, JSON.stringify(left)) : localStorage.removeItem(QKEY); };
+    try { await apiCall("entries", { items: q }, "POST", 30000); drop(); toast(`${q.length} offline gespeicherte Einträge übertragen`); loadData().catch(() => {}); }
+    catch (e) { if (!(e instanceof TypeError) && !/anmelden/i.test(e.message)) { drop(); toast("Offline-Eintrag nicht übernommen: " + e.message, "err"); } } // vom Server abgelehnt -> nicht endlos wiederholen
+    finally { flushing = false; }
   }
+  setInterval(() => { if (state.logged && navigator.onLine !== false && readQueue().length) flushQueue(); }, 60000);
 
   /* ================= Zustand ================= */
   const state = { logged: false, setup: false, entries: [], goals: [], tab: "heute", hist: { series: "pushups", range: 90, ex: "squats" }, installEvt: null };
 
+  let loadNo = 0, loadDone = 0;
   async function loadData() {
+    const my = ++loadNo;
     const [e, g] = await Promise.all([api("entries&limit=20000"), api("goals")]);
-    state.entries = e.entries; state.goals = g.goals;
+    if (my < loadDone) return; loadDone = my; // eine ältere Antwort darf eine neuere nicht überschreiben
+    const have = new Set(e.entries.map((x) => x.ext_id).filter(Boolean));
+    state.entries = [...readQueue().filter((it) => it.ext_id && !have.has(it.ext_id)).map(asQueued), ...e.entries]; state.goals = g.goals;
   }
   const byType = (t) => state.entries.filter((e) => e.type === t);
   const RUN_SPORTS = ["Run", "TrailRun", "VirtualRun", "Laufen"];
@@ -476,7 +525,7 @@
     };
     const show = () => { if (isRep) num.textContent = count; showSets(); };
     const rep = () => {
-      const t = Date.now(); if (t - lastRep < 300) return;
+      const t = Date.now(); if (saving || t - lastRep < 300) return;
       if (lastRep && t - lastRep < 15000) repTimes.push((t - lastRep) / 1000);
       lastRep = t; count++; auto++; show(); vibrate(25); beep(); say(count);
       if (plan && plan.targets[plan.idx] === count) { setTimeout(() => { beep(1320, 160); say("Ziel erreicht"); }, 350); }
@@ -568,8 +617,10 @@
       saveSet(true);
     }
     // ---- Speichern & Pause ----
+    let saving = false;
     async function saveSet(auto) {
       clearTimeout(idleTimer);
+      if (saving) return;
       let entry;
       if (ex.test) {
         if (!jumps.length) return toast("Noch kein gültiger Sprung gemessen");
@@ -585,13 +636,16 @@
             : { type: "strength", ts: isoLocal(), v1: count, v2: kg, v3: 1, note: ex.name, source: "sensor", meta: { ex: key, mode, rep_s: avg } };
       }
       stopSensors();
+      const sv = $("[data-save]", el), svLabel = sv.textContent; saving = true; sv.textContent = "Speichert …";
       try {
         await addEntries([entry]);
-        session.push(ex.test ? entry.v1 : count);
+        session.push(entry.v1);
         if (plan && plan.idx < plan.targets.length) { plan.idx++; if (plan.idx >= plan.targets.length) { say("Training abgeschlossen. Stark!"); plan.onDone && plan.onDone(session.slice()); } }
-        toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(count) : count + " Wdh."} gespeichert ✓`);
-        if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(auto ? `Satz gespeichert. ${ex.hold ? "" : count + " Wiederholungen."}` : "Gespeichert");
-      } catch (e) { toast(e.message); return; }
+        toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(entry.v1) : entry.v1 + " Wdh."} gespeichert ✓`);
+        if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(auto ? `Satz gespeichert. ${ex.hold ? "" : entry.v1 + " Wiederholungen."}` : "Gespeichert");
+      } catch (e) { toast(e.message, "err"); return; }
+      finally { saving = false; sv.textContent = svLabel; }
+      if (!el.isConnected) return;
       count = 0; auto = 0; repTimes = []; lastRep = 0; jumps = []; show();
       if (!ex.test && !(plan && plan.idx >= plan.targets.length)) startRest();
     }
@@ -629,7 +683,7 @@
     $("[data-rest]", el).onclick = (e) => { const opts = [45, 60, 90, 120, 180]; const p = prefs(); p.rest = opts[(opts.indexOf(p.rest) + 1) % opts.length]; savePrefs(p); e.target.textContent = `Pause ${p.rest} s`; };
     $$("[data-m]", el).forEach((b) => b.onclick = () => { cleanup(); openTrainer(key, b.dataset.m, opts); });
     function cleanup() { stopPrep?.(); stopPrep = null; stopSensors(); clearInterval(holdTimer); clearInterval(restTimer); clearTimeout(idleTimer); try { speechSynthesis.cancel(); } catch (e) {} el.remove(); }
-    $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); keepAwake(false); render(); };
+    $("[data-close]", el).onclick = () => { if (count && !saving && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); keepAwake(false); render(); };
     show();
   }
 

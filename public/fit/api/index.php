@@ -121,6 +121,9 @@ if (!empty($_SESSION['uid'])) use_user((int)$_SESSION['uid']);
 
 $route = $_GET['r'] ?? 'status';
 $method = $_SERVER['REQUEST_METHOD'];
+// Sitzung sofort wieder freigeben: sonst wartet z. B. „Speichern“, bis ein laufender Strava-Abgleich fertig ist.
+// Ausgenommen sind Routen, die selbst etwas in die Sitzung schreiben (Anmeldung, Passkey, Strava-Verbindung).
+if (!preg_match('/^(status|setup|login|logout|register|password|rename|account_|webauthn|strava_c)/', (string)$route)) session_write_close();
 
 // Schutz gegen Cross-Site-Requests: Schreibende Aufrufe brauchen einen eigenen Header
 // (Ausnahme: Strava-Rückleitung, die per GET von Strava kommt).
@@ -405,8 +408,10 @@ case 'POST entries':
 
 case 'POST entries_delete':
     require_login();
-    db()->prepare('DELETE FROM entries WHERE id = ?')->execute([(int)(body()['id'] ?? 0)]);
-    out(['ok' => true]);
+    $b = body(); $ids = isset($b['ids']) && is_array($b['ids']) ? array_slice(array_map('intval', $b['ids']), 0, 5000) : [(int)($b['id'] ?? 0)];
+    $del = db()->prepare('DELETE FROM entries WHERE id = ?'); $n = 0;
+    db()->beginTransaction(); foreach ($ids as $i) { $del->execute([$i]); $n += $del->rowCount(); } db()->commit();
+    out(['ok' => true, 'deleted' => $n]);
 
 case 'GET goals':
     require_login();

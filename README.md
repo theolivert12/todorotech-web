@@ -522,3 +522,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.ν Vorlauf und Liegestütz-Erkennung
 - Vorlauf vor jeder Aufnahme (Sensor und Kamera): 5, 10, 15 oder 20 s, Standard 10 s, gespeichert im Browser (`fitPrefs.prep`). Zwischen zwei Sätzen zählen die letzten Sekunden der Pause als Vorlauf.
 - Kamera-Liegestütze (`pushTracker` in `pose.js`) erkennen die Handyposition selbst: `side` (Ellbogenwinkel und Körperlinie), `front` (Ellbogen und Abstand Schulter–Hand, relativ zur Startposition), `face` (Handy flach unter dem Gesicht, Größe des Gesichts). Winkel werden mit dem Seitenverhältnis des Bildes entzerrt.
+
+### 12.ξ Schutz vor doppeltem Speichern
+- Zentral in `app.js`: Der angetippte Knopf ist bis zur Antwort gesperrt (`data-busy`), gleiche laufende Anfragen werden zusammengefasst, und jeder Eintrag bekommt eine eindeutige `ext_id`. Beim Nachsenden aus dem Offline-Puffer legt der Server ihn deshalb nur einmal an.
+- Der Server gibt die PHP-Sitzung sofort frei (`session_write_close`), damit Speichern nicht auf den Strava-Abgleich im Hintergrund wartet.
+- `dupes.js`: findet mehrfach gespeicherte Einträge und bietet auf „Heute“ an, die überzähligen zu löschen (`POST entries_delete` mit `ids`).

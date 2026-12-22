@@ -140,11 +140,12 @@
       $("#ppBar", root).style.width = `${(done / list.length) * 100}%`;
       $$(".pp-list li", root).forEach((li, k) => li.classList.toggle("on", k === i));
     };
+    let finishing = false;
     const finish = async (early) => {
       clearInterval(timer); timer = null; F.keepAwake?.(false);
       const m = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
-      if (!startedAt) return;
-      try { await F.addEntries([{ type: "mobility", ts: isoLocal(), v1: m, source: "manual", meta: { routine: key, name: r.n } }]); } catch (e) { return toast(e.message, "err"); }
+      if (!startedAt || finishing) return; finishing = true;
+      try { await F.addEntries([{ type: "mobility", ts: isoLocal(), v1: m, source: "manual", meta: { routine: key, name: r.n } }]); } catch (e) { finishing = false; return toast(e.message, "err"); }
       speak(early ? "Gut gemacht." : "Geschafft. Super gemacht!"); F.beep?.(1320, 180);
       root.innerHTML = `<section class="card pdone"><span class="ic">${F.ic("star")}</span><h2>${early ? "Gespeichert" : "Geschafft!"}</h2><p>${esc(r.n)} · ${m} Min.</p>
         <div class="btns"><a class="btn" href="#haltung">Zur Übersicht</a><a class="btn ghost" href="#heute">Heute</a></div></section>`;

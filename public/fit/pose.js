@@ -109,7 +109,7 @@
     el.innerHTML = `<div><div class="card-head"><h2>${esc(X.name)} · Kamera</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
         <p class="small muted" data-tip>${esc(X.tip)}</p></div>
       <div class="camwrap mirror"><video playsinline muted autoplay></video><canvas></canvas><div class="camnum" data-num>0</div><button class="camflip" data-flip aria-label="Kamera wechseln">🔄</button><div class="camfb" data-fb>Kamera wird gestartet …</div></div>
-      <div class="camctl"><div class="btns"><span class="mono small muted" data-lbl style="flex:1"></span><button class="btn ghost small" data-prep>Vorlauf ${F.prep()} s</button></div><div class="btns"><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn" style="flex:1" data-save>Satz speichern</button></div></div>`;
+      <div class="camctl"><div class="btns"><span class="mono small muted" data-lbl style="flex:1"></span><button class="btn ghost small" data-prep>Vorlauf ${F.prep()} s</button></div><div class="btns"><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn ghost" style="flex:1" data-done hidden>Fertig</button><button class="btn" style="flex:1" data-save>Satz speichern</button></div></div>`;
     document.body.appendChild(el); F.keepAwake(true);
     const video = $("video", el), canvas = $("canvas", el), ctx = canvas.getContext("2d"), num = $("[data-num]", el), fb = $("[data-fb]", el), lbl = $("[data-lbl]", el);
     let stream = null, pose = null, stop = false, count = 0, auto = 0, phase = X.upFirst ? "up" : "up", frames = [], issues = 0, lastFb = "", lastFbT = 0, lastRepT = 0, repTimes = [];
@@ -123,17 +123,30 @@
     $("[data-prep]", el).onclick = (e) => { e.target.textContent = `Vorlauf ${F.nextPrep()} s`; if (stopPrep) startPrep(); };
     const counted = (t) => { if (lastRepT && t - lastRepT < 15000) repTimes.push((t - lastRepT) / 1000); lastRepT = t; count++; auto++; num.textContent = count; beep(); vibrate(25); };
     const close = () => { stop = true; stopPrep?.(); stopPrep = null; try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {} try { pose?.close(); } catch (e) {} F.keepAwake(false); el.remove(); F.render(); };
-    $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
+    $("[data-close]", el).onclick = () => { if (count && !saving && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
     $("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); if (!stopPrep) num.textContent = count; };
-    const plus = () => { if (stopPrep) { stopPrep(); stopPrep = null; armed = true; track?.arm(); num.classList.remove("wait"); } count++; num.textContent = count; beep(); vibrate(25); };
+    const plus = () => { if (saving || saved) return; if (stopPrep) { stopPrep(); stopPrep = null; armed = true; track?.arm(); num.classList.remove("wait"); } count++; num.textContent = count; beep(); vibrate(25); };
     $("[data-plus]", el).onclick = plus;
-    let facing = localStorage.getItem("fit_cam") || "user", gotResult = false, manual = false;
-    $("[data-save]", el).onclick = async () => {
+    let saving = false, saved = false, facing = localStorage.getItem("fit_cam") || "user", gotResult = false, manual = false;
+    const saveBtn = $("[data-save]", el), doneBtn = $("[data-done]", el), ctl = (hide) => $$("[data-minus],[data-plus]", el).forEach((x) => (x.hidden = hide));
+    const nextSet = () => { saved = false; doneBtn.hidden = true; ctl(false); saveBtn.textContent = "Satz speichern"; num.textContent = 0; if (gotResult) startPrep(); else armed = true; };
+    doneBtn.onclick = () => close();
+    saveBtn.onclick = async () => {
+      if (saving) return; if (saved) return nextSet();
       if (!count) return toast("Noch keine Wiederholung erkannt");
       const avg = repTimes.length ? Math.round((repTimes.reduce((a, b) => a + b, 0) / repTimes.length) * 10) / 10 : null;
       const e = X.key === "pushups" ? { type: "pushups", ts: isoLocal(), v1: count, source: "camera", meta: { ex: "pushups", mode: "camera", form_issues: issues, rep_s: avg, auto: Math.min(auto, count), view: track?.view || undefined } }
         : { type: "strength", ts: isoLocal(), v1: count, v3: 1, note: F.EX[X.key].name, source: "camera", meta: { ex: X.key, mode: "camera", form_issues: issues, rep_s: avg, auto: Math.min(auto, count) } };
-      try { await addEntries([e]); toast(`${count} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${count} gespeichert`); count = 0; auto = 0; issues = 0; repTimes = []; lastRepT = 0; num.textContent = 0; if (gotResult) startPrep(); } catch (err) { toast(err.message); }
+      saving = true; armed = false; stopPrep?.(); stopPrep = null; saveBtn.textContent = "Speichert …"; feedback(`${e.v1} Wdh. werden gespeichert …`, false);
+      try {
+        const r = await addEntries([e]);
+        const day = F.state.entries.filter((x) => (X.key === "pushups" ? x.type === "pushups" : x.type === "strength" && x.meta?.ex === X.key) && F.dayKey(x.ts) === F.today()).reduce((n, x) => n + (Number(x.v1) || 0), 0);
+        toast(`${e.v1} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${e.v1} gespeichert`);
+        count = 0; auto = 0; issues = 0; repTimes = []; lastRepT = 0; saved = true;
+        num.classList.remove("wait"); num.textContent = "✓"; feedback(`${e.v1} gespeichert${r.queued ? " (offline)" : ""} · heute ${day}`, false);
+        saveBtn.textContent = "Nächster Satz"; doneBtn.hidden = false; ctl(true);
+      } catch (err) { toast(err.message, "err"); feedback("Nicht gespeichert – bitte noch einmal versuchen", false); saveBtn.textContent = "Satz speichern"; armed = true; }
+      finally { saving = false; }
     };
     const wrap = $(".camwrap", el);
     async function startStream() {
@@ -157,7 +170,7 @@
       pose = new window.Pose({ locateFile: (f) => `vendor/pose/${f}` });
       pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: false });
       pose.onResults((r) => {
-        if (!gotResult) { gotResult = true; if (!stop && !count) startPrep(); else { armed = true; track?.arm(); } }
+        if (!gotResult) { gotResult = true; if (saving || saved) return; if (!stop && !count) startPrep(); else { armed = true; track?.arm(); } }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const lm = r.poseLandmarks;
         if (!lm) { if (armed) feedback("Ganzen Körper ins Bild bringen", false); return; }

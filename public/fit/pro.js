@@ -371,6 +371,7 @@
     if (bp && !bp.done) for (let i = 0; i < 7; i++) { const d = addDays(bp.start, i); if (d < today()) continue; R.push({ id: "bpm" + i, enabled: true, date: d, time: bp.morning || "07:15", title: "Blutdruck morgens", body: `Protokoll Tag ${i + 1}/7: 2 Messungen im Abstand von 1 Minute.`, url: "/fit/#erfassen" }, { id: "bpe" + i, enabled: true, date: d, time: bp.evening || "19:30", title: "Blutdruck abends", body: `Protokoll Tag ${i + 1}/7: 2 Messungen im Abstand von 1 Minute.`, url: "/fit/#erfassen" }); }
     await kvSet("reminders", R);
   }
+  F.enablePush = (...a) => enablePush(...a);
   async function enablePush() {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Push wird hier nicht unterstützt");
     if ((await Notification.requestPermission()) !== "granted") throw new Error("Benachrichtigungen wurden nicht erlaubt");

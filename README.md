@@ -463,3 +463,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Einladen: Einstellungen → „Freunde einladen“ → Code erzeugen (7 Tage gültig, einmalig). Link `https://todorotech.de/fit/?invite=CODE` öffnet direkt die Registrierung.
 - Apple Health: iPhone-Kurzbefehl schickt JSON an `POST /fit/api/?r=ingest` (Header `X-Fit: 1`, `X-Fit-Token`). Felder: steps, restingHr, hrv, sleepH, weight, bpSys, bpDia, exerciseMin, activeKcal, optional date. Werte pro Tag werden überschrieben. Anleitung in der App.
 - Geplante Aufgabe (Cron) läuft für alle Konten; die URL sieht nur der Admin.
+
+### 12.β Intervallfasten & Mahlzeiten (`fasting.js`, Route `#fasten`)
+- Eintragstypen `meal` (meta.kind: frueh/mittag/abend/snack) und `fast` (ausdrücklicher Fasten-Start). Fastenphase = Zeit seit letzter Mahlzeit bzw. letztem Start.
+- Methoden 12:12, 14:10, 16:8, 18:6, 20:4, OMAD, „Abends ab 20 Uhr“, 5:2 und Individuell (eigenes Fenster und Tage). Einstellungen im Speicher `fasting`.
+- Push-Erinnerungen über die geplante Aufgabe (`fasting_messages`): Fenster öffnet (mit Knopf „Mahlzeit eingetragen“), 30 Min. vor Ende, Fastenzeit beginnt, Ziel erreicht, 5:2-Fastentag.
+- Auswertung: Live-Timer mit Phase, 14-Tage-Balken, Ø/Längste/Serie, Mahlzeiten-Zeitleiste, Gewicht seit Planstart; Analyse-Ansicht „Fasten“, Karte auf „Heute“.

@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -109,6 +109,8 @@ function run_cron(): array {
         $due = fn($hm) => ($at = strtotime(date('Y-m-d') . ' ' . $hm)) > $last && $at <= $now;
         foreach (coach_messages($coach, $due) as $m) { push_all($m); $sent[] = $m['tag']; }
     }
+    $due2 = fn($hm) => ($at = strtotime(date('Y-m-d') . ' ' . $hm)) > $last && $at <= $now;
+    foreach (fasting_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -231,6 +233,41 @@ function recompute_run_metrics(): int {
 }
 
 /* ---------------- Coach ---------------- */
+/** Fasten: Erinnerungen zum Essensfenster (öffnet, schließt bald, Fastenzeit beginnt, 5:2-Fastentag). */
+function fasting_messages(callable $due): array {
+    $f = kv_get('fasting', []) ?: [];
+    if (empty($f['active'])) return [];
+    $r = array_merge(['open' => true, 'closeSoon' => true, 'close' => false, 'goal' => false], $f['remind'] ?? []);
+    $start = $f['start'] ?? '12:00'; $end = $f['end'] ?? '20:00';
+    $dow = (int)date('N'); $out = [];
+    // Beginn der aktuellen Fastenphase = letzte Mahlzeit oder ausdrücklicher Start
+    $lastTs = db()->query("SELECT MAX(ts) FROM entries WHERE type IN ('meal','fast')")->fetchColumn();
+    $h = $lastTs ? max(0, (time() - strtotime($lastTs)) / 3600) : null;
+    $hTxt = $h !== null ? (floor($h) . ' h ' . str_pad((string)round(($h - floor($h)) * 60), 2, '0', STR_PAD_LEFT) . ' min') : '';
+    if (($f['method'] ?? '') === '5:2') {
+        if (in_array($dow, array_map('intval', $f['fastDays'] ?? [1, 4]), true) && $due('07:30'))
+            $out[] = ['title' => '🌱 Heute ist Fastentag (5:2)', 'body' => 'Ziel: rund ' . (int)($f['kcal'] ?? 500) . ' kcal. Viel trinken – Wasser, Tee, Kaffee schwarz.', 'url' => '/fit/#fasten', 'tag' => 'fast-52'];
+        return $out;
+    }
+    if (!in_array($dow, array_map('intval', $f['days'] ?? [1, 2, 3, 4, 5, 6, 7]), true)) return $out;
+    $close30 = date('H:i', strtotime(date('Y-m-d') . " $end") - 1800);
+    $acts = fn($k, $l) => [['action' => "meal:$k", 'title' => "✓ $l eingetragen"], ['action' => 'open', 'title' => 'Öffnen']];
+    $kindNow = fn() => ((int)date('G') < 11 ? ['frueh', 'Frühstück'] : ((int)date('G') < 16 ? ['mittag', 'Mittagessen'] : ['abend', 'Abendessen']));
+    if ($r['open'] && $due($start)) { [$k, $l] = $kindNow();
+        $out[] = ['title' => '🍽️ Dein Essensfenster ist offen', 'body' => ($hTxt ? "Du hast $hTxt gefastet – stark! " : '') . "Bis $end darfst du essen.", 'url' => '/fit/#fasten', 'tag' => 'fast-open', 'actions' => $acts($k, $l)]; }
+    if ($r['closeSoon'] && $start !== $end && $due($close30))
+        $out[] = ['title' => '⏳ Noch 30 Minuten Essensfenster', 'body' => "Um $end beginnt deine Fastenzeit. Jetzt noch etwas essen?", 'url' => '/fit/#fasten', 'tag' => 'fast-soon', 'actions' => $acts(...$kindNow())];
+    if ($r['close'] && $due($end))
+        $out[] = ['title' => '🌙 Fastenzeit beginnt', 'body' => "Ab jetzt nur Wasser, Tee oder schwarzen Kaffee – bis morgen $start.", 'url' => '/fit/#fasten', 'tag' => 'fast-close'];
+    $target = (float)($f['target'] ?? 16);
+    if ($r['goal'] && $h !== null && $lastTs) {
+        $goalAt = date('H:i', (int)(strtotime($lastTs) + $target * 3600));
+        if (date('Y-m-d', (int)(strtotime($lastTs) + $target * 3600)) === date('Y-m-d') && $due($goalAt))
+            $out[] = ['title' => "🎉 {$target} Stunden gefastet!", 'body' => 'Fastenziel erreicht. Mach weiter oder brich das Fasten bewusst.', 'url' => '/fit/#fasten', 'tag' => 'fast-goal'];
+    }
+    return $out;
+}
+
 function coach_messages(array $c, callable $due): array {
     $g = array_merge(['pushups' => 100, 'activeMin' => 30, 'weeklyKm' => 30], kv_get('daily', []) ?: []);
     $t = date('Y-m-d'); $out = [];

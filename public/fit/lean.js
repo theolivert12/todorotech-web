@@ -22,7 +22,7 @@
       ["📈", "Analyse & Verlauf", "#verlauf", view(null)], ["⚡", "Lauf-Leistung", "#verlauf", view("leistung")], ["🏆", "Rekorde", "#verlauf", view("rekorde")],
       ["📅", "Wochenbericht", "#verlauf", view("woche")], ["⭐", "Erfolge & Level", "#erfolge"], ["🎁", "Jahresrückblick", "#rueckblick/" + new Date().getFullYear()]]],
     ["Gesundheit", [
-      ["💊", "Supplements & Laborwerte", "#supps"], ["🧠", "Abend-Check-in", "#q/mood"], ["🩺", "Blutdruck-Protokoll", "#erfassen", openCard("c-bp")], ["⚖️", "Gewicht", "#d/weight"]]],
+      ["💊", "Supplements & Laborwerte", "#supps"], ["🧠", "Abend-Check-in", "#q/mood"], ["🩺", "Blutdruck-Protokoll", "#erfassen", openCard("c-bp")], ["⚖️", "Gewicht", "#d/weight"], ["⏱️", "Fasten & Mahlzeiten", "#fasten"]]],
     ["Teilen", [
       ["📤", "Mein Tag teilen", "#heute", () => F.share?.day()], ["📤", "Meine Woche teilen", null, () => F.share?.week()],
       ["📤", "Letzten Lauf teilen", null, async () => { const r = E().find(F.isRun); if (!r) return F.toast("Noch kein Lauf"); const d = await F.api("run&ext=" + encodeURIComponent(r.ext_id || "")).catch(() => ({})); F.share?.run(r, d.m); }]]],
@@ -59,7 +59,7 @@
     ["💪", "Liegestütze", "#q/push"], ["⚖️", "Gewicht", "#q/weight"], ["🏋️", "Krafttraining", "#w"],
     ["🏃", "Lauf", "#q/run"], ["❤️", "Ruhepuls", "#q/hr"], ["🩺", "Blutdruck", "#q/bp"],
     ["🧠", "Check-in", "#q/mood"], ["😴", "Schlaf", "#q/sleep"], ["📷", "Kamera", "#erfassen", openCard("c-cam")],
-    ["📳", "Sensor", "#q/train"], ["🫁", "Atmen", "#atem"], ["＋", "Alles", "#erfassen"],
+    ["🍽️", "Mahlzeit", "#fasten"], ["🫁", "Atmen", "#atem"], ["＋", "Alles", "#erfassen"],
   ];
   function openSheet() {
     if (!sheet) { sheet = document.createElement("dialog"); sheet.className = "sheet addsheet"; document.body.appendChild(sheet); sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); }); }

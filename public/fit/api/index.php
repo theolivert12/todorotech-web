@@ -159,7 +159,7 @@ function login_ok(int $uid = 1): void { session_regenerate_id(true); $_SESSION['
 function valid_name(string $n): bool { return (bool)preg_match('/^[\p{L}\p{N} ._-]{2,30}$/u', $n); }
 
 /* ---------- Einträge ---------- */
-const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep', 'supp', 'mood', 'lab'];
+const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep', 'supp', 'mood', 'lab', 'meal', 'fast'];
 
 function clean_entry(array $e): array {
     $type = (string)($e['type'] ?? '');

@@ -20,7 +20,7 @@
     ["Training", [
       ["dumbbell", "Krafttraining", "#w"], ["route", "Laufplan", "#lauf"], ["posture", "Haltung & Mobilität", "#haltung"], ["scan", "Kamera- & Sensor-Zähler", "#erfassen", openCard("c-cam")]]],
     ["Fortschritt", [
-      ["chart", "Analyse", "#verlauf", view(null)], ["target", "Ziele & Pläne", "#ziele"], ["trophy", "Erfolge & Rückblick", "#erfolge"], ["share", "Teilen", "#teilen"]]],
+      ["chart", "Analyse", "#verlauf", view(null)], ["target", "Ziele & Pläne", "#ziele"], ["trophy", "Erfolge & Rückblick", "#erfolge"], ["flag", "Wettbewerbe", "#wettbewerbe"], ["share", "Teilen", "#teilen"]]],
     ["Gesundheit", [
       ["utensils", "Ernährung", "#ernaehrung"], ["timer", "Fasten", "#fasten"], ["pill", "Supplements", "#supps"],
       ["heart", "Blutdruck", "#erfassen", openCard("c-bp")], ["cross", "Verletzungen", "#verletzung"], ["wind", "Atemübung", "#atem"]]],

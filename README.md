@@ -498,3 +498,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Einstellungen → Apple Health → **Datei-Import**: den Export aus der Health-App (Profilbild → „Alle Gesundheitsdaten exportieren“, `Export.zip` oder `export.xml`) auswählen.
 - `healthimport.js` liest die Datei als Stream im Browser (ZIP über `vendor/fflate.min.js`, MIT-Lizenz), bildet Tageswerte (Schritte je Quelle, also iPhone/Uhr nicht doppelt, Ruhepuls, HRV, Schlaf ohne „im Bett“, Gewicht, Blutdruck) und Workouts. Nur diese gehen per `POST ingest` (`{"days":[…],"workouts":[…]}`, bis 400 Tage, angemeldet) an den Server. Ein erneuter Import aktualisiert die Tage, statt sie doppelt anzulegen.
 - Der Kurzbefehl (kostenlos, automatisch) und „Health Auto Export“ (Abo) gibt es weiterhin als eigene Reiter.
+
+### 12.ι Wettbewerbe
+- Route `#wettbewerbe` (Menü → Fortschritt). Jede Person kann einen Wettbewerb anlegen (Liegestütze, Schritte, Lauf-km, aktive Minuten; Wertung: Summe bis Stichtag oder bester Einzeltag), alle anderen können sich einbuchen.
+- Tabellen `events` und `event_members` in `accounts.sqlite`. Die Rangliste rechnet der Server aus den Einträgen der Teilnehmenden; für andere sichtbar ist nur der Tageswert dieser einen Kennzahl.
+- Push: Einladung an alle beim Anlegen (abwählbar), Hinweis an den Ersteller beim Beitritt, „X hat dich überholt“ (höchstens alle 2 h, 8–22 Uhr) und das Ergebnis am Ende (`event_messages` im Cron).

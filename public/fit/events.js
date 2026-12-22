@@ -1,0 +1,120 @@
+/* Todorotech Fit – Wettbewerbe gegeneinander (Liegestütze, Schritte, Lauf-km, aktive Minuten)
+   Jede Person kann einen Wettbewerb anlegen, alle anderen können sich einbuchen. Gezählt wird automatisch aus den eigenen Einträgen. */
+(() => {
+  const F = window.FIT; if (!F) return;
+  const { api, esc, fmt, toast, today, addDays, dateDE } = F;
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const METRIC = { pushups: ["Liegestütze", "", "dumbbell"], steps: ["Schritte", "", "run"], runkm: ["Lauf-Kilometer", "km", "route"], activemin: ["Aktive Minuten", "min", "timer"] };
+  const PRESETS = [
+    ["Liegestütz-Woche", "pushups", "sum", 7], ["Wer schafft am meisten an einem Tag?", "pushups", "day", 7],
+    ["Schritte-Duell", "steps", "sum", 7], ["Lauf-Monat", "runkm", "sum", 30],
+  ];
+  const ic = (n) => F.ic ? F.ic(n) : "";
+  const val = (m, v) => `${m === "runkm" ? (Math.round(v * 10) / 10).toLocaleString("de-DE") : fmt(Math.round(v))}${METRIC[m][1] ? " " + METRIC[m][1] : ""}`;
+  const daysLeft = (e) => Math.round((new Date(e.end + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
+  const stateTxt = (e) => e.state === "soon" ? `startet ${dateDE(e.start).slice(0, 6)}` : e.state === "done" ? "beendet" : daysLeft(e) === 0 ? "letzter Tag" : `noch ${daysLeft(e) + 1} Tage`;
+  const medal = (r) => `<span class="ev-rk ev-rk${r <= 3 ? r : 0}">${r}</span>`;
+  let cache = null;
+  const load = async () => (cache = await api("events"));
+
+  function card(e) {
+    const m = METRIC[e.metric] || METRIC.pushups, me = e.board.find((r) => r.me), top = e.board.slice(0, 3);
+    return `<a class="card ev-card" href="#wettbewerbe/${e.id}">
+      <div class="ev-h"><span class="ico">${ic(m[2])}</span><span class="ev-t"><b>${esc(e.title)}</b><span class="small muted">${m[0]}${e.mode === "day" ? " · bester Tag" : ""} · ${stateTxt(e)} · ${e.board.length} dabei</span></span>
+        ${e.joined ? `<span class="pill ok">dabei</span>` : e.state !== "done" ? `<span class="pill">mitmachen</span>` : ""}</div>
+      ${top.length ? `<div class="ev-mini">${top.map((r) => `<span class="${r.me ? "me" : ""}">${medal(r.rank)} ${esc(r.name)} <b>${val(e.metric, r.score)}</b></span>`).join("")}</div>` : ""}
+      ${me && me.rank > 3 ? `<div class="small muted" style="margin-top:6px">Du: Platz ${me.rank} · ${val(e.metric, me.score)}</div>` : ""}
+    </a>`;
+  }
+
+  function createForm() {
+    const t = today();
+    return `<details class="card" id="evNew"><summary><span class="sum-l"><span class="ico">${ic("plus")}</span><span><h3>Neuer Wettbewerb</h3><span class="small muted">Alle anderen können sich einbuchen</span></span></span></summary>
+      <div class="chips" style="margin:10px 0">${PRESETS.map((p, i) => `<button class="chip" data-pre="${i}">${esc(p[0])}</button>`).join("")}</div>
+      <form id="evForm" class="grid" style="gap:10px">
+        <label>Name<input name="title" maxlength="60" required placeholder="z. B. Liegestütz-Woche"></label>
+        <label>Was zählt?<select name="metric">${Object.entries(METRIC).map(([k, m]) => `<option value="${k}">${m[0]}</option>`).join("")}</select></label>
+        <label>Wertung<select name="mode"><option value="sum">Summe bis zum Stichtag</option><option value="day">Bester einzelner Tag</option></select></label>
+        <div class="row" style="gap:10px"><label style="flex:1">Start<input type="date" name="start" value="${t}" required></label><label style="flex:1">Stichtag<input type="date" name="end" value="${addDays(t, 6)}" min="${t}" required></label></div>
+        <label class="row" style="gap:8px;align-items:center"><input type="checkbox" name="notify" checked style="width:auto"> Die anderen per Benachrichtigung einladen</label>
+        <button class="btn">Wettbewerb starten</button>
+      </form></details>`;
+  }
+
+  F.ROUTES.wettbewerbe = { tab: "ziele", title: () => "Wettbewerbe", render: async (root, arg) => {
+    if (arg) return detail(root, +arg);
+    root.innerHTML = `<div class="small muted" style="padding:8px">Lade…</div>`;
+    let d; try { d = await load(); } catch (e) { root.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+    const live = d.events.filter((e) => e.state !== "done"), done = d.events.filter((e) => e.state === "done");
+    root.innerHTML = `<p class="small muted" style="margin:0 0 12px">Miss dich mit den anderen. Gezählt wird automatisch aus deinen Einträgen${"\u00A0"}– du musst nur normal trainieren und eintragen.</p>
+      ${createForm()}
+      ${live.length ? `<h3 class="sec">Laufend & geplant</h3>${live.map(card).join("")}` : `<div class="card muted small">Noch kein Wettbewerb. Leg oben den ersten an.</div>`}
+      ${done.length ? `<h3 class="sec">Beendet</h3>${done.map(card).join("")}` : ""}`;
+    const f = $("#evForm", root);
+    $$("[data-pre]", root).forEach((b) => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; f.title.value = p[0]; f.metric.value = p[1]; f.mode.value = p[2]; f.end.value = addDays(f.start.value || today(), p[3] - 1); });
+    f.onsubmit = async (ev) => {
+      ev.preventDefault(); const b = f.querySelector("button.btn"); b.disabled = true;
+      try { const r = await api("event_create", { title: f.title.value, metric: f.metric.value, mode: f.mode.value, start: f.start.value, end: f.end.value, notify: f.notify.checked });
+        toast("Wettbewerb gestartet", "ok"); location.hash = `#wettbewerbe/${r.id}`; }
+      catch (e) { toast(e.message, "err"); b.disabled = false; }
+    };
+  } };
+
+  async function detail(root, id) {
+    let e; try { e = await api(`event&id=${id}`); } catch (err) { root.innerHTML = `<div class="card">${esc(err.message)} <a href="#wettbewerbe">Zur Übersicht</a></div>`; return; }
+    const m = METRIC[e.metric], me = e.board.find((r) => r.me), lead = e.board[0];
+    const max = Math.max(1, ...e.board.map((r) => r.score));
+    // Verlauf: kumuliert (Summe) bzw. Tageswerte (bester Tag), je Person eine Linie
+    const days = []; for (let k = e.start; k <= (e.end < today() ? e.end : today()); k = addDays(k, 1)) days.push(k);
+    const COLS = ["#FB3B63", "#38BDF8", "#34D399", "#FBBF24", "#A78BFA", "#F97316", "#F472B6", "#2DD4BF"];
+    const series = e.board.map((r, i) => { let acc = 0; return { name: r.name, color: COLS[i % COLS.length], pts: days.map((k) => { const v = r.days?.[k] || 0; acc = e.mode === "day" ? v : acc + v; return [F.tsNum(k), acc]; }) }; });
+    root.innerHTML = `<a href="#wettbewerbe" class="small muted">‹ Alle Wettbewerbe</a>
+      <section class="card ev-hero"><span class="ico">${ic(m[2])}</span><div><h2 style="margin:0">${esc(e.title)}</h2>
+        <div class="small muted">${m[0]} · ${e.mode === "day" ? "bester einzelner Tag zählt" : "Summe zählt"} · ${dateDE(e.start).slice(0, 6)} – ${dateDE(e.end).slice(0, 6)} · ${stateTxt(e)} · von ${esc(e.by)}</div></div></section>
+      ${e.state === "done" && lead ? `<section class="card ev-win">${ic("trophy")}<div><b>${esc(lead.name)} gewinnt</b><div class="small muted">${val(e.metric, lead.score)}${lead.bestDay && e.mode === "day" ? ` am ${dateDE(lead.bestDay).slice(0, 6)}` : ""}</div></div></section>` : ""}
+      <section class="card"><h3 style="margin-top:0">Rangliste</h3>
+        ${e.board.length ? e.board.map((r) => `<div class="ev-row ${r.me ? "me" : ""}">${medal(r.rank)}<span class="ev-n">${esc(r.name)}${r.me ? " (du)" : ""}<span class="bar"><i style="width:${(r.score / max) * 100}%"></i></span></span>
+          <span class="ev-s"><b>${val(e.metric, r.score)}</b>${e.state === "live" ? `<span class="small muted">heute ${val(e.metric, r.today)}</span>` : e.mode === "day" && r.bestDay ? `<span class="small muted">${dateDE(r.bestDay).slice(0, 6)}</span>` : ""}</span></div>`).join("") : `<p class="muted small">Noch niemand dabei.</p>`}
+        ${me && lead && me.rank > 1 && e.state !== "done" ? `<p class="small" style="margin:10px 0 0">Bis Platz ${me.rank - 1}: <b>${val(e.metric, Math.max(0, e.board[e.board.indexOf(me) - 1].score - me.score) + (e.metric === "runkm" ? 0.1 : 1))}</b>.</p>` : me?.rank === 1 && e.board.length > 1 && e.state !== "done" ? `<p class="small" style="margin:10px 0 0">Du führst mit <b>${val(e.metric, me.score - e.board[1].score)}</b> Vorsprung.</p>` : ""}
+      </section>
+      ${days.length > 1 && e.board.length ? `<section class="card"><h3 style="margin-top:0">${e.mode === "day" ? "Pro Tag" : "Verlauf"}</h3><div id="evChart"></div>
+        <div class="ev-leg">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div></section>` : ""}
+      <div class="btns" style="margin-top:4px">
+        ${e.state !== "done" ? (e.joined ? `<button class="btn ghost" id="evLeave">Aussteigen</button>${e.metric === "pushups" ? `<a class="btn" href="#q/push">Liegestütze eintragen</a>` : ""}` : `<button class="btn" id="evJoin">Mitmachen</button>`) : ""}
+        ${navigator.share ? `<button class="btn ghost" id="evShare">Teilen</button>` : ""}
+        ${e.mine || F.state.admin ? `<button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
+      </div>
+      <p class="small muted">Gezählt wird automatisch aus euren Einträgen (Schnell-Erfassen, Kraft-Logger, Kamera-Zähler, Uhr/Strava). Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
+    const ch = $("#evChart", root);
+    if (ch) drawLines(ch, series, e);
+    const act = (route, msg) => async () => { try { await api(route, { id }); toast(msg, "ok"); F.render(); } catch (err) { toast(err.message, "err"); } };
+    $("#evJoin", root) && ($("#evJoin", root).onclick = act("event_join", "Du bist dabei – viel Erfolg!"));
+    $("#evLeave", root) && ($("#evLeave", root).onclick = () => confirm("Aus dem Wettbewerb aussteigen?") && act("event_leave", "Ausgestiegen")());
+    $("#evDel", root) && ($("#evDel", root).onclick = async () => { if (!confirm(`„${e.title}“ für alle löschen?`)) return; try { await api("event_delete", { id }); toast("Gelöscht", "ok"); location.hash = "#wettbewerbe"; } catch (err) { toast(err.message, "err"); } });
+    $("#evShare", root) && ($("#evShare", root).onclick = () => navigator.share({ title: e.title, text: `${e.title}: ${e.board.map((r) => `${r.rank}. ${r.name} ${val(e.metric, r.score)}`).join(" · ")}`, url: location.href }).catch(() => {}));
+  }
+
+  // Einfaches Liniendiagramm mehrerer Personen (SVG), Wochentage auf der Achse
+  function drawLines(el, series, e) {
+    const W = 340, H = 170, L = 34, R = 8, T = 10, B = 24;
+    const xs = series[0].pts.map((p) => p[0]), x0 = xs[0], x1 = xs[xs.length - 1] || x0 + 1;
+    const ymax = Math.max(1, ...series.flatMap((s) => s.pts.map((p) => p[1]))) * 1.08;
+    const X = (t) => L + ((t - x0) / Math.max(1, x1 - x0)) * (W - L - R), Y = (v) => T + (1 - v / ymax) * (H - T - B);
+    const ticks = (F.dayTicks ? F.dayTicks(x0, x1) : xs.map((t) => ({ x: t, l: new Date(t).toLocaleDateString("de-DE", { weekday: "short" }) }))).filter((t, i, a) => a.length <= 8 || i % Math.ceil(a.length / 7) === 0);
+    const g = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${Y(ymax / 1.08 * f)}" y2="${Y(ymax / 1.08 * f)}" class="ev-grid"/><text x="${L - 4}" y="${Y(ymax / 1.08 * f) + 3}" text-anchor="end" class="ev-ax">${val(e.metric, ymax / 1.08 * f).replace(/ (km|min)$/, "")}</text>`).join("");
+    const tk = ticks.map((t, i, a) => `<text x="${X(t.x)}" y="${H - 6}" text-anchor="${a.length > 1 && i === 0 ? "start" : a.length > 1 && i === a.length - 1 ? "end" : "middle"}" class="ev-ax">${esc(t.l)}</text>`).join("");
+    const ln = series.map((s) => `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" points="${s.pts.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>${s.pts.length === 1 ? `<circle cx="${X(s.pts[0][0])}" cy="${Y(s.pts[0][1])}" r="3" fill="${s.color}"/>` : ""}`).join("");
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}${tk}${ln}</svg>`;
+  }
+
+  /* ---------- Heute: laufende Wettbewerbe, in denen ich dabei bin ---------- */
+  F.hook("heute-mid", async (el) => {
+    let d; try { d = cache && Date.now() - (cache._t || 0) < 60000 ? cache : await load(); d._t = d._t || Date.now(); } catch (e) { return; }
+    const mine = d.events.filter((e) => e.joined && e.state === "live"), open = d.events.filter((e) => !e.joined && e.state !== "done");
+    if (!mine.length && !open.length) return;
+    el.insertAdjacentHTML("beforeend", `<section class="card ev-today"><div class="ev-th"><b>${ic("flag")} Wettbewerbe</b><a href="#wettbewerbe" class="small">alle</a></div>
+      ${mine.map((e) => { const me = e.board.find((r) => r.me), n = e.board.length; return `<a class="ev-tr" href="#wettbewerbe/${e.id}">${medal(me.rank)}<span><b>${esc(e.title)}</b><span class="small muted">Platz ${me.rank} von ${n} · ${val(e.metric, me.score)}${me.rank > 1 ? ` · ${esc(e.board[0].name)} führt` : n > 1 ? " · du führst" : ""}</span></span><span class="small muted">${stateTxt(e)}</span></a>`; }).join("")}
+      ${open.slice(0, 2).map((e) => `<a class="ev-tr" href="#wettbewerbe/${e.id}"><span class="ev-rk ev-rk0">${ic("plus")}</span><span><b>${esc(e.title)}</b><span class="small muted">von ${esc(e.by)} · ${e.board.length} dabei</span></span><span class="pill">mitmachen</span></a>`).join("")}
+    </section>`);
+  });
+})();

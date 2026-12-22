@@ -113,6 +113,7 @@ function run_cron(): array {
     foreach (fasting_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     foreach (nutrition_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     foreach (posture_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
+    try { foreach (event_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) {}
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -465,6 +466,93 @@ function cbor_decode(string $d, int &$p = 0) {
 function rp_id(): string { global $CFG; return getenv('FIT_RP_ID') ?: parse_url($CFG['base_url'], PHP_URL_HOST); }
 function origin_ok(string $origin): bool { global $CFG; $u = parse_url($CFG['base_url']); return $origin === getenv('FIT_ORIGIN') || $origin === $u['scheme'] . '://' . $u['host']; }
 
+
+/* ---------------- Wettbewerbe (gemeinsam für alle Konten, in accounts.sqlite) ----------------
+   Gezählt wird aus den eigenen Einträgen jeder Person – sichtbar ist nur der Tageswert der gewählten Kennzahl, und nur für Teilnehmende. */
+const EV_METRICS = ['pushups' => ['Liegestütze', ''], 'steps' => ['Schritte', ''], 'runkm' => ['Lauf-Kilometer', 'km'], 'activemin' => ['Aktive Minuten', 'min']];
+function edb(): PDO {
+    static $ok = false; $a = adb();
+    if (!$ok) { $a->exec("CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, metric TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sum', start TEXT NOT NULL, end TEXT NOT NULL, goal REAL, created_by INTEGER NOT NULL, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS event_members (event_id INTEGER NOT NULL, uid INTEGER NOT NULL, joined TEXT NOT NULL, PRIMARY KEY (event_id, uid));"); $ok = true; }
+    return $a;
+}
+/** Tageswerte einer Person für eine Kennzahl im Zeitraum (Datum => Wert). */
+function ev_daily(int $u, string $metric, string $from, string $to): array {
+    $prev = uid(); use_user($u);
+    try {
+        $sql = match ($metric) {
+            'pushups' => "SELECT substr(ts,1,10) d, SUM(CASE WHEN type='pushups' THEN v1 ELSE v1 * COALESCE(v3,1) END) v FROM entries WHERE (type='pushups' OR (type='strength' AND json_extract(meta,'$.ex')='pushups')) AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            'steps' => "SELECT substr(ts,1,10) d, MAX(v1) v FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            'runkm' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='activity' AND json_extract(meta,'$.sport') IN ('Run','TrailRun','VirtualRun','Laufen') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            'activemin' => "SELECT substr(ts,1,10) d, SUM(CASE WHEN type='activity' THEN COALESCE(v2,0) ELSE COALESCE(v1,0) END) v FROM entries WHERE type IN ('activity','mobility') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+        };
+        $q = db()->prepare($sql); $q->execute([$from, $to]); $out = [];
+        foreach ($q->fetchAll() as $r) $out[$r['d']] = round((float)$r['v'], $metric === 'runkm' ? 1 : 0);
+        return $out;
+    } catch (Throwable $e) { return []; } finally { use_user($prev); }
+}
+function ev_state(array $ev): string { $t = date('Y-m-d'); return $t < $ev['start'] ? 'soon' : ($t > $ev['end'] ? 'done' : 'live'); }
+/** Rangliste: Summe bis Stichtag oder bester Einzeltag. */
+function ev_board(array $ev, bool $series = false): array {
+    date_default_timezone_set('Europe/Berlin');
+    $q = edb()->prepare('SELECT m.uid, a.name FROM event_members m JOIN accounts a ON a.id = m.uid WHERE m.event_id = ?'); $q->execute([$ev['id']]);
+    $to = min($ev['end'], date('Y-m-d')); $rows = [];
+    foreach ($q->fetchAll() as $m) {
+        $d = $ev['start'] <= $to ? ev_daily((int)$m['uid'], $ev['metric'], $ev['start'], $to) : [];
+        $score = $ev['mode'] === 'day' ? ($d ? max($d) : 0) : array_sum($d);
+        $best = $d ? array_search(max($d), $d, true) : null;
+        $r = ['uid' => (int)$m['uid'], 'name' => $m['name'], 'score' => round($score, 1), 'today' => $d[date('Y-m-d')] ?? 0, 'bestDay' => $best, 'me' => (int)$m['uid'] === uid()];
+        if ($series) $r['days'] = $d;
+        $rows[] = $r;
+    }
+    usort($rows, fn($a, $b) => $b['score'] <=> $a['score'] ?: strcmp($a['name'], $b['name']));
+    $rank = 0; $prevScore = null; foreach ($rows as $i => &$r) { if ($r['score'] !== $prevScore) $rank = $i + 1; $r['rank'] = $rank; $prevScore = $r['score']; } unset($r);
+    return $rows;
+}
+function ev_public(array $ev, bool $series = false): array {
+    $board = ev_board($ev, $series);
+    $c = account((int)$ev['created_by']);
+    return ['id' => (int)$ev['id'], 'title' => $ev['title'], 'metric' => $ev['metric'], 'mode' => $ev['mode'], 'start' => $ev['start'], 'end' => $ev['end'], 'goal' => $ev['goal'] !== null ? (float)$ev['goal'] : null,
+        'state' => ev_state($ev), 'by' => $c['name'] ?? '?', 'mine' => (int)$ev['created_by'] === uid(), 'joined' => (bool)array_filter($board, fn($r) => $r['me']), 'board' => $board];
+}
+/** Push an alle anderen Konten (mit eigener Benachrichtigung). */
+function push_others(array $msg, array $only = []): void {
+    $prev = uid();
+    foreach (adb()->query('SELECT id FROM accounts')->fetchAll() as $a) {
+        $u = (int)$a['id']; if ($u === $prev || ($only && !in_array($u, $only, true))) continue;
+        use_user($u); try { push_all($msg); } catch (Throwable $e) {}
+    }
+    use_user($prev);
+}
+/** Cron: überholt worden? Wettbewerb vorbei? (je Person) */
+function event_messages(): array {
+    date_default_timezone_set('Europe/Berlin');
+    $q = edb()->prepare('SELECT e.* FROM events e JOIN event_members m ON m.event_id = e.id WHERE m.uid = ? AND e.start <= ? AND e.end >= ?');
+    $q->execute([uid(), date('Y-m-d'), date('Y-m-d', strtotime('-1 day'))]); $out = [];
+    foreach ($q->fetchAll() as $ev) {
+        $board = ev_board($ev); if (count($board) < 2) continue;
+        $me = current(array_filter($board, fn($r) => $r['me'])); if (!$me) continue;
+        $unit = EV_METRICS[$ev['metric']][1]; $u = fn($v) => number_format($v, $ev['metric'] === 'runkm' ? 1 : 0, ',', '.') . ($unit ? " $unit" : '');
+        $state = ev_state($ev);
+        if ($state === 'done' || (date('Y-m-d') === $ev['end'] && (int)date('G') >= 23)) {
+            if (setting("ev_done_{$ev['id']}")) continue; setting("ev_done_{$ev['id']}", now());
+            $win = $board[0];
+            $out[] = ['title' => $me['rank'] === 1 ? "🏆 Gewonnen: {$ev['title']}" : "Wettbewerb beendet: {$ev['title']}",
+                'body' => $me['rank'] === 1 ? "Platz 1 mit {$u($me['score'])}. Glückwunsch!" : "Sieger: {$win['name']} mit {$u($win['score'])}. Du: Platz {$me['rank']} mit {$u($me['score'])}.", 'url' => "/fit/#wettbewerbe/{$ev['id']}", 'tag' => "ev-{$ev['id']}"];
+            continue;
+        }
+        $key = "ev_rank_{$ev['id']}"; $old = (int)(setting($key) ?? 0); setting($key, (string)$me['rank']);
+        $h = (int)date('G'); $lastPing = (int)(setting("ev_ping_{$ev['id']}") ?? 0);
+        if ($old && $me['rank'] > $old && $h >= 8 && $h < 22 && time() - $lastPing > 2 * 3600) {
+            setting("ev_ping_{$ev['id']}", (string)time());
+            $ahead = $board[$me['rank'] - 2] ?? $board[0];
+            $gap = $ahead['score'] - $me['score'];
+            $out[] = ['title' => "{$ahead['name']} hat dich überholt", 'body' => "{$ev['title']}: du bist jetzt Platz {$me['rank']} – {$u($gap > 0 ? $gap : 0)} Rückstand.", 'url' => "/fit/#wettbewerbe/{$ev['id']}", 'tag' => "ev-{$ev['id']}"];
+        }
+    }
+    return $out;
+}
+
 /* ---------------- Routen ---------------- */
 function ext_route(string $r): void {
     switch ($r) {
@@ -723,6 +811,54 @@ function ext_route(string $r): void {
         $id = body()['id'] ?? '';
         kv_set('webauthn_creds', array_values(array_filter(kv_get('webauthn_creds', []), fn($c) => $c['id'] !== $id)));
         adb()->prepare('DELETE FROM passkeys WHERE cred_id = ? AND uid = ?')->execute([$id, uid()]);
+        out(['ok' => true]);
+
+    case 'GET events':
+        require_login();
+        $all = edb()->query("SELECT * FROM events WHERE end >= date('now','-60 day') ORDER BY (end < date('now','localtime')), start DESC")->fetchAll();
+        out(['events' => array_map(fn($e) => ev_public($e), $all), 'metrics' => array_map(fn($m) => ['label' => $m[0], 'unit' => $m[1]], EV_METRICS)]);
+
+    case 'GET event':
+        require_login();
+        $q = edb()->prepare('SELECT * FROM events WHERE id = ?'); $q->execute([(int)($_GET['id'] ?? 0)]); $ev = $q->fetch() ?: fail('Wettbewerb nicht gefunden.', 404);
+        out(ev_public($ev, true));
+
+    case 'POST event_create':
+        require_login(); date_default_timezone_set('Europe/Berlin');
+        $b = body(); $title = trim(mb_substr((string)($b['title'] ?? ''), 0, 60));
+        $metric = (string)($b['metric'] ?? ''); $mode = ($b['mode'] ?? 'sum') === 'day' ? 'day' : 'sum';
+        $start = (string)($b['start'] ?? ''); $end = (string)($b['end'] ?? '');
+        if ($title === '') fail('Bitte einen Namen eingeben.');
+        if (!isset(EV_METRICS[$metric])) fail('Unbekannte Kennzahl.');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) || $end < $start) fail('Bitte gültige Daten wählen (Ende nach Start).');
+        if ($end < date('Y-m-d')) fail('Das Enddatum liegt in der Vergangenheit.');
+        if ((strtotime($end) - strtotime($start)) / 86400 > 366) fail('Höchstens ein Jahr.');
+        $goal = is_numeric($b['goal'] ?? null) && (float)$b['goal'] > 0 ? (float)$b['goal'] : null;
+        if ((int)edb()->query("SELECT COUNT(*) FROM events WHERE end >= date('now')")->fetchColumn() >= 30) fail('Zu viele laufende Wettbewerbe.');
+        edb()->prepare('INSERT INTO events(title, metric, mode, start, end, goal, created_by, created) VALUES(?,?,?,?,?,?,?,?)')->execute([$title, $metric, $mode, $start, $end, $goal, uid(), now()]);
+        $id = (int)edb()->lastInsertId();
+        edb()->prepare('INSERT OR IGNORE INTO event_members(event_id, uid, joined) VALUES(?,?,?)')->execute([$id, uid(), now()]);
+        $me = account()['name'] ?? 'Jemand';
+        if (!empty($b['notify'])) push_others(['title' => "$me fordert dich heraus", 'body' => "„{$title}“ – " . EV_METRICS[$metric][0] . ($mode === 'day' ? ' (bester Tag)' : '') . ' bis ' . date('d.m.', strtotime($end)) . '. Machst du mit?', 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id"]);
+        out(['ok' => true, 'id' => $id]);
+
+    case 'POST event_join':
+    case 'POST event_leave':
+        require_login();
+        $id = (int)(body()['id'] ?? 0); $q = edb()->prepare('SELECT * FROM events WHERE id = ?'); $q->execute([$id]); $ev = $q->fetch() ?: fail('Wettbewerb nicht gefunden.', 404);
+        if (ev_state($ev) === 'done') fail('Der Wettbewerb ist schon vorbei.');
+        if ($r === 'POST event_join') {
+            edb()->prepare('INSERT OR IGNORE INTO event_members(event_id, uid, joined) VALUES(?,?,?)')->execute([$id, uid(), now()]);
+            $owner = (int)$ev['created_by']; $me = account()['name'] ?? 'Jemand';
+            if ($owner !== uid()) push_others(['title' => "$me ist dabei", 'body' => "„{$ev['title']}“ hat einen neuen Gegner.", 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id"], [$owner]);
+        } else edb()->prepare('DELETE FROM event_members WHERE event_id = ? AND uid = ?')->execute([$id, uid()]);
+        out(['ok' => true]);
+
+    case 'POST event_delete':
+        require_login();
+        $id = (int)(body()['id'] ?? 0); $q = edb()->prepare('SELECT * FROM events WHERE id = ?'); $q->execute([$id]); $ev = $q->fetch() ?: fail('Wettbewerb nicht gefunden.', 404);
+        if ((int)$ev['created_by'] !== uid() && !is_admin()) fail('Nur wer den Wettbewerb angelegt hat, kann ihn löschen.', 403);
+        edb()->prepare('DELETE FROM event_members WHERE event_id = ?')->execute([$id]); edb()->prepare('DELETE FROM events WHERE id = ?')->execute([$id]);
         out(['ok' => true]);
 
     default:

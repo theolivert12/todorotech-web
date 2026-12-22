@@ -9,7 +9,8 @@
 
   /* ============ gemeinsamer Speicher (Pläne, Profil, Erinnerungen …) ============ */
   let KV = null;
-  async function kv() { if (!KV) KV = await api("kv"); return KV; }
+  let KVP = null; // gleichzeitige Aufrufe teilen sich eine Anfrage
+  async function kv() { if (KV) return KV; if (!KVP) KVP = api("kv").then((r) => (KV = r)).finally(() => { KVP = null; }); return KVP; }
   async function kvSet(k, v) { (await kv())[k] = v; await api("kv", { k, v }); }
   F.kv = kv; F.kvSet = kvSet;
 
@@ -50,7 +51,9 @@
     let a = 0, c = 0;
     for (let i = 0; i < 28; i++) { const v = loads.get(addDays(onDay, -i)) || 0; if (i < 7) a += v; c += v; }
     const acute = a / 7, chronic = c / 28;
-    return { acute, chronic, ratio: chronic > 1 ? acute / chronic : null };
+    const first = [...loads.keys()].filter((k) => (loads.get(k) || 0) > 0).sort()[0];
+    const enough = first && first <= addDays(onDay, -21); // erst ab 3 Wochen Verlauf aussagekräftig
+    return { acute, chronic, ratio: enough && chronic > 1 ? acute / chronic : null };
   }
 
   /* ============ Tagesform ============ */
@@ -88,7 +91,7 @@
     const st = streak();
     el.innerHTML = `<section class="card ready"><div class="ready-row">${ring(r.score, col)}<div><span class="mono muted">TAGESFORM</span><h2 style="color:${col}">${b}</h2><p class="small" style="margin:4px 0 0">${txt}</p></div></div>
       ${r.measured ? "" : `<a class="hint" href="#erfassen" data-open="hr" style="text-decoration:none">Noch keine Morgenmessung: <b>Ruhepuls/HRV messen</b> macht den Wert genauer →</a>`}
-      <div class="btns small muted">${st.current ? `<span class="pill ok">🔥 ${st.current} Tag${st.current > 1 ? "e" : ""} in Folge</span>` : ""}<a class="pill" href="#verlauf" data-view="tagesform">Details</a></div></section>`;
+      <div class="btns small muted">${st.current ? `<span class="pill ok">${F.ic("flame", "inl")} ${st.current} Tag${st.current > 1 ? "e" : ""} in Folge</span>` : ""}<a class="pill" href="#verlauf" data-view="tagesform">Details</a></div></section>`;
     $$("[data-open]", el).forEach((a) => a.onclick = () => { F.state.openCard = a.dataset.open; });
     $$("[data-view]", el).forEach((a) => a.onclick = () => { F.state.aview = a.dataset.view; });
   });
@@ -102,7 +105,7 @@
       <section class="card"><h2>Verlauf (6 Wochen)</h2>${chart([{ name: "Tagesform", color: "#FB3B63", area: true, pts: hist }], { target: 75 })}</section>
       <section class="card"><h2>Trainingsbelastung</h2>
         ${chart([{ name: "Belastung pro Tag", color: "#FB3B63", bars: true, zero: true, pts: [...loads].filter(([k]) => k >= addDays(today(), -41)).map(([k, v]) => [tsNum(k), Math.round(v)]) }])}
-        <p class="small muted">Akut (7 Tage): ${fmt(w.acute, 0)} · Chronisch (28 Tage): ${fmt(w.chronic, 0)} · Verhältnis ${w.ratio != null ? fmt(w.ratio, 2) : "–"}. ${acwrText(w.ratio)}</p></section>
+        <p class="small muted">Akut (7 Tage): ${fmt(w.acute, 0)} · Chronisch (28 Tage): ${fmt(w.chronic, 0)} · Verhältnis ${w.ratio != null ? fmt(w.ratio, 2) : "–"}. ${w.ratio != null ? acwrText(w.ratio) : "Für das Verhältnis braucht es mindestens 3 Wochen Trainingsdaten."}</p></section>
       <p class="hint">So entsteht der Wert: deine HRV und dein Ruhepuls vom Morgen im Vergleich zu deinen eigenen letzten 4 Wochen, Schlafdauer gegenüber deinem Schnitt und das Verhältnis deiner Belastung der letzten 7 zu 28 Tagen. Er ist ein Orientierungswert, keine medizinische Bewertung.</p>`;
   } };
   const acwrText = (r) => r == null ? "" : r > 1.5 ? "Deutlich mehr als gewohnt – Verletzungsrisiko erhöht, Umfang nicht weiter steigern." : r > 1.3 ? "Etwas mehr als gewohnt – Steigerung im Blick behalten." : r < 0.8 ? "Weniger als gewohnt – Raum für mehr Training." : "Im optimalen Bereich.";
@@ -269,7 +272,7 @@
         <div class="li"><span>Schlaf Ø</span><span class="mono">${diff(A.sl, P.sl, 1, " h")}</span></div>
         <div class="li"><span>Gewicht Ø</span><span class="mono">${diff(A.w, P.w, 1, " kg", 0)}</span></div>
       </div></section>
-      ${prs.length ? `<section class="card"><h2>🏆 Rekorde der Woche</h2><div class="list">${prs.map(([n, v]) => `<div class="li"><span>${esc(n)}</span><span class="mono">${esc(v)}</span></div>`).join("")}</div></section>` : ""}
+      ${prs.length ? `<section class="card"><h2>Rekorde der Woche</h2><div class="list">${prs.map(([n, v]) => `<div class="li"><span>${esc(n)}</span><span class="mono">${esc(v)}</span></div>`).join("")}</div></section>` : ""}
       <section class="card"><h2>Ziele</h2>${F.state.goals.filter((g) => g.end >= ws).map((g) => { const p = F.goalProgress(g); return `<div class="li"><span>${esc(g.title)}</span><span class="pill ${p.status[1]}">${Math.round(p.pct * 100)} %</span></div>`; }).join("") || `<div class="empty">Keine aktiven Ziele.</div>`}</section>
       <section class="card"><h2>Für nächste Woche</h2><ul class="small" style="margin:0;padding-left:18px">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>`;
     $$("[data-w]", root).forEach((b) => b.onclick = () => { F.state.weekOff = Math.max(0, off + Number(b.dataset.w)); F.render(); });

@@ -30,7 +30,8 @@
   let LIST = [];
   const load = async () => { LIST = (await F.kv()).injuries || []; return LIST; };
   const save = async () => { await F.kvSet("injuries", LIST); };
-  const label = (i) => `${AREAS[i.area]?.[0] || "Beschwerde"}${i.side ? " " + SIDES[i.side] : ""}`;
+  const label = (i) => `${AREAS[i.area]?.[0] || "Beschwerde"}${SIDES[i.side] && i.side ? " " + SIDES[i.side] : ""}`;
+  const pausesOf = (i) => (i.pauses || []).filter((k) => PAUSES[k]);
   const active = (day = today()) => LIST.filter((i) => i.start <= day && (!i.end || i.end >= day));
   const lastPain = (i) => i.log?.length ? i.log[i.log.length - 1].pain : null;
   const daysSince = (d) => Math.round((new Date(today() + "T12:00") - new Date(d + "T12:00")) / 864e5);
@@ -40,7 +41,7 @@
   F.injuryBlockOn = (day, key) => block(key, day);
   F.injuryFor = (muscles) => { ensure(); const i = active().find((x) => (AREAS[x.area]?.[1] || []).some((m) => muscles.includes(m)) || (x.pauses || []).includes("all")); return i ? { ...i, label: label(i) } : null; };
   F.injuryBanner = (...keys) => { ensure(); const L = active().filter((i) => keys.some((k) => (i.pauses || []).includes(k)) || (i.pauses || []).includes("all"));
-    return L.length ? `<a class="card injbanner" href="#verletzung"><b>${L.map((i) => esc(label(i))).join(", ")}</b><span class="s">Pausiert: ${[...new Set(L.flatMap((i) => i.pauses || []))].map((p) => PAUSES[p]).join(", ")}. Betroffene Übungen sind im Training markiert.</span></a>` : ""; };
+    return L.length ? `<a class="card injbanner" href="#verletzung"><b>${L.map((i) => esc(label(i))).join(", ")}</b><span class="s">Pausiert: ${[...new Set(L.flatMap(pausesOf))].map((p) => PAUSES[p]).join(", ")}. Betroffene Übungen sind im Training markiert.</span></a>` : ""; };
   // vor dem ersten Zeichnen laden, damit Heute/Training Bescheid wissen
   let readyP = null, first = true;
   const ensure = () => readyP || (readyP = load().then(() => { if (first && LIST.some((i) => !i.end)) { first = false; F.render(); } }).catch(() => { readyP = null; }));
@@ -77,7 +78,7 @@
           <div class="card-head"><h2>${esc(label(i))}</h2><a class="small" href="#verletzung/${i.id}">Bearbeiten</a></div>
           <p class="small muted" style="margin:0">seit ${dateDE(i.start)} · Tag ${daysSince(i.start) + 1}${i.note ? ` · ${esc(i.note)}` : ""}</p>
           <div class="injrow"><div class="injpain" style="color:${painColor(p)}"><b>${p ?? "–"}</b><span>/10</span></div>${spark(i)}</div>
-          ${(i.pauses || []).length ? `<div class="chips" style="margin:6px 0 0">${i.pauses.map((k) => `<span class="chip on sm">Pause: ${PAUSES[k]}</span>`).join("")}</div>` : ""}
+          ${pausesOf(i).length ? `<div class="chips" style="margin:6px 0 0">${pausesOf(i).map((k) => `<span class="chip on sm">Pause: ${PAUSES[k]}</span>`).join("")}</div>` : ""}
           <div class="injtoday"><span class="small">${todayLog ? `Heute eingetragen: ${todayLog.pain}/10 – ändern:` : "Wie ist es heute?"}</span>
             <div class="painscale">${[...Array(11)].map((_, n) => `<button data-pain="${n}" data-id="${i.id}" class="${todayLog?.pain === n ? "on" : ""}" style="--c:${painColor(n)}">${n}</button>`).join("")}</div></div>
           <div class="btns"><button class="btn small" data-heal="${i.id}">✓ Wieder fit</button><button class="btn ghost small" data-del="${i.id}">Löschen</button></div>
@@ -109,6 +110,6 @@
   F.hook("heute-mid", async (el) => {
     await ensure(); const A = LIST.filter((i) => !i.end); if (!A.length) return;
     el.insertAdjacentHTML("afterbegin", A.map((i) => { const logged = (i.log || []).some((l) => l.d === today());
-      return `<a class="card injmini" href="#verletzung"><span class="ic">${F.ic("cross")}</span><span><b>${esc(label(i))} · Tag ${daysSince(i.start) + 1}</b><span class="s">${(i.pauses || []).length ? "Pausiert: " + i.pauses.map((k) => PAUSES[k]).join(", ") : "wird beobachtet"}${logged ? "" : " · Wie geht's heute? →"}</span></span>${lastPain(i) != null ? `<span class="injpain sm" style="color:${painColor(lastPain(i))}"><b>${lastPain(i)}</b>/10</span>` : ""}</a>`; }).join(""));
+      return `<a class="card injmini" href="#verletzung"><span class="ic">${F.ic("cross")}</span><span><b>${esc(label(i))} · Tag ${daysSince(i.start) + 1}</b><span class="s">${pausesOf(i).length ? "Pausiert: " + pausesOf(i).map((k) => PAUSES[k]).join(", ") : "wird beobachtet"}${logged ? "" : " · Wie geht's heute? →"}</span></span>${lastPain(i) != null ? `<span class="injpain sm" style="color:${painColor(lastPain(i))}"><b>${lastPain(i)}</b>/10</span>` : ""}</a>`; }).join(""));
   });
 })();

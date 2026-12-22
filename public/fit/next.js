@@ -45,7 +45,7 @@
     const t = today(), groups = cfg.groups.filter((g) => g.items.length);
     if (!groups.length) return "";
     const low = []; groups.forEach((g) => g.items.forEach((it) => { const s = stockLeft(it, g.id); if (s && s.days <= 10) low.push(`${it.name}: noch ${Math.max(0, s.days)} Tage`); }));
-    return `<section class="card"><div class="card-head"><h2>💊 Supplements</h2><a class="small" href="#supps">Stack →</a></div>
+    return `<section class="card"><div class="card-head"><h2>Supplements</h2><a class="small" href="#supps">Stack →</a></div>
       <div class="supp-row">${groups.map((g) => { const on = !!suppEntry(g.id, t); return `<button class="supp ${on ? "on" : ""}" data-sg="${g.id}"><span class="tick">${on ? "✓" : ""}</span><span><b>${esc(g.name)}</b><br><span class="s">${esc(g.items.map((i) => i.name).join(", "))}</span></span><span class="streak">🔥 ${suppStreak(g.id)}</span></button>`; }).join("")}</div>
       ${low.length ? `<p class="hint">🛒 Bald nachkaufen: ${esc(low.join(" · "))}</p>` : ""}</section>`;
   }
@@ -78,7 +78,7 @@
         <li>EFSA-Obergrenzen für Erwachsene (Nahrungsergänzung): Magnesium 250 mg/Tag, Zink 25 mg/Tag (inkl. Nahrung), Vitamin D 100 µg (4.000 IE)/Tag.</li>
         <li>Einmal im Jahr <b>Vitamin-D-Spiegel (25-OH-D)</b> messen lassen – hier unten eintragen.</li></ul>
         <p class="small muted" style="margin:0">Keine medizinische Beratung – Dosierungen bitte mit Ärztin/Arzt oder Apotheke abstimmen.</p></section>
-      <section class="card"><h2>🧪 Laborwerte</h2>
+      <section class="card"><h2>Laborwerte</h2>
         ${labNames.length ? labNames.map((n) => { const L = labs.filter((e) => e.note === n).sort((a, b) => a.ts < b.ts ? -1 : 1), last = L[L.length - 1];
           return `<div class="li"><span><span class="t">${esc(n)}</span><br><span class="s">${L.length} Messung${L.length > 1 ? "en" : ""} · zuletzt ${dateDE(last.ts)}</span></span><span class="mono">${fmt(last.v1, 1)} ${esc(last.meta?.unit || "")}</span></div>
             ${L.length > 1 ? chart([{ name: n, color: "#38BDF8", pts: L.map((e) => [tsNum(dayKey(e.ts)), e.v1]) }], { height: 130, dec: 1 }) : ""}`; }).join("") : `<div class="empty">Noch keine Werte.</div>`}
@@ -288,7 +288,7 @@
     const val = { v1: ex?.v1 || 0, v2: ex?.v2 || 0, v3: ex?.v3 || 0 };
     root.innerHTML = `<section class="q mood">${[["v1", "Wie war deine Stimmung?"], ["v2", "Wie viel Energie hattest du?"], ["v3", "Wie gestresst warst du?"]].map(([k, l]) => `<div><h3>${l}</h3><div class="faces">${FACES[k].map((f, i) => `<button data-k="${k}" data-v="${i + 1}" class="${val[k] === i + 1 ? "on" : ""}">${f}</button>`).join("")}</div></div>`).join("")}
       <label>Notiz (optional)<input id="mn" value="${esc(ex?.note || "")}" placeholder="z. B. lange Meetings, guter Lauf"></label>
-      <button class="btn block big" id="ms">Speichern</button><a class="btn ghost block" href="#atem">🫁 2-Minuten-Atemübung</a></section>`;
+      <button class="btn block big" id="ms">Speichern</button><a class="btn ghost block" href="#atem">2-Minuten-Atemübung</a></section>`;
     $$(".faces button", root).forEach((b) => b.onclick = () => { val[b.dataset.k] = Number(b.dataset.v); $$(`.faces button[data-k="${b.dataset.k}"]`, root).forEach((x) => x.classList.toggle("on", x === b)); vib(6); });
     $("#ms", root).onclick = async () => {
       if (!val.v1 || !val.v2 || !val.v3) return toast("Bitte alle drei antippen");
@@ -336,10 +336,10 @@
     const lbl = { v1: "Stimmung", v2: "Energie", v3: "Stress" };
     const s = (k) => dailyAgg(M_.filter((e) => dayKey(e.ts) >= addDays(today(), -60)), "avg", (e) => e[k]).sort((a, b) => a[0] - b[0]);
     root.innerHTML = `<section class="card"><div class="card-head"><h2>Stimmung · Energie · Stress</h2><a class="small" href="#q/mood">Check-in →</a></div>
-      ${M_.length ? chart([{ name: "Stimmung", color: "#FBBF24", pts: s("v1") }, { name: "Energie", color: "#34D399", pts: s("v2") }, { name: "Stress", color: "#FB3B63", pts: s("v3") }], { dec: 1 }) : `<p class="empty">Noch keine Check-ins. Abends 10 Sekunden reichen.</p>`}</section>
+      ${M_.length ? chart([{ name: "Stimmung", color: "#FBBF24", pts: s("v1") }, { name: "Energie", color: "#34D399", pts: s("v2") }, { name: "Stress", color: "#FB3B63", pts: s("v3") }], { dec: 0, yMin: 1, yMax: 5 }) : `<p class="empty">Noch keine Check-ins. Abends 10 Sekunden reichen.</p>`}</section>
       <section class="card"><h2>Was dir guttut</h2>${res.length ? `<ul class="ins">${res.slice(0, 6).map(([n, k, d, c]) => `<li>${n}: <b>${lbl[k]} ${d > 0 ? "+" : "−"}${Math.round(Math.abs(d) * 100)} %</b> <span class="muted small">(${c} Tage)</span>${k === "v3" ? (d < 0 ? " – weniger Stress 👍" : "") : ""}</li>`).join("")}</ul><p class="small muted" style="margin:0">Zusammenhänge aus deinen eigenen Daten – keine Beweise für Ursache und Wirkung.</p>`
         : `<p class="small muted">Nach etwa 2–3 Wochen täglicher Check-ins zeige ich hier, was deine Stimmung, Energie und deinen Stress beeinflusst – z. B. Läufe, Schlaf oder Atemübungen.</p>`}</section>
-      <section class="card"><h2>🫁 Atemübung</h2><p class="small muted" style="margin:0">${E().filter((e) => e.meta?.breath).length} Übungen bisher.</p><a class="btn ghost" href="#atem">Jetzt 2 Minuten</a></section>
+      <section class="card"><h2>Atemübung</h2><p class="small muted" style="margin:0">${E().filter((e) => e.meta?.breath).length} Übungen bisher.</p><a class="btn ghost" href="#atem">Jetzt 2 Minuten</a></section>
       <p class="small muted center">Wenn es dir über längere Zeit nicht gut geht, sprich mit jemandem, dem du vertraust, oder mit deiner Hausärztin / deinem Hausarzt.</p>`;
   } };
 
@@ -378,12 +378,12 @@
     const sets = E().filter((e) => e.type === "strength" && In(e)).length;
     const r = (v, s) => Math.max(s, Math.round(v / s) * s);
     return [
-      ["💪", "Liegestütze", push, r(g.pushups * dim * 0.9, 100), ""],
-      ["🏃", "Laufkilometer", km, r((g.weeklyKm || 20) * dim / 7, 10), " km"],
-      ["📅", "Trainingstage", trainDays, Math.round(dim * 0.65), ""],
-      ["🏋️", "Kraftsätze", sets, 120, ""],
-      ["💊", "Supplement-Tage", suppDays, dim - 2, ""],
-      ["🧠", "Check-ins", moods, 20, ""],
+      ["pulse", "Liegestütze", push, r(g.pushups * dim * 0.9, 100), ""],
+      ["run", "Laufkilometer", km, r((g.weeklyKm || 20) * dim / 7, 10), " km"],
+      ["calendar", "Trainingstage", trainDays, Math.round(dim * 0.65), ""],
+      ["dumbbell", "Kraftsätze", sets, 120, ""],
+      ["pill", "Supplement-Tage", suppDays, dim - 2, ""],
+      ["smile", "Check-ins", moods, 20, ""],
     ];
   }
   F.hook("heute-mid", async (el) => {
@@ -396,12 +396,12 @@
     const race = (await kv()).race, plan = race ? runPlan(race) : null, todayRun = plan ? plan.today : null;
     const ws = getWS();
     el.innerHTML = `
-      ${ws ? `<a class="card live" href="#w"><b>🏋️ ${esc(ws.name)} läuft</b><span class="s">seit ${hms((Date.now() - ws.start) / 1000)} · weiter →</span></a>` : ""}
+      ${ws ? `<a class="card live" href="#w"><b>${esc(ws.name)} läuft</b><span class="s">seit ${hms((Date.now() - ws.start) / 1000)} · weiter →</span></a>` : ""}
       ${F.LEAN ? "" : suppCard(cfg)}
       <section class="card lvl" data-go="#erfolge"><div class="lvl-row"><div class="lvl-badge">${lv.n}</div><div style="min-width:0;flex:1"><span class="l">Level ${lv.n} · ${lv.name}</span>
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">${fmt(lv.cur)} / ${fmt(lv.need)} XP bis Level ${lv.n + 1} · heute +${today_xp} XP</span></div></div>
         <div class="card-head" style="margin-top:4px"><h3>${mName}-Challenges</h3><a class="small" href="#erfolge">Alle →</a></div>
-        ${ch.slice(0, F.LEAN ? 2 : 3).map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${ic} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
+        ${ch.slice(0, F.LEAN ? 2 : 3).map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
       ${todayRun && F.injuryBlock?.("run") ? `<a class="card runtoday" href="#verletzung"><span class="l">Laufplan pausiert</span><b>${esc(F.injuryBlock("run").label)}</b><span class="s">Heute kein Lauf – Erholung geht vor. Status aktualisieren →</span></a>` : todayRun ? `<a class="card runtoday" href="#lauf"><span class="l">Heute im Laufplan · ${esc(plan.label)}</span><b>${esc(todayRun.title)}</b><span class="s">${esc(todayRun.detail)}</span></a>` : ""}
       ${F.LEAN ? "" : `<section class="quick">
         <a class="qa" href="#w"><span>🏋️</span>Krafttraining</a><a class="qa" href="#q/mood"><span>🧠</span>Check-in</a><a class="qa" href="#atem"><span>🫁</span>Atmen</a><a class="qa" href="#lauf"><span>🏃</span>Laufplan</a>
@@ -419,10 +419,10 @@
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">noch ${fmt(lv.need - lv.cur)} XP bis Level ${lv.n + 1}</span></div></div>
         ${chart([{ name: "XP", color: "#FBBF24", bars: true, zero: true, pts: last30 }])}
         <p class="small muted" style="margin:0">XP gibt es für alles: ½ pro Liegestütz, 5 pro Kraftsatz, 10 pro Laufkilometer, 5 pro Messung/Supplement-Gruppe, 10 pro Check-in, 15 pro Atemübung.</p></section>
-      <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${ic} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
-      <section class="card"><h2>Abzeichen</h2><div class="badges">${months.map((x, i) => { const done = all[i].filter(([, , v, t]) => v >= t); return done.map(([ic, n]) => `<span class="badge on">${ic} ${n} · ${new Date(x + "-15").toLocaleDateString("de-DE", { month: "short", year: "2-digit" })}</span>`).join(""); }).join("") || `<span class="small muted">Schließe eine Monats-Challenge ab, um dein erstes Abzeichen zu bekommen.</span>`}
-        ${st.best >= 7 ? `<span class="badge on">🔥 ${st.best}-Tage-Serie</span>` : ""}${lv.n >= 5 ? `<span class="badge on">⭐ Level 5</span>` : ""}${lv.n >= 10 ? `<span class="badge on">🌟 Level 10</span>` : ""}</div></section>
-      <a class="card wrappedlink" href="#rueckblick/${today().slice(0, 4)}"><b>🎁 Dein Jahresrückblick ${today().slice(0, 4)}</b><span class="s">Kilometer, Liegestütze, Bestleistungen und mehr →</span></a>`;
+      <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
+      <section class="card"><h2>Abzeichen</h2><div class="badges">${months.map((x, i) => { const done = all[i].filter(([, , v, t]) => v >= t); return done.map(([ic, n]) => `<span class="badge on">${F.ic(ic, "inl")} ${n} · ${new Date(x + "-15").toLocaleDateString("de-DE", { month: "short", year: "2-digit" })}</span>`).join(""); }).join("") || `<span class="small muted">Schließe eine Monats-Challenge ab, um dein erstes Abzeichen zu bekommen.</span>`}
+        ${st.best >= 7 ? `<span class="badge on">${F.ic("flame", "inl")} ${st.best}-Tage-Serie</span>` : ""}${lv.n >= 5 ? `<span class="badge on">${F.ic("star", "inl")} Level 5</span>` : ""}${lv.n >= 10 ? `<span class="badge on">🌟 Level 10</span>` : ""}</div></section>
+      <a class="card wrappedlink" href="#rueckblick/${today().slice(0, 4)}"><b>${F.ic("calendar", "inl")} Dein Jahresrückblick ${today().slice(0, 4)}</b><span class="s">Kilometer, Liegestütze, Bestleistungen und mehr →</span></a>`;
   } };
   F.ROUTES.rueckblick = { tab: "ziele", title: (y) => `Rückblick ${y || today().slice(0, 4)}`, render: async (root, y = today().slice(0, 4)) => {
     const In = (e) => String(e.ts).startsWith(y), L = E().filter(In);
@@ -447,7 +447,7 @@
       ${W.length > 1 ? card(`${W[W.length - 1].v1 - W[0].v1 > 0 ? "+" : ""}${fmt(W[W.length - 1].v1 - W[0].v1, 1)}`, "kg", "Gewicht", `${fmt(W[0].v1, 1)} → ${fmt(W[W.length - 1].v1, 1)} kg`, "#A78BFA") : ""}
       ${sleep ? card(fmt(sleep, 1), "h", "Ø Schlaf", "", "#818CF8") : ""}
       ${supp ? card(fmt(supp), "", "Tage Supplements", "", "#38BDF8") : ""}
-      <p class="small muted center">Weiter so – nächstes Jahr wird noch stärker. 💪</p>`;
+      <p class="small muted center">Weiter so – nächstes Jahr wird noch stärker.</p>`;
   } };
 
   /* =====================================================================

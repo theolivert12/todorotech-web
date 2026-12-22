@@ -119,7 +119,7 @@
     const tiles = ["push", "run", "weight", "rhr", "hrv", "bp", "sleep", "steps"];
     el.innerHTML = `
       <section class="card ringcard" data-go="#d/push">
-        ${ready ? `<div class="ring-top"><a class="readypill" href="#verlauf" data-view="tagesform" style="--c:${ready.col}"><b>${ready.score}</b> Tagesform · ${esc(ready.b)}</a>${st.current ? `<span class="pill ok">🔥 ${st.current}</span>` : ""}</div>` : ""}
+        ${ready ? `<div class="ring-top"><a class="readypill" href="#verlauf" data-view="tagesform" style="--c:${ready.col}"><b>${ready.score}</b> Tagesform · ${esc(ready.b)}</a>${st.current ? `<span class="pill ok" title="Tage in Folge">${F.ic("flame", "inl")} ${st.current}</span>` : ""}</div>` : ""}
         <div class="ring-row">${rings(p)}
           <div class="ring-legend">
             <div><span class="l" style="color:${COL.push}">Kraft</span>${F.injuryBlock?.("pushups") ? `<b style="font-size:1rem">pausiert</b>` : `<b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b>`}</div>
@@ -127,7 +127,7 @@
             <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/${d.checkMax}</small></b></div>
           </div></div>
         <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? [0, 0, 0] : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
-        ${perfect ? `<p class="small" style="margin:0">⭐ ${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge – alle Ringe geschlossen.</p>` : `<p class="small muted" style="margin:0">Schließe alle drei Ringe für einen perfekten Tag.</p>`}
+        ${perfect ? `<p class="small" style="margin:0">${F.ic("star", "inl")} ${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge – alle Ringe geschlossen.</p>` : `<p class="small muted" style="margin:0">Schließe alle drei Ringe für einen perfekten Tag.</p>`}
       </section>
       <section class="card">
         <div class="card-head"><h2>${openN ? "Heute zu tun" : "Alles erledigt 🎉"}</h2><span class="small muted">${done} von ${todo.length}</span></div>
@@ -247,7 +247,7 @@
       b.onpointerup = b.onpointerleave = () => clearTimeout(hold);
     });
     $$("[data-v]", root).forEach((b) => b.onclick = () => write(Number(b.dataset.v)));
-    $("#qs", root).onclick = async () => { const x = read(); if (!x) return toast("Bitte einen Wert eingeben"); $("#qs", root).disabled = true; await F.addEntries(C.save(x)); try { navigator.vibrate?.([15, 40, 15]); } catch (e) {} toast(`${C.title}: ${fmt(x, C.dec)} ${C.unit} gespeichert ✓`); location.hash = "#heute"; };
+    $("#qs", root).onclick = async () => { const x = read(); if (!x) return toast("Bitte einen Wert eingeben"); $("#qs", root).disabled = true; try { await F.addEntries(C.save(x)); } catch (e) { $("#qs", root).disabled = false; return toast(e.message, "err"); } try { navigator.vibrate?.([15, 40, 15]); } catch (e) {} toast(`${C.title}: ${fmt(x, C.dec)} ${C.unit} gespeichert ✓`); location.hash = "#heute"; };
   } };
 
   /* ============ Einstellungen: Tagesziele & Coach ============ */

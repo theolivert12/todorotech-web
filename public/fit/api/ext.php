@@ -502,6 +502,8 @@ function ext_route(string $r): void {
     case 'POST ingest':
         if (!device_ok()) fail('Zugangsschlüssel ungültig.', 401);
         $b = body(); if (!$b) { parse_str((string)file_get_contents('php://input'), $b); }
+        $known = ['data', 'date', 'steps', 'restingHr', 'hrv', 'weight', 'sleepH', 'bpSys', 'bpDia', 'exerciseMin', 'activeKcal'];
+        if (!$b || !is_array($b) || !array_intersect_key($b, array_flip($known))) fail('Keine gültigen Daten empfangen. Erwartet JSON, z. B. {"steps": 8123, "restingHr": 55}.');
         date_default_timezone_set('Europe/Berlin');
         $num = function ($v, bool $int = false) {   // „8.123“, „7,5“, „52 bpm“ … robust einlesen
             if ($v === null || $v === '') return null; if (is_array($v)) $v = end($v);

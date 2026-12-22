@@ -76,7 +76,8 @@
   async function flushQueue() {
     const q = JSON.parse(localStorage.getItem(QKEY) || "[]");
     if (!q.length) return;
-    try { await api("entries", { items: q }); localStorage.removeItem(QKEY); toast(`${q.length} offline gespeicherte Einträge übertragen`); } catch (e) {}
+    try { await api("entries", { items: q }); localStorage.removeItem(QKEY); toast(`${q.length} offline gespeicherte Einträge übertragen`); }
+    catch (e) { if (!(e instanceof TypeError) && !/anmelden/i.test(e.message)) { localStorage.removeItem(QKEY); toast("Offline-Eintrag nicht übernommen: " + e.message, "err"); } } // vom Server abgelehnt -> nicht endlos wiederholen
   }
 
   /* ================= Zustand ================= */
@@ -161,7 +162,7 @@
   }
 
   /* ================= Diagramm ================= */
-  function chart(series, { target = null, unit = "", height = 190, dec = 0 } = {}) {
+  function chart(series, { target = null, unit = "", height = 190, dec = 0, yMin = null, yMax = null } = {}) {
     const W = 360, H = height, P = { l: 38, r: 12, t: 14, b: 26 };
     const pts = series.flatMap((s) => s.pts);
     if (pts.length < 1) return `<div class="empty">Noch keine Daten in diesem Zeitraum.</div>`;
@@ -170,6 +171,7 @@
     let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * 0.12 || Math.abs(y1) * 0.1 || 1; y0 -= pad; y1 += pad;
     if (series.every((s) => s.zero)) y0 = Math.min(0, y0);
     if (y0 < 0 && Math.min(...ys) >= 0) y0 = 0; // keine negativen Achsenwerte bei nur positiven Daten
+    if (yMin != null) y0 = yMin; if (yMax != null) y1 = yMax;
     const X = (x) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r), Y = (y) => H - P.b - ((y - y0) / (y1 - y0)) * (H - P.t - P.b);
     let g = "";
     for (let i = 0; i <= 4; i++) {
@@ -179,7 +181,7 @@
     }
     const d0 = new Date(x0), d1 = new Date(x1);
     g += `<text x="${P.l}" y="${H - 8}" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${pad2(d0)}</text><text x="${W - P.r}" y="${H - 8}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${pad2(d1)}</text>`;
-    if (target != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W - P.r}" y="${Y(target) - 5}" text-anchor="end" font-size="9" fill="#F1F5F9" font-family="JetBrains Mono">Ziel ${fmt(target, dec)}</text>`;
+    if (target != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W - P.r}" y="${Y(target) - 5}" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".7" font-family="JetBrains Mono">Ziel ${fmt(target, dec)}</text>`;
     series.forEach((s) => {
       const sp = [...s.pts].sort((a, b) => a[0] - b[0]);
       const path = sp.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
@@ -187,7 +189,7 @@
       if (s.bars) sp.forEach((p) => { g += `<rect x="${X(p[0]) - 3}" y="${Y(p[1])}" width="6" height="${Math.max(0, H - P.b - Y(p[1]))}" rx="2" fill="${s.color}" fill-opacity=".85"/>`; });
       else g += `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
       const last = sp[sp.length - 1];
-      g += `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4" fill="${s.color}"/>`;
+      if (!s.bars) g += `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="${sp.length === 1 ? 5 : 4}" fill="${s.color}"/>`;
     });
     const legend = series.length > 1 ? `<div class="btns small muted">${series.map((s) => `<span><i style="display:inline-block;width:10px;height:3px;background:${s.color};vertical-align:middle;margin-right:5px"></i>${esc(s.name)}</span>`).join(" ")}</div>` : "";
     return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${esc(unit)}">${g}</svg>${legend}</div>`;
@@ -780,11 +782,11 @@
       case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : ""].filter(Boolean).join(" · ")];
       case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, "Sensor"];
       case "test": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, e.meta?.tries ? `${e.meta.tries.length} Versuche` : ""];
-      case "supp": return [`💊 ${esc(e.meta?.groupName || "Supplements")} genommen`, esc((e.meta?.items || []).join(", "))];
-      case "mood": return e.meta?.breath ? [`🫁 Atemübung ${Math.round(e.meta.breath / 60)} Min.`, e.meta?.rmssd ? `HRV ${fmt(e.meta.rmssd)} ms` : ""] : [`Stimmung ${e.v1}/5 · Energie ${e.v2}/5 · Stress ${e.v3}/5`, esc(e.note || "")];
+      case "supp": return [`${esc(e.meta?.groupName || "Supplements")} genommen`, esc((e.meta?.items || []).join(", "))];
+      case "mood": return e.meta?.breath ? [`Atemübung ${Math.round(e.meta.breath / 60)} Min.`, e.meta?.rmssd ? `HRV ${fmt(e.meta.rmssd)} ms` : ""] : [`Stimmung ${e.v1}/5 · Energie ${e.v2}/5 · Stress ${e.v3}/5`, esc(e.note || "")];
       case "meal": return [`🍽️ ${({ frueh: "Frühstück", mittag: "Mittagessen", abend: "Abendessen", snack: "Snack" })[e.meta?.kind] || "Mahlzeit"}`, esc(e.note || "")];
       case "fast": return [`⏱️ Fasten gestartet`, e.meta?.method ? esc(e.meta.method) : ""];
-      case "lab": return [`🧪 ${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, "Laborwert"];
+      case "lab": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, "Laborwert"];
       case "activity": return [`${esc(e.note || e.meta?.sport)}: ${e.v1 ? fmt(e.v1, 2) + " km · " : ""}${fmt(e.v2)} Min.${e.v3 ? ` · Ø ${fmt(e.v3)} bpm` : ""}`, e.source === "strava" ? "Strava" : ""];
     }
     return [e.type, ""];
@@ -850,7 +852,7 @@
         <div class="list">${[["pushups", "Liegestütz-Sätze"], ["bp", "Blutdruckmessungen"], ["hr", "Pulsmessungen"], ["weight", "Gewichtseinträge"], ["steps", "Schritte-Tage"], ["strength", "Krafteinheiten"], ["activity", "Aktivitäten"]].map(([k, l]) => `<div class="li"><span>${l}</span><span class="mono">${counts[k]}</span></div>`).join("")}</div>
         <div class="btns"><a class="btn ghost" href="api/?r=export" download>Alles exportieren (JSON)</a></div></section>
       <details class="card"><summary><h3>Passwort ändern</h3></summary>
-        <form id="pwForm"><input type="text" name="username" value="fit" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
+        <form id="pwForm"><input type="text" name="username" value="${esc(state.me || "")}" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
       <button class="btn ghost block" id="logout">Abmelden</button>
       <p class="small muted" style="text-align:center">Todorotech Fit · Daten liegen auf deinem eigenen Webspace, außerhalb des öffentlichen Bereichs.</p>
     `, "Einstellungen");
@@ -958,6 +960,8 @@
   // spürbares Feedback beim Antippen (wie native Apps)
   document.addEventListener("click", (e) => { if (e.target.closest(".tabs a, .btn, .tile, .seg button, .chip, .ringcard")) try { navigator.vibrate?.(8); } catch (x) {} }, true);
   window.addEventListener("online", flushQueue);
+  // Nicht abgefangene Fehler (z. B. vom Server abgelehnte Werte) sichtbar machen statt still zu scheitern
+  window.addEventListener("unhandledrejection", (ev) => { const m = ev.reason?.message || ""; if (!m || /transition|abort|skipped|NotAllowed/i.test(m)) return; toast(m, "err"); });
 
   async function start() {
     try { const s = await api("status"); state.me = s.name; state.admin = s.admin; state.flavor = s.flavor; } catch (e) {}

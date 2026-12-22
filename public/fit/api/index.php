@@ -167,13 +167,28 @@ function valid_name(string $n): bool { return (bool)preg_match('/^[\p{L}\p{N} ._
 /* ---------- Einträge ---------- */
 const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep', 'supp', 'mood', 'lab', 'meal', 'fast'];
 
-function clean_entry(array $e): array {
+/** Einzelne Eingabe: Fehler melden · Sammelimport: unplausible Zeile überspringen. */
+function entry_reject(string $msg): ?array { if (!empty($GLOBALS['ENTRY_STRICT'])) fail($msg); return null; }
+function clean_entry(array $e): ?array {
     $type = (string)($e['type'] ?? '');
     if (!in_array($type, TYPES, true)) fail('Unbekannter Typ: ' . $type);
     $ts = (string)($e['ts'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/', $ts)) fail('Ungültiges Datum.');
-    $num = fn($k) => (isset($e[$k]) && $e[$k] !== '' && is_numeric($e[$k])) ? (float)$e[$k] : null;
+    $num = fn($k) => (isset($e[$k]) && $e[$k] !== '' && is_numeric($e[$k]) && is_finite((float)$e[$k])) ? (float)$e[$k] : null;
     $meta = $e['meta'] ?? null;
+    // Plausibilität: verhindert, dass ein Tippfehler (z. B. 920 kg) Diagramme und Auswertungen verzerrt
+    $t = strtotime($ts);
+    if ($t === false || $t > time() + 2 * 86400) return entry_reject('Das Datum liegt in der Zukunft.');
+    if ($t < strtotime('1990-01-01')) return entry_reject('Das Datum ist zu alt.');
+    $R = ['weight' => [[20, 400, 1]], 'bp' => [[50, 260, 1], [30, 180, 1], [25, 250, 0]], 'hr' => [[20, 250, 0]], 'steps' => [[0, 200000, 1]],
+          'sleep' => [[0, 24, 1]], 'pushups' => [[0, 2000, 1]], 'strength' => [[0, 1000, 0], [0, 1000, 0], [0, 100, 0]], 'hold' => [[0, 36000, 1]],
+          'activity' => [[0, 1000, 0], [0, 10000, 0], [0, 260, 0]], 'mood' => [[1, 5, 0], [1, 5, 0], [1, 5, 0]], 'lab' => [[0, 1e6, 1]]];
+    foreach ($R[$type] ?? [] as $i => [$lo, $hi, $req]) {
+        $k = 'v' . ($i + 1); $v = $num($k);
+        if ($v === null && isset($e[$k]) && $e[$k] !== null && $e[$k] !== '') return entry_reject('Ungültiger Zahlenwert.');
+        if ($v === null && $req) return entry_reject('Bitte einen Wert angeben.');
+        if ($v !== null && ($v < $lo || $v > $hi)) return entry_reject(abs($v) > 1e7 ? "Der Wert ist unplausibel groß." : "Der Wert " . rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',') . " ist unplausibel (erlaubt: {$lo}–{$hi}).");
+    }
     return [
         'type' => $type, 'ts' => $ts, 'v1' => $num('v1'), 'v2' => $num('v2'), 'v3' => $num('v3'),
         'note' => isset($e['note']) ? mb_substr((string)$e['note'], 0, 300) : null,
@@ -224,8 +239,10 @@ function insert_entries(array $items): array {
     $up = db()->prepare('INSERT INTO entries' . $cols . ' ON CONFLICT(ext_id) DO UPDATE SET ts = excluded.ts, v1 = excluded.v1, v2 = excluded.v2, v3 = excluded.v3, meta = excluded.meta');
     $added = 0; $updated = 0; $ids = [];
     db()->beginTransaction();
+    $GLOBALS['ENTRY_STRICT'] = count($items) === 1;
     foreach ($items as $it) {
-        $e = clean_entry($it); $e['created'] = now();
+        if (!is_array($it)) continue;
+        $e = clean_entry($it); if ($e === null) continue; $e['created'] = now();
         if (!empty($it['upsert']) && $e['ext_id']) {
             $ex = db()->prepare('SELECT id FROM entries WHERE ext_id = ?'); $ex->execute([$e['ext_id']]); $had = $ex->fetchColumn();
             $up->execute($e); if ($had) $updated++; else { $added++; $ids[] = (int)db()->lastInsertId(); }
@@ -373,7 +390,7 @@ case 'GET entries':
 
 case 'POST entries':
     if (!logged_in()) { if (!device_ok()) fail('Bitte anmelden.', 401); setting('device_last_sync', now()); }
-    $b = body();
+    $b = body(); if (!$b) fail('Keine gültigen Daten empfangen.');
     $items = isset($b['items']) && is_array($b['items']) ? $b['items'] : [$b];
     if (count($items) > 5000) fail('Zu viele Einträge auf einmal (max. 5000).');
     out(insert_entries($items));

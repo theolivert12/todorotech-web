@@ -39,6 +39,7 @@
         const ser = p.series.map((s, si) => {
           const pts = vis[si].filter((q) => q[1] != null && isFinite(q[1])); if (!pts.length) return "";
           if (s.kind === "bars") { const bw = Math.max(2, Math.min(18, ((W - PAD_L - PAD_R) / Math.max(1, pts.length)) * 0.7)); return pts.map((q) => `<rect x="${sx(q[0]) - bw / 2}" y="${sy(Math.max(q[1], y0))}" width="${bw}" height="${Math.max(1, sy(y0) - sy(Math.max(q[1], y0)))}" rx="2" fill="${s.color}" opacity=".85"/>`).join(""); }
+          if (pts.length === 1) return `<circle cx="${sx(pts[0][0])}" cy="${sy(pts[0][1])}" r="5" fill="${s.color}"/>`; // einzelner Messwert
           if (s.kind === "dots") return pts.map((q) => `<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="${pts.length > 60 ? 3 : 4.5}" fill="${s.color}" opacity=".9"/>`).join("");
           const d = pts.map((q, i) => `${i ? "L" : "M"}${sx(q[0]).toFixed(1)} ${sy(q[1]).toFixed(1)}`).join(" ");
           return (s.kind === "area" ? `<path d="${d} L${sx(pts[pts.length - 1][0])} ${H - bot} L${sx(pts[0][0])} ${H - bot}Z" fill="${s.color}" opacity=".15"/>` : "") + `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
@@ -151,7 +152,7 @@
     const cmp = (a, b, dec, better = 1, unit = "") => a != null && b != null ? F.deltaHTML ? F.deltaHTML(a - b, dec, unit, better) : "" : "";
     root.innerHTML = `
       <section class="run-hero">${rt ? rt.svg : ""}<div><span class="l">${dateDE(e.ts)} · ${String(e.ts).slice(11, 16)} · ${esc(e.meta?.sport || "Lauf")}</span><h2>${esc(e.note || "Lauf")}</h2></div>
-        <button class="btn ghost small" id="rShare">📤 Teilen</button></section>
+        <button class="btn ghost small" id="rShare">${F.ic("share", "inl")} Teilen</button></section>
       <section class="stats">
         ${kpi("Distanz", fmt(e.v1, 2), " km")}${kpi("Zeit", hms(e.v2 * 60))}${kpi("Tempo", pace(paceS), " /km")}
         ${kpi("Ø Puls", e.v3 ? fmt(e.v3) : "–", " bpm", e.meta?.max_hr ? `max ${fmt(e.meta.max_hr)}` : "")}${kpi("Höhenmeter", fmt(m?.gain ?? e.meta?.elev ?? 0), " m")}${kpi("Kadenz", m?.cad ? fmt(m.cad) : "–", " spm")}
@@ -164,14 +165,14 @@
           ${kpi("Entkopplung", m.decoupling != null ? fmt(m.decoupling, 1) : "–", m.decoupling != null ? " %" : "", m.decoupling != null ? (m.decoupling < 5 ? "stabil 👍" : "Puls driftet") : "")}
           ${kpi("Tempo bei 140–149", m.speedAtHr?.[140] ? pace(1000 / m.speedAtHr[140]) : "–", m.speedAtHr?.[140] ? " /km" : "")}
         </div><p class="small muted" style="margin:0">Mehr Meter pro Herzschlag bei gleichem Puls = bessere Grundlagenausdauer. Entkopplung unter 5 % heißt: dein Puls blieb bei gleichem Tempo stabil.</p></section>` : `<section class="card"><p class="small muted">Für diesen Lauf gibt es keine Detaildaten (Puls/Tempo-Verlauf) – z. B. bei manuell eingetragenen Läufen.</p></section>`}
-      ${prs.length ? `<section class="card prcard"><h2>🏆 Neue Bestzeit${prs.length > 1 ? "en" : ""}</h2>${prs.map(([k, t]) => `<div class="li"><span>${BEST_L[k]}</span><b class="mono">${hms(t)}</b></div>`).join("")}</section>` : ""}
+      ${prs.length ? `<section class="card prcard"><h2>Neue Bestzeit${prs.length > 1 ? "en" : ""}</h2>${prs.map(([k, t]) => `<div class="li"><span>${BEST_L[k]}</span><b class="mono">${hms(t)}</b></div>`).join("")}</section>` : ""}
       ${S.distance ? `<section class="card"><h2>Verlauf</h2><div id="rz"></div></section>` : ""}
       ${m && zt > 1 ? `<section class="card"><h2>Pulszonen</h2><div class="zbar">${z.map((v, i) => v ? `<i style="flex:${v};background:${ZC[i]}" title="${ZN[i]}"></i>` : "").join("")}</div>
         <div class="list">${z.map((v, i) => `<div class="li"><span><i class="zdot" style="background:${ZC[i]}"></i>${ZN[i]}</span><span class="mono">${hms(v)} · ${Math.round((v / zt) * 100)} %</span></div>`).join("")}</div></section>` : ""}
       ${m && Object.keys(m.best || {}).length ? `<section class="card"><h2>Schnellste Abschnitte</h2><div class="list">${Object.entries(m.best).map(([k, t]) => `<div class="li"><span>${BEST_L[k]}</span><span class="mono">${hms(t)} · ${pace(t / (k / 1000))} /km</span></div>`).join("")}</div></section>` : ""}
       ${prev ? `<section class="card"><h2>Vergleich mit ${dateDE(prev.e.ts)}</h2><p class="small" style="margin:0">${esc(prev.e.note || "Lauf")} · ${fmt(prev.e.v1, 1)} km · ${pace((prev.e.v2 * 60) / prev.e.v1)} /km${prev.e.v3 ? ` · ${fmt(prev.e.v3)} bpm` : ""}</p>
         <p class="small" style="margin:6px 0 0">${(() => { const a = paceS, b = (prev.e.v2 * 60) / prev.e.v1, dh = e.v3 && prev.e.v3 ? e.v3 - prev.e.v3 : null; const ds = Math.round(b - a);
-          return `${ds >= 0 ? `⚡ ${ds} s/km schneller` : `${-ds} s/km langsamer`}${dh != null ? ` bei ${dh >= 0 ? "+" : "−"}${fmt(Math.abs(dh))} bpm Puls` : ""}.${dh != null && ds > 0 && dh <= 0 ? " Schneller und entspannter – echte Verbesserung! 💪" : ""}`; })()}</p>
+          return `${ds >= 0 ? `${ds} s/km schneller` : `${-ds} s/km langsamer`}${dh != null ? ` bei ${dh >= 0 ? "+" : "−"}${fmt(Math.abs(dh))} bpm Puls` : ""}.${dh != null && ds > 0 && dh <= 0 ? " Schneller und entspannter – echte Verbesserung! 💪" : ""}`; })()}</p>
         <a class="small" href="#run/${prev.e.id}">Lauf ansehen →</a></section>` : ""}`;
     if (S.distance) {
       const km = S.distance.map((x) => x / 1000), mk = (arr, f) => arr ? km.map((x, i) => [x, arr[i] == null ? null : f(arr[i])]) : null;
@@ -222,7 +223,7 @@
         <section class="card"><div class="card-head"><h2>Schritte pro Herzschlag & Kadenz</h2></div>${verdict(spb, 1, 2, "")}<div id="zSpb"></div></section>
         <section class="card"><div class="card-head"><h2>Entkopplung</h2></div>${verdict(dec, -1, 1, " %")}<div id="zDec"></div><p class="small muted" style="margin:0">Wie stark der Puls in der zweiten Laufhälfte bei gleichem Tempo steigt. Unter 5 % = solide Grundlage.</p></section>
         ${wpb.length ? `<section class="card"><div class="card-head"><h2>Watt pro Herzschlag</h2></div>${verdict(wpb, 1, 2, " W")}<div id="zW"></div></section>` : ""}
-        <section class="card"><h2>🏆 Bestzeiten</h2>${Object.keys(best).length ? `<div class="list">${Object.entries(best).map(([k, b]) => `<a class="li" href="#run/${b.e.id}"><span><span class="t">${BEST_L[k]}</span><br><span class="s">${dateDE(b.e.ts)} · ${esc(b.e.note || "")}</span></span><span class="mono">${hms(b.t)} · ${pace(b.t / (k / 1000))}</span></a>`).join("")}</div>` : `<p class="small muted">Noch keine.</p>`}
+        <section class="card"><h2>Bestzeiten</h2>${Object.keys(best).length ? `<div class="list">${Object.entries(best).map(([k, b]) => `<a class="li" href="#run/${b.e.id}"><span><span class="t">${BEST_L[k]}</span><br><span class="s">${dateDE(b.e.ts)} · ${esc(b.e.note || "")}</span></span><span class="mono">${hms(b.t)} · ${pace(b.t / (k / 1000))}</span></a>`).join("")}</div>` : `<p class="small muted">Noch keine.</p>`}
           <p class="small muted" style="margin:0">Schnellste Abschnitte aus all deinen Läufen (aus den GPS-Daten berechnet).</p></section>
         <section class="card"><h2>Alle Läufe</h2><div class="list">${[...R.list].reverse().slice(0, 30).map((x) => `<a class="li" href="#run/${x.e.id}"><span><span class="t">${esc(x.e.note || "Lauf")}</span><br><span class="s">${dateDE(x.e.ts)} · ${fmt(x.e.v1, 1)} km · ${pace((x.e.v2 * 60) / x.e.v1)} /km${x.e.v3 ? ` · ${fmt(x.e.v3)} bpm` : ""}</span></span><span class="mono">${hasM(x) && x.m.mPerBeat ? `${fmt(x.m.mPerBeat, 2)} m/♥` : ""}</span></a>`).join("")}</div></section>` : ""}`;
       const mount = (id, panels, opts = {}) => { const el = $("#" + id, root); if (el) zchart(el, { panels, onPick: pick, ...opts }); };
@@ -327,14 +328,14 @@
   F.ROUTES.teilen = { tab: "heute", title: () => "Teilen", render: async (root) => {
     const lastRun = E().filter(isRun)[0];
     root.innerHTML = `<p class="small muted">Erstellt ein Bild deiner Stats – zum Teilen per WhatsApp, Instagram oder Signal.</p>
-      <div class="tpls"><button class="tpl" data-s="day"><b>🔴 Mein Tag</b><span class="s">Ringe, Liegestütze, Schritte</span></button><button class="tpl" data-s="week"><b>📅 Meine Woche</b><span class="s">Kilometer, Trainingstage</span></button>
-      ${lastRun ? `<button class="tpl" data-s="run"><b>🏃 Letzter Lauf</b><span class="s">${dateDE(lastRun.ts)} · ${fmt(lastRun.v1, 1)} km</span></button>` : ""}<a class="tpl" href="#rueckblick/${today().slice(0, 4)}"><b>🎁 Jahresrückblick</b><span class="s">öffnen und dort teilen</span></a></div>`;
+      <div class="tpls"><button class="tpl" data-s="day"><b>${F.ic("target", "inl")} Mein Tag</b><span class="s">Ringe, Liegestütze, Schritte</span></button><button class="tpl" data-s="week"><b>${F.ic("calendar", "inl")} Meine Woche</b><span class="s">Kilometer, Trainingstage</span></button>
+      ${lastRun ? `<button class="tpl" data-s="run"><b>${F.ic("run", "inl")} Letzter Lauf</b><span class="s">${dateDE(lastRun.ts)} · ${fmt(lastRun.v1, 1)} km</span></button>` : ""}<a class="tpl" href="#rueckblick/${today().slice(0, 4)}"><b>${F.ic("trophy", "inl")} Jahresrückblick</b><span class="s">öffnen und dort teilen</span></a></div>`;
     $$("[data-s]", root).forEach((b) => b.onclick = async () => { const s = b.dataset.s; if (s === "day") { location.hash = "#heute"; setTimeout(shareDay, 900); } else if (s === "week") shareWeek(); else shareRun(lastRun, (await F.api("run&ext=" + encodeURIComponent(lastRun.ext_id || "")).catch(() => ({}))).m); });
   } };
   // Rückblick teilbar machen
   const origWr = F.ROUTES.rueckblick?.render;
   if (origWr) F.ROUTES.rueckblick.render = async (root, y) => {
-    await origWr(root, y); const b = document.createElement("button"); b.className = "btn block"; b.textContent = "📤 Rückblick teilen"; root.prepend(b);
+    await origWr(root, y); const b = document.createElement("button"); b.className = "btn block"; b.innerHTML = F.ic("share", "inl") + " Rückblick teilen"; root.prepend(b);
     b.onclick = async () => {
       await document.fonts?.ready; const c = canvas(1080, 1920), ctx = c.getContext("2d"); bg(ctx, 1080, 1920, C.yel);
       ctx.fillStyle = C.yel; ctx.font = font(700, 34, "Inter"); ctx.textAlign = "center"; ctx.fillText("MEIN JAHR", 540, 200); ctx.fillStyle = C.fg; ctx.font = font(700, 260); ctx.fillText(y || today().slice(0, 4), 540, 440);

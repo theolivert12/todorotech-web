@@ -122,7 +122,7 @@
 
       <details class="card" id="nCfg"><summary><span class="sum-l"><span class="ico">${F.icon("cog")}</span><span><h3>Plan anpassen</h3><span class="small muted">Zeiten, Erinnerungen, Körperdaten</span></span></span></summary>
         <div class="list">${Object.entries(KIND).map(([k, [l, ic, t0]]) => { const x = (c.meals || []).find((m) => m.kind === k), on = c.mealsOn ? c.mealsOn.includes(k) : true;
-          return `<label class="li"><span>${ic} ${l}</span><span style="display:flex;gap:8px;align-items:center"><input type="time" data-t="${k}" value="${esc(c.times?.[k] || x?.time || t0)}" style="width:auto;padding:6px"><input type="checkbox" data-on="${k}" ${on ? "checked" : ""} style="width:auto"></span></label>`; }).join("")}
+          return `<label class="li"><span>${F.ic(ic, "inl")} ${l}</span><span style="display:flex;gap:8px;align-items:center"><input type="time" data-t="${k}" value="${esc(c.times?.[k] || x?.time || t0)}" style="width:auto;padding:6px"><input type="checkbox" data-on="${k}" ${on ? "checked" : ""} style="width:auto"></span></label>`; }).join("")}
           <label class="li"><span>Erinnerung zu jeder Mahlzeit<br><span class="s">mit Idee und Knopf „Gegessen“</span></span><input type="checkbox" id="nRem" ${c.remind ? "checked" : ""} style="width:auto"></label></div>
         ${body(c, prof)}
         <div class="btns" style="margin-top:12px"><button class="btn block" id="nSave">Speichern</button></div>

@@ -47,10 +47,10 @@
     try { info = await api("ios_info"); } catch (e) {}
     const last = info.last;
     const sub = last ? `✓ verbunden · zuletzt ${new Date(last.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "noch nicht verbunden";
-    let mode = "exp";
+    let mode = "sc";
     el.insertAdjacentHTML(isIOS ? "afterbegin" : "beforeend", `<details class="card" id="c-ios" ${isIOS && !last ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Apple Health / Apple Watch</h3><span class="small muted">${sub}</span></span></span></summary>
-      <div class="seg" id="iosSeg" style="margin:12px 0 10px"><button data-mode="exp" class="on">Datei-Import</button><button data-mode="sc">Kurzbefehl</button><button data-mode="app">App (Abo)</button></div>
-      <div id="iosExp">
+      <div class="seg" id="iosSeg" style="margin:12px 0 10px"><button data-mode="sc" class="on">Automatisch</button><button data-mode="exp">Datei-Import</button><button data-mode="app">App (Abo)</button></div>
+      <div id="iosExp" hidden>
         <p class="small muted" style="margin:0 0 8px">Kostenlos, ohne Zusatz-App. Am besten einmal pro Woche – bereits importierte Tage werden nur aktualisiert, nicht doppelt gezählt.</p>
         <div class="ios-step"><span class="ios-n">1</span><div>iPhone: App <b>Health</b> → oben rechts dein <b>Profilbild</b> → ganz unten <b>„Alle Gesundheitsdaten exportieren“</b> → <b>Exportieren</b>. Dauert je nach Datenmenge ein bis zwei Minuten.</div></div>
         <div class="ios-step"><span class="ios-n">2</span><div>Im Teilen-Menü <b>„In Dateien sichern“</b> wählen (oder direkt hier unten auswählen, wenn du die App am iPhone offen hast).</div></div>
@@ -60,7 +60,7 @@
           <div id="iosProg" class="small muted" style="margin-top:8px"></div></div></div>
         <p class="small muted" style="margin:8px 0 0">Die Datei wird nur auf deinem Gerät ausgewertet. Übertragen werden nur Tageswerte: Schritte, Ruhepuls, HRV, Schlaf, Gewicht, Blutdruck${"\u00A0"}– und Workouts, falls kein Strava verbunden ist.</p>
       </div>
-      <div id="iosLink" hidden><div class="ios-step"><span class="ios-n">1</span><div><b>Deinen persönlichen Link holen</b>
+      <div id="iosLink"><div class="ios-step"><span class="ios-n">1</span><div><b>Deinen persönlichen Link holen</b>
         <div class="btns" style="margin-top:8px"><button class="btn small" id="iosTok">${info.token ? "Neuen Link erzeugen" : "Link erzeugen"}</button></div><div id="iosOut"></div>
         <p class="small muted" style="margin:6px 0 0">Der Link ist wie ein Passwort – nicht weitergeben.</p></div></div></div>
       <div id="iosApp" hidden>
@@ -70,13 +70,28 @@
         <div class="ios-step"><span class="ios-n">5</span><div>Automation <b>einschalten</b> und einmal <b>„Manual Export“</b> antippen. Fertig – hier steht dann „✓ verbunden“.</div></div>
         <p class="small muted" style="margin:8px 0 0">Automatische Übertragung braucht dort das Premium-Abo (7 Tage gratis testbar). Läufe kommen weiter über Strava${"\u00A0"}– ohne Strava übernimmt die App auch Workouts.</p>
       </div>
-      <div id="iosSc" hidden>
-        <div class="ios-step"><span class="ios-n">2</span><div>App <b>Kurzbefehle</b> → <b>+</b>. Aktion <b>„Health-Samples suchen“</b>: Typ <b>Schritte</b>, Startdatum <b>heute</b>, gruppieren nach <b>Tag</b>. Das Gleiche noch einmal mit <b>Ruheherzfrequenz</b>.</div></div>
-        <div class="ios-step"><span class="ios-n">3</span><div>Aktion <b>„Inhalte von URL abrufen“</b>: URL = dein Link · Methode <b>POST</b> · Anfragetext <b>JSON</b> · Felder <code class="tap" data-copy="steps">steps</code> und <code class="tap" data-copy="restingHr">restingHr</code> (Typ Zahl) mit den beiden Ergebnissen.</div></div>
-        <div class="ios-step"><span class="ios-n">4</span><div>Einmal <b>▶︎ ausführen</b> (Health erlauben). Dann <b>Automation</b> → <b>App</b> → z.&nbsp;B. <b>WhatsApp</b> „wird geöffnet“ → <b>Sofort ausführen</b>. So läuft es von allein, während das iPhone entsperrt ist (gesperrt gibt iOS keine Health-Daten heraus).</div></div>
-        <p class="small muted" style="margin:8px 0 0">Kostenlos und täglich automatisch. Optional weitere Felder: <code>hrv</code>, <code>sleepH</code>, <code>weight</code>.</p>
+      <div id="iosSc">
+        <p class="small muted" style="margin:0 0 8px">Nur 2 Bausteine, einmal 5 Minuten – danach läuft es von allein. Die Begriffe unten heißen genau so auf dem iPhone.</p>
+        <div class="ios-step"><span class="ios-n">2</span><div><b>Kurzbefehl anlegen</b>
+          <ol class="ios-sub"><li>App <b>Kurzbefehle</b> öffnen → oben rechts <b>+</b>.</li>
+          <li>Unten ins Suchfeld <b>Health</b> tippen → <b>„Health-Messungen suchen“</b> antippen.</li>
+          <li>Im Baustein auf das blaue <b>Typ</b> tippen → <b>Schritte</b>. Dann <b>„Filter hinzufügen“</b> → <b>Startdatum</b> → <b>ist heute</b>.</li>
+          <li>Darunter <b>„Gruppieren nach“</b> → <b>Tag</b>.</li></ol></div></div>
+        <div class="ios-step"><span class="ios-n">3</span><div><b>An die App schicken</b>
+          <ol class="ios-sub"><li>Wieder ins Suchfeld: <b>URL</b> → <b>„Inhalte von URL abrufen“</b> antippen.</li>
+          <li>Auf das blaue <b>URL</b> tippen und deinen Link aus Schritt 1 einfügen.</li>
+          <li>Auf <b>›</b> (mehr anzeigen) tippen: <b>Methode</b> → <b>POST</b>. <b>Haupttext anfordern</b> → <b>JSON</b>.</li>
+          <li><b>„Neues Feld hinzufügen“</b> → <b>Nummer</b>. Links (Schlüssel): <code class="tap" data-copy="steps">steps</code> · rechts (Wert): lange drücken → <b>Variable auswählen</b> → <b>Health-Messungen</b>.</li></ol></div></div>
+        <div class="ios-step"><span class="ios-n">4</span><div><b>Testen</b>: unten rechts <b>▶︎</b>. Health-Zugriff <b>erlauben</b>. Dann hier „Verbindung prüfen“ – es sollte „✓ verbunden“ stehen.</div></div>
+        <div class="ios-step"><span class="ios-n">5</span><div><b>Automatisch machen</b>
+          <ol class="ios-sub"><li>Unten <b>Automation</b> → <b>+</b> (oder „Neue Automation“).</li>
+          <li><b>App</b> → <b>Auswählen</b> → z.&nbsp;B. <b>WhatsApp</b> → <b>Wird geöffnet</b>.</li>
+          <li><b>Sofort ausführen</b> wählen → <b>Weiter</b> → deinen Kurzbefehl antippen. Fertig.</li></ol>
+          <p class="small muted" style="margin:6px 0 0">Bei jedem WhatsApp-Öffnen gehen die Schritte still rüber. Eine feste Uhrzeit klappt oft nicht, weil iOS bei gesperrtem iPhone keine Health-Daten herausgibt.</p></div></div>
+        <details class="small" style="margin-top:8px"><summary class="muted">Optional: Ruhepuls auch übertragen</summary>
+          <p class="muted" style="margin:6px 0 0">In Schritt 2 einen zweiten Baustein „Health-Messungen suchen“ mit Typ <b>Ruheherzfrequenz</b> hinzufügen. In Schritt 3 ein zweites Feld <b>Nummer</b>: <code class="tap" data-copy="restingHr">restingHr</code> → Variable <b>Health-Messungen</b> (die zweite). Ebenso möglich: <code>hrv</code>, <code>sleepH</code>, <code>weight</code>.</p></details>
       </div>
-      <div class="btns" id="iosChkW" style="margin-top:12px" hidden><button class="btn ghost small" id="iosChk">Verbindung prüfen</button></div>
+      <div class="btns" id="iosChkW" style="margin-top:12px"><button class="btn ghost small" id="iosChk">Verbindung prüfen</button></div>
       ${isIOS ? `<p class="small muted" style="margin-top:8px">iPhone-Hinweise: Bluetooth-Brustgurte gehen in Safari nicht (Apple-Einschränkung) – nimm die Apple Watch. Benachrichtigungen gibt es nur, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert ist.</p>` : ""}
     </details>`);
     const card = $("#c-ios", el);

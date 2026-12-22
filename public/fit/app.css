@@ -697,3 +697,5 @@ header.top .back { min-width: 44px; min-height: 44px; }
 .ngroups.muted-all { opacity: .45; pointer-events: none; }
 .ngrp > a.small { display: inline-block; margin-top: 4px; }
 .nmaster .btns:empty { display: none; }
+.ios-sub { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: .9rem; }
+.ios-sub li::marker { color: var(--muted); }

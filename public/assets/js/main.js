@@ -32,11 +32,15 @@
       bg: "#EEF2F7", fg: "#0F172A", muted: "#475569", card: "#FFFFFF", line: "rgba(15,23,42,.12)",
       accent: "#E11D48", onAccent: "#FFFFFF", mark: "#E11D48", chart: 0.5, fade: 0.5
     },
-    { // 05 Über mich – warmes Papier
+    { // 05 Kooperationen – tiefes Petrol
+      bg: "#06201F", fg: "#ECFDF5", muted: "#9CC9BF", card: "#0B2D2B", line: "rgba(236,253,245,.13)",
+      accent: "#FB3B63", onAccent: "#FFFFFF", mark: "#2DD4BF", chart: 0.5, fade: 0.5
+    },
+    { // 06 Über mich – warmes Papier
       bg: "#F3EFE7", fg: "#1C1917", muted: "#57534E", card: "#FFFFFF", line: "rgba(28,25,23,.12)",
       accent: "#E11D48", onAccent: "#FFFFFF", mark: "#E11D48", chart: 0.5, fade: 0.2
     },
-    { // 06 Kontakt – Markenrot
+    { // 07 Kontakt – Markenrot
       bg: "#E11D48", fg: "#FFFFFF", muted: "#FFE4E6", card: "#BE123C", line: "rgba(255,255,255,.3)",
       accent: "#0F172A", onAccent: "#FFFFFF", mark: "#0F172A", chart: 0.75, fade: 0.35
     }

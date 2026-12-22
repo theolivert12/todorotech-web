@@ -275,6 +275,37 @@ function nutrition_messages(callable $due): array {
 }
 
 /** Fasten: Erinnerungen zum Essensfenster (öffnet, schließt bald, Fastenzeit beginnt, 5:2-Fastentag). */
+/** Fasten-Meilensteine (3, 6, 12, 18 … h) und neuer persönlicher Rekord – je Fastenphase nur einmal, nachts (22–7 Uhr) wird nichts geschickt. */
+function fasting_milestone(string $lastTs, float $h, float $target, bool $goalOn): array {
+    $hour = (int)date('G'); if ($hour < 7 || $hour >= 22) return [];
+    if ($h > 50) return []; // länger her = kein laufendes Fasten mehr, sondern nur nichts eingetragen
+    $st = json_decode(setting('fast_ms') ?? '{}', true) ?: [];
+    if (($st['start'] ?? '') !== $lastTs) $st = ['start' => $lastTs, 'done' => [], 'record' => false];
+    // längste bisherige Fastenphase: Abstand bis zur nächsten Mahlzeit
+    $ev = db()->query("SELECT ts, type FROM entries WHERE type IN ('meal','fast') ORDER BY ts")->fetchAll();
+    $best = 0; $prev = null;
+    foreach ($ev as $e) { if ($prev && $e['type'] === 'meal' && $prev['ts'] < $lastTs && ($g = (strtotime($e['ts']) - strtotime($prev['ts'])) / 3600) <= 50) $best = max($best, $g); $prev = $e; }
+    $MS = [3 => ['💧 3 Stunden geschafft', 'Guter Start – der Blutzucker pendelt sich ein. Weiter so!'],
+        6 => ['👍 6 Stunden gefastet', 'Super gemacht! Dein Körper stellt langsam auf die Reserven um.'],
+        12 => ['🔥 12 Stunden – stark!', 'Halbzeit eines ganzen Tages. Jetzt läuft die Fettverbrennung richtig an.'],
+        16 => ['💪 16 Stunden gefastet', 'Das klassische 16:8 ist geschafft. Respekt!'],
+        18 => ['🚀 18 Stunden – Wahnsinn!', 'Das schaffen die wenigsten. Du ziehst das richtig durch.'],
+        20 => ['⚡ 20 Stunden', 'Warrior-Niveau erreicht. Hör auf deinen Körper und trink genug.'],
+        24 => ['🏅 24 Stunden – ein ganzer Tag!', 'Unglaublich. Brich das Fasten später bewusst mit etwas Leichtem.'],
+        36 => ['🏆 36 Stunden', 'Extrem stark. Achte auf Salz, Wasser und wie es dir geht.'],
+        48 => ['👑 48 Stunden', 'Zwei volle Tage. Bitte nur, wenn du dich gut fühlst – und sanft wieder anfangen.']];
+    $new = null;
+    foreach ($MS as $m => $_) if ($h >= $m && !in_array($m, $st['done'], true)) { $st['done'][] = $m; $new = $m; }
+    if ($new !== null && $goalOn && abs($new - $target) < 0.01) $new = null; // dafür gibt es schon die Ziel-Nachricht
+    $rec = !$st['record'] && $best >= 3 && $h > $best + 0.25 && $h >= 3;
+    if ($rec) $st['record'] = true;
+    setting('fast_ms', json_encode($st));
+    $fmt = fn($x) => floor($x) . ' h' . (($mm = (int)round(($x - floor($x)) * 60)) ? ' ' . str_pad((string)$mm, 2, '0', STR_PAD_LEFT) . ' min' : '');
+    if ($rec) return [['title' => '🏆 Boah, neuer Rekord!', 'body' => 'Schon ' . $fmt($h) . ' gefastet – so lange hast du noch nie durchgehalten (bisher ' . $fmt($best) . ').' . ($new ? " {$MS[$new][1]}" : ''), 'url' => '/fit/#fasten', 'tag' => 'fast-ms']];
+    if ($new !== null) return [['title' => $MS[$new][0], 'body' => $MS[$new][1] . ($best > 0 && $h < $best ? ' Bis zu deinem Rekord (' . $fmt($best) . ') fehlen noch ' . $fmt($best - $h) . '.' : ''), 'url' => '/fit/#fasten', 'tag' => 'fast-ms']];
+    return [];
+}
+
 function fasting_messages(callable $due): array {
     $f = kv_get('fasting', []) ?: [];
     if (empty($f['active'])) return [];
@@ -285,6 +316,7 @@ function fasting_messages(callable $due): array {
     $lastTs = db()->query("SELECT MAX(ts) FROM entries WHERE type IN ('meal','fast')")->fetchColumn();
     $h = $lastTs ? max(0, (time() - strtotime($lastTs)) / 3600) : null;
     $hTxt = $h !== null ? (floor($h) . ' h ' . str_pad((string)round(($h - floor($h)) * 60), 2, '0', STR_PAD_LEFT) . ' min') : '';
+    if ($lastTs && ($r['milestones'] ?? true)) foreach (fasting_milestone($lastTs, $h, (float)($f['target'] ?? 16), !empty($r['goal'])) as $m) $out[] = $m;
     if (($f['method'] ?? '') === '5:2') {
         if (in_array($dow, array_map('intval', $f['fastDays'] ?? [1, 4]), true) && $due('07:30'))
             $out[] = ['title' => '🌱 Heute ist Fastentag (5:2)', 'body' => 'Ziel: rund ' . (int)($f['kcal'] ?? 500) . ' kcal. Viel trinken – Wasser, Tee, Kaffee schwarz.', 'url' => '/fit/#fasten', 'tag' => 'fast-52'];
@@ -485,9 +517,13 @@ function ev_daily(int $u, string $metric, string $from, string $to): array {
             'pushups' => "SELECT substr(ts,1,10) d, SUM(MIN(v1, COALESCE(json_extract(meta,'$.auto'), 0))) v FROM entries WHERE type='pushups' AND ((source='camera' AND json_extract(meta,'$.mode')='camera') OR (source='sensor' AND json_extract(meta,'$.mode')='motion')) AND v1 > 0 AND v1 <= 300 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'steps' => "SELECT substr(ts,1,10) d, MAX(v1) v FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'runkm' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='activity' AND json_extract(meta,'$.sport') IN ('Run','TrailRun','VirtualRun','Laufen') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
-            'activemin' => "SELECT substr(ts,1,10) d, SUM(CASE WHEN type='activity' THEN COALESCE(v2,0) ELSE COALESCE(v1,0) END) v FROM entries WHERE type IN ('activity','mobility') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            // aktive Minuten: max(Workouts, Trainingsminuten von Uhr/Handy) + Mobilität
+            'activemin' => "SELECT d, MAX(SUM(CASE WHEN t='activity' THEN v ELSE 0 END), MAX(CASE WHEN t='dev' THEN v ELSE 0 END)) + SUM(CASE WHEN t='mobility' THEN v ELSE 0 END) v FROM (
+                SELECT substr(ts,1,10) d, type t, COALESCE(v2,0) v FROM entries WHERE type='activity' AND substr(ts,1,10) BETWEEN ? AND ?
+                UNION ALL SELECT substr(ts,1,10), 'mobility', COALESCE(v1,0) FROM entries WHERE type='mobility' AND substr(ts,1,10) BETWEEN ? AND ?
+                UNION ALL SELECT substr(ts,1,10), 'dev', COALESCE(json_extract(meta,'$.exerciseMin'),0) FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ?) GROUP BY d",
         };
-        $q = db()->prepare($sql); $q->execute([$from, $to]); $out = [];
+        $q = db()->prepare($sql); $q->execute(array_merge(...array_fill(0, substr_count($sql, 'BETWEEN ? AND ?'), [$from, $to]))); $out = [];
         foreach ($q->fetchAll() as $r) $out[$r['d']] = round((float)$r['v'], $metric === 'runkm' ? 1 : 0);
         return $out;
     } catch (Throwable $e) { return []; } finally { use_user($prev); }

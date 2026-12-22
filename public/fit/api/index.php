@@ -312,6 +312,14 @@ case 'POST logout':
     $_SESSION = []; session_destroy();
     out(['ok' => true]);
 
+case 'POST rename':
+    require_login();
+    $name = trim(preg_replace('/\s+/u', ' ', (string)(body()['name'] ?? '')));
+    if (!valid_name($name)) fail('Name: 2–30 Zeichen (Buchstaben, Zahlen, Leerzeichen, . _ -).');
+    $ex = adb()->prepare('SELECT 1 FROM accounts WHERE name = ? AND id <> ?'); $ex->execute([$name, uid()]); if ($ex->fetchColumn()) fail('Dieser Name ist schon vergeben.', 409);
+    adb()->prepare('UPDATE accounts SET name = ? WHERE id = ?')->execute([$name, uid()]);
+    out(['ok' => true, 'name' => $name]);
+
 case 'POST password':
     require_login();
     $b = body();

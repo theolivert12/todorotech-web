@@ -6,7 +6,7 @@
   const { $, $$, esc, fmt, today, dayKey } = F;
   F.LEAN = true;
   const E = () => F.state.entries;
-  const go = (hash, after) => { closeAll(); if (location.hash === hash) F.render(); else location.hash = hash; if (after) setTimeout(after, 450); };
+  const go = (hash, after) => { closeAll(); if (F.nav) F.nav.go(hash); else if (location.hash === hash) F.render(); else location.hash = hash; if (after) setTimeout(after, 550); };
   const openCard = (id) => () => { let n = 0; const t = setInterval(() => { const d = document.getElementById(id); if (d || ++n > 20) { clearInterval(t); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); } } }, 150); };
   const view = (v) => () => { F.state.aview = v; };
 
@@ -79,7 +79,4 @@
     else if (e.target.closest("[data-add]")) { e.preventDefault(); openSheet(); }
   });
   addEventListener("hashchange", closeAll);
-  // Wischen vom linken Rand öffnet das Menü
-  let sx = null; addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX < 18 ? [t.clientX, t.clientY] : null; }, { passive: true });
-  addEventListener("touchend", (e) => { if (!sx) return; const t = e.changedTouches[0]; if (t.clientX - sx[0] > 70 && Math.abs(t.clientY - sx[1]) < 60 && F.state.logged) openDrawer(); sx = null; }, { passive: true });
 })();

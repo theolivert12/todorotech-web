@@ -225,7 +225,7 @@
   const TABS = [["heute", "Heute", "home"], ["verlauf", "Analyse", "chart"], ["+", "", "plus"], ["ziele", "Ziele", "target"], ["menu", "Menü", "menu"]];
   function shell(inner, title, opt = {}) {
     const sub = ["erfassen", "einstellungen"].includes(state.tab) && !opt.back;
-    return `<header class="top">${opt.back || sub ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#heute')" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
+    return `<header class="top">${opt.back || sub ? `<button class="back" onclick="FIT.nav ? FIT.nav.back() : history.back()" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
         : `<button class="iconbtn" data-menu aria-label="Menü öffnen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><span class="ttl">${esc(title)}</span><span class="wm sm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b></span></span>`}</header>
       <main>${inner}</main>
       <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => k === "+" ? `<button class="tab-add" data-add aria-label="Schnell eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
@@ -864,6 +864,10 @@
       <section class="card"><h2>Deine Daten</h2>
         <div class="list">${[["pushups", "Liegestütz-Sätze"], ["bp", "Blutdruckmessungen"], ["hr", "Pulsmessungen"], ["weight", "Gewichtseinträge"], ["steps", "Schritte-Tage"], ["strength", "Krafteinheiten"], ["activity", "Aktivitäten"]].map(([k, l]) => `<div class="li"><span>${l}</span><span class="mono">${counts[k]}</span></div>`).join("")}</div>
         <div class="btns"><a class="btn ghost" href="api/?r=export" download>Alles exportieren (JSON)</a></div></section>
+      <details class="card" id="c-name"><summary><h3>Name ändern</h3></summary>
+        <form id="nameForm"><label>Dein Name / Spitzname<input name="name" required minlength="2" maxlength="30" autocomplete="nickname" value="${esc(state.me || "")}"></label>
+        <p class="small muted" style="margin:4px 0 10px">So sehen dich die anderen in Wettbewerben. Du meldest dich danach mit dem neuen Namen an (Groß-/Kleinschreibung egal).</p>
+        <button class="btn">Speichern</button></form></details>
       <details class="card"><summary><h3>Passwort ändern</h3></summary>
         <form id="pwForm"><input type="text" name="username" value="${esc(state.me || "")}" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
       <button class="btn ghost block" id="logout">Abmelden</button>
@@ -871,6 +875,8 @@
     `, "Einstellungen");
     const ib = $("#installBtn"); if (ib) ib.onclick = install;
     $("#logout").onclick = async () => { await api("logout", {}); state.logged = false; render(); };
+    const nf = $("#nameForm"); if (nf) nf.onsubmit = async (ev) => { ev.preventDefault();
+      try { const r = await api("rename", { name: nf.name.value }); state.me = r.name; try { localStorage.setItem("fitName", r.name); } catch (e) {} toast(`Du heißt jetzt ${r.name}`, "ok"); render(); } catch (e) { toast(e.message, "err"); } };
     $("#pwForm").onsubmit = async (ev) => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); try { await api("password", { old: d.old, new: d.new }); toast("Passwort geändert ✓"); ev.target.reset(); } catch (e) { toast(e.message); } };
     const sf = $("#sForm"); if (sf) sf.onsubmit = async (ev) => { ev.preventDefault(); try { await api("strava_config", Object.fromEntries(new FormData(sf))); toast("Gespeichert ✓"); render(); } catch (e) { toast(e.message); } };
     const sync = async (full) => { toast("Synchronisiere …"); try { const r = await api("strava_sync", { full }); await loadData(); toast(`Strava: ${r.fetched} geladen · ${r.added} neu · ${r.updated || 0} aktualisiert`); render(); } catch (e) { toast(e.message); } };

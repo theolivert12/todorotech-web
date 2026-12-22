@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.Record
@@ -46,6 +47,7 @@ object HealthSync {
         HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(BloodPressureRecord::class),
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
     )
     val ALL = READ + BACKGROUND + HISTORY
 
@@ -89,6 +91,27 @@ object HealthSync {
         val n = linkedMapOf<String, Int>()
         fun add(o: JSONObject, label: String) { items.put(o.put("source", "healthconnect")); n[label] = (n[label] ?: 0) + 1 }
 
+        // Aktive Minuten je Tag: Trainings (Uhr, Google Fit, Fitbit …) und zügiges Gehen aus den Schritten (≥ 80 Schritte/Min.)
+        val sessMin = mutableMapOf<LocalDate, Double>()
+        if (has(ExerciseSessionRecord::class)) readAll(c, ExerciseSessionRecord::class, range).forEach {
+            val d = it.startTime.atZone(z).toLocalDate(); if (d.isBefore(start)) return@forEach
+            val m = Duration.between(it.startTime, it.endTime).toMinutes().toDouble()
+            if (m in 1.0..600.0) sessMin[d] = (sessMin[d] ?: 0.0) + m
+        }
+        val briskMin = mutableMapOf<LocalDate, Double>()
+        if (has(StepsRecord::class)) {
+            // nur die Quelle mit den meisten Schritten je Tag, damit Handy + Uhr nicht doppelt zählen
+            val byDay = readAll(c, StepsRecord::class, range).filter { !it.startTime.isBefore(fromI) }.groupBy { it.startTime.atZone(z).toLocalDate() }
+            for ((d, recs) in byDay) {
+                val best = recs.groupBy { it.metadata.dataOrigin.packageName }.maxByOrNull { e -> e.value.sumOf { it.count } }?.value ?: continue
+                var mins = 0.0
+                for (r in best) {
+                    val m = Duration.between(r.startTime, r.endTime).seconds / 60.0
+                    if (m >= 1.0 && m <= 60.0 && r.count / m >= 80.0) mins += m
+                }
+                briskMin[d] = mins
+            }
+        }
         // Schritte je Tag (Summe aller Quellen, von Health Connect bereinigt)
         if (has(StepsRecord::class)) {
             val res = c.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
@@ -98,7 +121,10 @@ object HealthSync {
             for (r in res) {
                 val steps = r.result[StepsRecord.COUNT_TOTAL] ?: continue
                 val d = r.startTime.toLocalDate()
-                add(JSONObject().put("type", "steps").put("ts", "${d}T12:00:00").put("v1", steps).put("ext_id", "hc:steps:$d").put("upsert", true), "Schritte")
+                val o = JSONObject().put("type", "steps").put("ts", "${d}T12:00:00").put("v1", steps).put("ext_id", "hc:steps:$d").put("upsert", true)
+                val sm = sessMin[d] ?: 0.0; val bm = briskMin[d] ?: 0.0
+                if (sm > 0 || bm > 0) o.put("meta", JSONObject().put("exerciseMin", maxOf(sm, bm).roundToInt()).put("sessionMin", sm.roundToInt()).put("briskMin", bm.roundToInt()))
+                add(o, "Schritte")
             }
         }
         // Schlaf: Summe der Schlafphasen, dem Aufwach-Tag zugeordnet
@@ -166,7 +192,8 @@ object HealthSync {
         fun appName(pkg: String) = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
         val types: List<Pair<String, KClass<out Record>>> = listOf(
             "Schritte" to StepsRecord::class, "Schlaf" to SleepSessionRecord::class, "Ruhepuls" to RestingHeartRateRecord::class, "Puls (Messungen)" to HeartRateRecord::class,
-            "HRV" to HeartRateVariabilityRmssdRecord::class, "Gewicht" to WeightRecord::class, "Blutdruck" to BloodPressureRecord::class)
+            "HRV" to HeartRateVariabilityRmssdRecord::class, "Gewicht" to WeightRecord::class, "Blutdruck" to BloodPressureRecord::class,
+            "Trainings" to ExerciseSessionRecord::class)
         val sb = StringBuilder("Health Connect, letzte 30 Tage:\n")
         var total = 0
         for ((label, t) in types) {

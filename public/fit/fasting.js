@@ -22,7 +22,7 @@
     ["custom", "Individuell", "Eigenes Fenster", 0, "", ""],
   ];
   const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-  const DEF = { active: false, method: "16:8", start: "12:00", end: "20:00", target: 16, days: [1, 2, 3, 4, 5, 6, 7], fastDays: [1, 4], kcal: 500, remind: { open: true, closeSoon: true, close: false, goal: true } };
+  const DEF = { active: false, method: "16:8", start: "12:00", end: "20:00", target: 16, days: [1, 2, 3, 4, 5, 6, 7], fastDays: [1, 4], kcal: 500, remind: { open: true, closeSoon: true, close: false, goal: true, milestones: true } };
 
   const mins = (hm) => { const [h, m] = String(hm || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
   const windowH = (c) => { let d = mins(c.end) - mins(c.start); if (d <= 0) d += 1440; return d / 60; };
@@ -138,7 +138,7 @@
         </div>
         <h3 style="margin:16px 0 4px">Erinnerungen (Push)</h3>
         <div class="list">
-          ${[["open", "Essensfenster öffnet", "mit Knopf „Mahlzeit eingetragen“"], ["closeSoon", "30 Min. vor Fensterende", "letzte Chance zu essen"], ["close", "Fastenzeit beginnt", "zum Fensterende"], ["goal", "Fastenziel erreicht", "wenn deine Stunden voll sind"]]
+          ${[["open", "Essensfenster öffnet", "mit Knopf „Mahlzeit eingetragen“"], ["closeSoon", "30 Min. vor Fensterende", "letzte Chance zu essen"], ["close", "Fastenzeit beginnt", "zum Fensterende"], ["goal", "Fastenziel erreicht", "wenn deine Stunden voll sind"], ["milestones", "Meilensteine & Rekorde", "Lob nach 3, 6, 12, 18 … Stunden und bei neuem Rekord"]]
             .map(([k, l, s]) => `<label class="li"><span>${l}<br><span class="s">${s}</span></span><input type="checkbox" data-r="${k}" ${c.remind[k] ? "checked" : ""} style="width:auto"></label>`).join("")}
         </div>
         <div id="fPush"></div>

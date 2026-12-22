@@ -182,6 +182,13 @@
     return `<div class="heat">${M.map((x) => `<span style="--h:${col(m[x])}"><b>${fmt(m[x], m[x] % 1 ? 1 : 0)}</b>${x}</span>`).join("")}</div>
       <p class="small muted" style="margin:0">Sätze diese Woche (Hilfsmuskeln zählen halb). Faustregel für Muskelaufbau: ca. 10–20 Sätze pro Muskel und Woche. Orange = sehr viel.</p>`;
   }
+  // Laufendes Training: auf „Heute“ immer sichtbar und mit einem Tipp fortsetzbar
+  F.hook("heute-hero", (el) => {
+    const ws = getWS(); if (!ws) return;
+    const done = ws.ex.reduce((s, x) => s + x.sets.filter((z) => z.done).length, 0), min = Math.round((Date.now() - ws.start) / 60000);
+    el.insertAdjacentHTML("afterbegin", `<a class="card wsbar" href="#w"><span class="live-dot"></span><span><b>${esc(ws.name || "Training")} läuft</b><span class="small muted">${min} Min. · ${done} Sätze erledigt</span></span><span class="btn small">Weiter</span></a>`);
+  });
+
   F.ROUTES.w = { tab: "erfassen", title: () => (getWS() ? "Training läuft" : "Krafttraining"), render: async (root, arg) => {
     const store = await kv(), tpls = [...TPL, ...(store.templates || [])];
     let ws = getWS();

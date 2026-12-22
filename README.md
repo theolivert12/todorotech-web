@@ -504,3 +504,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Liegestütze zählen im Wettbewerb nur, wenn sie gemessen wurden: Kamera-Zähler (`source=camera`) oder Bewegungssensor (`mode=motion`), und davon nur die automatisch erkannten Wiederholungen (`meta.auto`, ohne ±1 von Hand). Schnell-Erfassen, Kraft-Logger und Tipp-Modus zählen nicht.
 - Tabellen `events` und `event_members` in `accounts.sqlite`. Die Rangliste rechnet der Server aus den Einträgen der Teilnehmenden; für andere sichtbar ist nur der Tageswert dieser einen Kennzahl.
 - Push: Einladung an alle beim Anlegen (abwählbar), Hinweis an den Ersteller beim Beitritt, „X hat dich überholt“ (höchstens alle 2 h, 8–22 Uhr) und das Ergebnis am Ende (`event_messages` im Cron).
+
+### 12.κ Fasten-Meilensteine, Name ändern, Navigation, Aktivminuten
+- Fasten: Push bei 3, 6, 12, 16, 18, 20, 24, 36 und 48 h der laufenden Fastenphase und bei neuem persönlichem Rekord (`fasting_milestone`, nicht zwischen 22 und 7 Uhr, Schalter „Meilensteine & Rekorde“).
+- Einstellungen → „Name ändern“ (`POST rename`). Die Anmeldung läuft danach mit dem neuen Namen, Groß-/Kleinschreibung egal.
+- `nav.js`: Jedes Overlay (Menü, Blätter, Dialoge, Sensor-/Kamera-Zähler) bekommt einen Verlaufseintrag. Die Android-Zurückgeste schließt es also zuerst. Der Zurück-Pfeil führt nie aus der App hinaus, Blätter lassen sich nach unten wegwischen, das Menü nach links. Das Wischen vom linken Rand zum Öffnen des Menüs ist entfernt, weil es mit der Android-Zurückgeste kollidierte. Ein laufendes Training steht auf „Heute“ mit „Weiter“.
+- Aktivminuten = max(Workouts, Trainingsminuten von Uhr/Handy) + Mobilität + Sätze. Apple liefert `exerciseMin`; die Android-App liest jetzt Health-Connect-Trainings (`READ_EXERCISE`) und zählt zügiges Gehen (≥ 80 Schritte/Min.) als aktive Minuten.

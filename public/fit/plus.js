@@ -9,6 +9,9 @@
   const COL = { push: "#FB3B63", move: "#34D399", check: "#38BDF8", run: "#F97316", weight: "#A78BFA", rhr: "#F472B6", hrv: "#2DD4BF", bp: "#FB7185", sleep: "#818CF8", steps: "#FBBF24" };
 
   /* ============ Tagesziele ============ */
+  // Bewegungsminuten aus Uhr/Handy: Apple liefert Trainingsminuten; Health Connect (Google Fit) kennt keine „Aktivitätsminuten“,
+  // daher Schätzung aus den Schritten (≈ 100 Schritte pro Gehminute) bzw. aus der Android-App (Trainings + Gehminuten)
+  F.stepMin = (e) => { const m = Number(e.meta?.exerciseMin); return Number.isFinite(m) && e.meta?.exerciseMin != null ? m : Math.round((e.v1 || 0) / 100); };
   const DEF = { pushups: 100, activeMin: 30, steps: 8000, weeklyKm: 30, weightTarget: "", sleepH: 7.5 };
   async function goalsDaily() { const s = F.kv ? await F.kv() : {}; return { ...DEF, ...(s.daily || {}) }; }
 
@@ -20,8 +23,10 @@
     const push = sum((e) => e.type === "pushups") + sum((e) => e.type === "strength" && exKey(e) === "pushups", (e) => (e.v1 || 0) * (e.v3 || 1));
     // Bewegungsminuten: Aktivitäten + grobe Schätzung für Krafttraining/Halteübungen
     // Uhr/Handy (Apple Trainingsminuten, Health Connect: Trainings & zügiges Gehen) zählen mit – ohne Workouts doppelt zu zählen
-    const devMin = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => Number(e.meta?.exerciseMin) || 0));
-    const activeMin = Math.round(Math.max(sum((e) => e.type === "activity", (e) => e.v2 || 0), devMin) + sum((e) => e.type === "mobility") + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2 + sum((e) => e.type === "hold") / 60);
+    const devMin = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => F.stepMin(e)));
+    const wo = sum((e) => e.type === "activity", (e) => e.v2 || 0), mob = sum((e) => e.type === "mobility"), sets = L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2 + sum((e) => e.type === "hold") / 60;
+    const activeMin = Math.round(Math.max(wo, devMin) + mob + sets);
+    const moveParts = { dev: devMin, devEst: L.some((e) => e.type === "steps" && e.meta?.exerciseMin == null), wo, mob, sets: Math.round(sets) };
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0));
     const weight = L.some((e) => e.type === "weight"), morning = L.some((e) => isRestHr(e) || e.type === "bp");
     const groups = (F.state._supps?.groups || []).filter((g) => g.items?.length);
@@ -29,7 +34,7 @@
     const mood = L.some((e) => e.type === "mood" && !e.meta?.breath);
     const runKm = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
     const checks = (weight ? 1 : 0) + (morning ? 1 : 0) + (supps ? 1 : 0) + (mood ? 1 : 0), checkMax = supps === null ? 3 : 4;
-    return { k, push, activeMin, steps, weight, morning, supps, mood, runKm, checks, checkMax };
+    return { k, push, activeMin, moveParts, steps, weight, morning, supps, mood, runKm, checks, checkMax };
   }
   const ringPct = (d, g) => [F.injuryBlockOn?.(d.k, "pushups") ? Math.max(1, Math.min(1.5, d.push / (g.pushups || 1))) : Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / d.checkMax];
   const closedAll = (d, g) => ringPct(d, g).every((p) => p >= 1);
@@ -203,6 +208,9 @@
     }
     if (key === "bp" && vals.length) { const sys = avg(vals), dia = avg(ser[1].pts.map((p) => p[1])); ins.push(`Ø ${fmt(sys)}/${fmt(dia)} mmHg im Zeitraum.`); ins.push("Für ärztliche Beurteilung: 7-Tage-Protokoll unter Erfassen → Blutdruck-Protokoll."); }
     if (key === "rhr" || key === "hrv") ins.push(key === "rhr" ? "Ein über mehrere Tage erhöhter Ruhepuls kann auf Stress, Schlafmangel oder einen Infekt hinweisen." : "HRV schwankt stark – aussagekräftig ist der Trend über Wochen, gemessen immer morgens im Liegen.");
+    if (key === "move") { const P = dayData(today()).moveParts;
+      ins.unshift(`Heute: ${P.dev ? `${fmt(P.dev)} Min. Gehen/Uhr${P.devEst ? " (aus Schritten geschätzt)" : ""}` : "keine Minuten von Uhr/Handy"}${P.wo ? ` · ${fmt(P.wo)} Min. Workouts` : ""}${P.mob ? ` · ${fmt(P.mob)} Min. Mobilität` : ""}${P.sets ? ` · ${fmt(P.sets)} Min. Kraft` : ""}. Von Uhr/Handy und Workouts zählt nur der höhere Wert, damit nichts doppelt zählt.`);
+      ins.push("Bewegung = aktive Minuten: Workouts (Strava, Uhr), Gehen (Apple-Trainingsminuten bzw. aus den Schritten, ca. 100 Schritte pro Minute), Mobilität und deine Kraftsätze."); }
     if (key === "steps" && !vals.length) ins.push("Schritte kommen über die Android-App aus Health Connect – sobald eine App dort Schritte speichert.");
     if (key === "sleep" && !vals.length) ins.push("Schlaf kommt über die Android-App aus Health Connect (z. B. von Fitbit oder einer Uhr).");
     if (phead != null && head != null && pvals.length) ins.unshift(`Gegenüber den ${days} Tagen davor: ${head - phead >= 0 ? "+" : "−"}${fmt(Math.abs(head - phead), K.dec)} ${K.unit}${isSum ? "" : " im Schnitt"}.`);

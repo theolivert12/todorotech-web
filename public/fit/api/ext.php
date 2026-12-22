@@ -544,7 +544,7 @@ function ev_daily(int $u, string $metric, string $from, string $to): array {
             'activemin' => "SELECT d, MAX(SUM(CASE WHEN t='activity' THEN v ELSE 0 END), MAX(CASE WHEN t='dev' THEN v ELSE 0 END)) + SUM(CASE WHEN t='mobility' THEN v ELSE 0 END) v FROM (
                 SELECT substr(ts,1,10) d, type t, COALESCE(v2,0) v FROM entries WHERE type='activity' AND substr(ts,1,10) BETWEEN ? AND ?
                 UNION ALL SELECT substr(ts,1,10), 'mobility', COALESCE(v1,0) FROM entries WHERE type='mobility' AND substr(ts,1,10) BETWEEN ? AND ?
-                UNION ALL SELECT substr(ts,1,10), 'dev', COALESCE(json_extract(meta,'$.exerciseMin'),0) FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ?) GROUP BY d",
+                UNION ALL SELECT substr(ts,1,10), 'dev', COALESCE(json_extract(meta,'$.exerciseMin'), ROUND(COALESCE(v1,0) / 100.0)) FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ?) GROUP BY d",
         };
         $q = db()->prepare($sql); $q->execute(array_merge(...array_fill(0, substr_count($sql, 'BETWEEN ? AND ?'), [$from, $to]))); $out = [];
         foreach ($q->fetchAll() as $r) $out[$r['d']] = round((float)$r['v'], $metric === 'runkm' ? 1 : 0);

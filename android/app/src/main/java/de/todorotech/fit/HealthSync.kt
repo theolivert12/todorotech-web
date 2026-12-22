@@ -91,7 +91,7 @@ object HealthSync {
         val n = linkedMapOf<String, Int>()
         fun add(o: JSONObject, label: String) { items.put(o.put("source", "healthconnect")); n[label] = (n[label] ?: 0) + 1 }
 
-        // Aktive Minuten je Tag: Trainings (Uhr, Google Fit, Fitbit …) und zügiges Gehen aus den Schritten (≥ 80 Schritte/Min.)
+        // Aktive Minuten je Tag: Trainings (Uhr, Google Fit, Fitbit …) und Gehminuten aus den Schritten
         val sessMin = mutableMapOf<LocalDate, Double>()
         if (has(ExerciseSessionRecord::class)) readAll(c, ExerciseSessionRecord::class, range).forEach {
             val d = it.startTime.atZone(z).toLocalDate(); if (d.isBefore(start)) return@forEach
@@ -107,7 +107,10 @@ object HealthSync {
                 var mins = 0.0
                 for (r in best) {
                     val m = Duration.between(r.startTime, r.endTime).seconds / 60.0
-                    if (m >= 1.0 && m <= 60.0 && r.count / m >= 80.0) mins += m
+                    if (m <= 0.0) continue
+                    val rate = r.count / m
+                    // ähnlich wie Google Fits „Aktivitätsminuten“: zügiges Gehen voll, sonst ~100 Schritte = 1 Minute
+                    mins += if (rate >= 60.0) m else if (rate >= 10.0) minOf(m, r.count / 100.0) else 0.0
                 }
                 briskMin[d] = mins
             }

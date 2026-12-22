@@ -73,7 +73,7 @@
       <div id="iosSc" hidden>
         <div class="ios-step"><span class="ios-n">2</span><div>App <b>Kurzbefehle</b> → <b>+</b>. Aktion <b>„Health-Samples suchen“</b>: Typ <b>Schritte</b>, Startdatum <b>heute</b>, gruppieren nach <b>Tag</b>. Das Gleiche noch einmal mit <b>Ruheherzfrequenz</b>.</div></div>
         <div class="ios-step"><span class="ios-n">3</span><div>Aktion <b>„Inhalte von URL abrufen“</b>: URL = dein Link · Methode <b>POST</b> · Anfragetext <b>JSON</b> · Felder <code class="tap" data-copy="steps">steps</code> und <code class="tap" data-copy="restingHr">restingHr</code> (Typ Zahl) mit den beiden Ergebnissen.</div></div>
-        <div class="ios-step"><span class="ios-n">4</span><div>Einmal <b>▶︎ ausführen</b> (Health erlauben). Dann <b>Automation</b> → <b>Tageszeit</b> 21:30 → <b>Sofort ausführen</b>.</div></div>
+        <div class="ios-step"><span class="ios-n">4</span><div>Einmal <b>▶︎ ausführen</b> (Health erlauben). Dann <b>Automation</b> → <b>App</b> → z.&nbsp;B. <b>WhatsApp</b> „wird geöffnet“ → <b>Sofort ausführen</b>. So läuft es von allein, während das iPhone entsperrt ist (gesperrt gibt iOS keine Health-Daten heraus).</div></div>
         <p class="small muted" style="margin:8px 0 0">Kostenlos und täglich automatisch. Optional weitere Felder: <code>hrv</code>, <code>sleepH</code>, <code>weight</code>.</p>
       </div>
       <div class="btns" id="iosChkW" style="margin-top:12px" hidden><button class="btn ghost small" id="iosChk">Verbindung prüfen</button></div>

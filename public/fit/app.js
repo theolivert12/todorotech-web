@@ -276,6 +276,7 @@
     const h = new Date().getHours();
     const hello = h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
     app.innerHTML = shell(`
+      <div data-hook="heute-quote"></div>
       <section class="hello"><h1>${hello}${state.me ? ", " + esc(state.me.charAt(0).toUpperCase() + state.me.slice(1)) : ""}</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <div data-hook="heute-hero"></div>

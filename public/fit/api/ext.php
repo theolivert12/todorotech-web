@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -284,6 +284,9 @@ function coach_messages(array $c, callable $due): array {
     $streak = 0; $d = date('Y-m-d', strtotime('-1 day'));
     $st = db()->prepare("SELECT 1 FROM entries WHERE type IN ('pushups','strength','hold','activity') AND substr(ts,1,10) = ? LIMIT 1");
     while (true) { $st->execute([$d]); if (!$st->fetchColumn()) break; $streak++; $d = date('Y-m-d', strtotime("$d -1 day")); if ($streak > 999) break; }
+    // Verletzung: keine Liegestütz-Erinnerungen, solange eine aktive Verletzung sie pausiert
+    $pausePush = false; foreach ((kv_get('injuries', []) ?: []) as $inj) if (empty($inj['end']) && array_intersect(['pushups', 'all'], $inj['pauses'] ?? [])) $pausePush = true;
+    if ($pausePush) $g['pushups'] = 0;
     $rest = max(0, (int)$g['pushups'] - (int)$push);
     $sets = $rest ? max(2, (int)ceil($rest / 25)) : 0; $per = $sets ? (int)ceil($rest / $sets) : 0;
     if ($due($c['morning']) && !$weight)

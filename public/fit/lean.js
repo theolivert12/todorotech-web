@@ -22,7 +22,7 @@
       ["📈", "Analyse & Verlauf", "#verlauf", view(null)], ["⚡", "Lauf-Leistung", "#verlauf", view("leistung")], ["🏆", "Rekorde", "#verlauf", view("rekorde")],
       ["📅", "Wochenbericht", "#verlauf", view("woche")], ["⭐", "Erfolge & Level", "#erfolge"], ["🎁", "Jahresrückblick", "#rueckblick/" + new Date().getFullYear()]]],
     ["Gesundheit", [
-      ["💊", "Supplements & Laborwerte", "#supps"], ["🧠", "Abend-Check-in", "#q/mood"], ["🩺", "Blutdruck-Protokoll", "#erfassen", openCard("c-bp")], ["⚖️", "Gewicht", "#d/weight"], ["⏱️", "Fasten & Mahlzeiten", "#fasten"]]],
+      ["💊", "Supplements & Laborwerte", "#supps"], ["🧠", "Abend-Check-in", "#q/mood"], ["🩺", "Blutdruck-Protokoll", "#erfassen", openCard("c-bp")], ["⚖️", "Gewicht", "#d/weight"], ["⏱️", "Fasten & Mahlzeiten", "#fasten"], ["🩹", "Verletzungen & Beschwerden", "#verletzung"]]],
     ["Teilen", [
       ["📤", "Mein Tag teilen", "#heute", () => F.share?.day()], ["📤", "Meine Woche teilen", null, () => F.share?.week()],
       ["📤", "Letzten Lauf teilen", null, async () => { const r = E().find(F.isRun); if (!r) return F.toast("Noch kein Lauf"); const d = await F.api("run&ext=" + encodeURIComponent(r.ext_id || "")).catch(() => ({})); F.share?.run(r, d.m); }]]],

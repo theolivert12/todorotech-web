@@ -469,3 +469,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Methoden 12:12, 14:10, 16:8, 18:6, 20:4, OMAD, „Abends ab 20 Uhr“, 5:2 und Individuell (eigenes Fenster und Tage). Einstellungen im Speicher `fasting`.
 - Push-Erinnerungen über die geplante Aufgabe (`fasting_messages`): Fenster öffnet (mit Knopf „Mahlzeit eingetragen“), 30 Min. vor Ende, Fastenzeit beginnt, Ziel erreicht, 5:2-Fastentag.
 - Auswertung: Live-Timer mit Phase, 14-Tage-Balken, Ø/Längste/Serie, Mahlzeiten-Zeitleiste, Gewicht seit Planstart; Analyse-Ansicht „Fasten“, Karte auf „Heute“.
+
+### 12.γ Verletzungen, Tagesspruch
+- `injury.js`, Route `#verletzung`: Beschwerden mit Körperregion, Seite, Beginn, Schmerzverlauf (0–10 pro Tag), „Wieder fit“. Speicher `injuries`. Pausierte Bereiche (Liegestütze, Oberkörper, Beine, Rumpf, Laufen, Komplettpause) blenden Ziele aus (Kraft-Ring gilt als erfüllt), stoppen Liegestütz-Erinnerungen des Coaches, pausieren den Laufplan auf „Heute“ und markieren betroffene Übungen im Kraft-Logger.
+- `quotes.js`: täglicher Spruch oben auf „Heute“ (antippen = nächster). Nutzer mit „seven“ im Namen bekommen eine eigene, freche Sammlung.

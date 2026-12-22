@@ -192,6 +192,7 @@
       const recent = Object.values(sess).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 6);
       const prs = LIB.map((x) => [x, best1rm(x.k)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
       root.innerHTML = `
+        ${F.injuryBanner ? F.injuryBanner("upper", "lower", "core") : ""}
         <section class="card"><h2>Training starten</h2><div class="tpls">${tpls.map((tp) => `<a class="tpl" href="#w/${tp.id}"><b>${esc(tp.name)}</b><span class="s">${tp.ex.map((k) => LIBK[k]?.n || k).slice(0, 4).join(", ")}${tp.ex.length > 4 ? " …" : ""}</span></a>`).join("")}<button class="tpl ghost" id="wEmpty"><b>+ Freies Training</b><span class="s">Übungen selbst wählen</span></button></div></section>
         <section class="card"><h2>Muskel-Heatmap</h2>${heatmap(muscleSets(ws0))}</section>
         ${prs.length ? `<section class="card"><h2>Maximalkraft (geschätztes 1RM)</h2><div class="list">${prs.map(([x, v]) => `<div class="li"><span>${esc(x.n)}</span><span class="mono">${fmt(v, 1)} kg</span></div>`).join("")}</div><p class="small muted" style="margin:0">Epley-Formel aus deinem besten Satz: kg × (1 + Wdh./30).</p></section>` : ""}
@@ -205,7 +206,8 @@
       root.innerHTML = `
         <section class="w-head"><div><span class="l">${esc(ws.name)}</span><b id="wTime">${hms(dur)}</b></div><div><span class="l">Sätze</span><b>${done.length}</b></div><div><span class="l">Volumen</span><b>${fmt(done.reduce((s, x) => s + x.kg * x.reps, 0))}<small>kg</small></b></div></section>
         ${ws.ex.map((x, xi) => { const L = LIBK[x.k] || { n: x.k, m: "" }, ls = lastSession(x.k), sg = suggest(x.k), b1 = best1rm(x.k);
-          return `<section class="card wex"><div class="card-head"><h3>${esc(L.n)}</h3><button class="x" data-rmx="${xi}" aria-label="Übung entfernen">✕</button></div>
+          const inj = F.injuryFor ? F.injuryFor([L.m, ...(L.s || [])]) : null;
+          return `<section class="card wex"><div class="card-head"><h3>${esc(L.n)}${inj ? ` <a class="injtag" href="#verletzung" title="Verletzung: ${esc(inj.label)}">🩹 ${esc(inj.label)}</a>` : ""}</h3><button class="x" data-rmx="${xi}" aria-label="Übung entfernen">✕</button></div>
             <p class="small muted" style="margin:0">${L.m}${ls ? ` · zuletzt ${dateDE(ls.day)}: ${ls.sets.map((s) => `${fmt(s.v2 || 0, 1)}×${s.v1}`).join(", ")}` : ""}${b1 ? ` · 1RM ≈ ${fmt(b1, 1)} kg` : ""}</p>
             <p class="small" style="margin:0;color:var(--ok)">${esc(sg.note)}</p>
             <div class="sets"><span class="h">Satz</span><span class="h">kg</span><span class="h">Wdh.</span><span class="h">RPE</span><span></span>
@@ -400,7 +402,7 @@
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">${fmt(lv.cur)} / ${fmt(lv.need)} XP bis Level ${lv.n + 1} · heute +${today_xp} XP</span></div></div>
         <div class="card-head" style="margin-top:4px"><h3>${mName}-Challenges</h3><a class="small" href="#erfolge">Alle →</a></div>
         ${ch.slice(0, F.LEAN ? 2 : 3).map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${ic} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
-      ${todayRun ? `<a class="card runtoday" href="#lauf"><span class="l">Heute im Laufplan · ${esc(plan.label)}</span><b>${esc(todayRun.title)}</b><span class="s">${esc(todayRun.detail)}</span></a>` : ""}
+      ${todayRun && F.injuryBlock?.("run") ? `<a class="card runtoday" href="#verletzung"><span class="l">Laufplan pausiert</span><b>🩹 ${esc(F.injuryBlock("run").label)}</b><span class="s">Heute kein Lauf – Erholung geht vor. Status aktualisieren →</span></a>` : todayRun ? `<a class="card runtoday" href="#lauf"><span class="l">Heute im Laufplan · ${esc(plan.label)}</span><b>${esc(todayRun.title)}</b><span class="s">${esc(todayRun.detail)}</span></a>` : ""}
       ${F.LEAN ? "" : `<section class="quick">
         <a class="qa" href="#w"><span>🏋️</span>Krafttraining</a><a class="qa" href="#q/mood"><span>🧠</span>Check-in</a><a class="qa" href="#atem"><span>🫁</span>Atmen</a><a class="qa" href="#lauf"><span>🏃</span>Laufplan</a>
       </section>`}`;

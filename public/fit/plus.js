@@ -27,9 +27,9 @@
     const mood = L.some((e) => e.type === "mood" && !e.meta?.breath);
     const runKm = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
     const checks = (weight ? 1 : 0) + (morning ? 1 : 0) + (supps ? 1 : 0) + (mood ? 1 : 0), checkMax = supps === null ? 3 : 4;
-    return { push, activeMin, steps, weight, morning, supps, mood, runKm, checks, checkMax };
+    return { k, push, activeMin, steps, weight, morning, supps, mood, runKm, checks, checkMax };
   }
-  const ringPct = (d, g) => [Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / d.checkMax];
+  const ringPct = (d, g) => [F.injuryBlockOn?.(d.k, "pushups") ? Math.max(1, Math.min(1.5, d.push / (g.pushups || 1))) : Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / d.checkMax];
   const closedAll = (d, g) => ringPct(d, g).every((p) => p >= 1);
 
   /* ============ Grafik-Helfer ============ */
@@ -101,7 +101,7 @@
     const wkKm = week.filter((k) => k <= t).reduce((s, k) => s + dayData(k).runKm, 0);
     const sets = restPush ? Math.max(2, Math.ceil(restPush / 25)) : 0, per = sets ? Math.ceil(restPush / sets) : 0;
     const todo = [
-      [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
+      F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `🩹 ${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
       [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
       [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
       ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);
@@ -122,7 +122,7 @@
         ${ready ? `<div class="ring-top"><a class="readypill" href="#verlauf" data-view="tagesform" style="--c:${ready.col}"><b>${ready.score}</b> Tagesform · ${esc(ready.b)}</a>${st.current ? `<span class="pill ok">🔥 ${st.current}</span>` : ""}</div>` : ""}
         <div class="ring-row">${rings(p)}
           <div class="ring-legend">
-            <div><span class="l" style="color:${COL.push}">Kraft</span><b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b></div>
+            <div><span class="l" style="color:${COL.push}">Kraft</span>${F.injuryBlock?.("pushups") ? `<b style="font-size:1rem">🩹 pausiert</b>` : `<b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b>`}</div>
             <div><span class="l" style="color:${COL.move}">Bewegung</span><b>${fmt(d.activeMin)}<small>/${fmt(g.activeMin)} min</small></b></div>
             <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/${d.checkMax}</small></b></div>
           </div></div>

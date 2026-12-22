@@ -91,6 +91,7 @@
     const R = compute(c), meals = await mealsFor(c, R);
     if (Math.abs((c.kcal || 0) - R.target) > 40 || JSON.stringify((c.meals || []).map((m) => m.kind + m.time)) !== JSON.stringify(meals.map((m) => m.kind + m.time))) { c = await persist(c); }
     const tm = E().filter((e) => e.type === "meal" && dayKey(e.ts) === today());
+    const recs = F.recipes ? await F.recipes() : [];
     const doneOf = (k) => tm.find((e) => e.meta?.kind === k);
     const di = Math.floor(Date.now() / 864e5);
     const pct = (g, kcal) => Math.round((g * kcal / R.target) * 100);
@@ -107,15 +108,22 @@
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>Heute</h2><span class="small muted">${tm.length}/${meals.length} gegessen</span></div>
+        <div class="card-head"><h2>Heute</h2><span class="small muted">${meals.filter((m) => doneOf(m.kind)).length}/${meals.length} gegessen</span></div>
+        ${(() => { const eaten = tm.reduce((a, e) => a + (e.meta?.kcal || meals.find((m) => m.kind === e.meta?.kind)?.kcal || 0), 0); const pct = Math.min(100, (eaten / R.target) * 100);
+          return `<div class="nbal"><div class="nbal-bar"><i style="width:${pct}%"></i></div><span class="small muted">~${fmt(eaten)} von ${fmt(R.target)} kcal${eaten > R.target * 1.1 ? " · über dem Ziel" : ""}</span></div>`; })()}
         ${fast?.active ? `<p class="small muted" style="margin:-4px 0 8px">An dein Essensfenster ${esc(fast.start || "")}–${esc(fast.end || "")} angepasst.</p>` : ""}
         <div class="nmeals">${meals.map((m, i) => { const d = doneOf(m.kind), idea = m.ideas[(di + i) % m.ideas.length];
           return `<div class="nmeal ${d ? "done" : ""}">
             <button class="nchk" data-eat="${m.kind}" ${d ? `data-id="${d.id}"` : ""} aria-label="${d ? "Gegessen – rückgängig" : "Als gegessen markieren"}">${d ? "✓" : KI(m.kind)}</button>
             <div class="nm-b"><div class="nm-h"><b>${esc(m.label)}</b><span class="small muted">${esc(m.time)} · ~${fmt(m.kcal)} kcal · ${m.protein} g Eiweiß</span></div>
-              <span class="nm-idea" data-idea="${i}" data-n="${(di + i) % m.ideas.length}">${esc(idea)} <span class="muted">↻</span></span>
+              <div class="nm-row"><button class="nm-plate" data-show="${i}" aria-label="Gericht ansehen">${F.plate ? F.plate(F.food.scaleTo(F.food.parse(idea), m.kcal), { size: 64, seed: idea }) : ""}</button>
+              <span class="nm-idea"><button class="linkish" data-show="${i}">${esc(idea)}</button> <button class="nm-next" data-idea="${i}" aria-label="Andere Idee">↻</button></span></div>
               <span class="small muted">${esc(m.rule)}</span></div></div>`; }).join("")}</div>
       </section>
+
+      <section class="card"><div class="card-head"><h2>Meine Gerichte</h2><a class="btn small" href="#essen">+ Gericht bauen</a></div>
+        ${recs.length ? `<div class="nrecs">${recs.map((r) => { const t = F.food.totals(r.items); return `<button class="nrec" data-rec="${r.id}">${F.plate(r.items, { size: 86, seed: r.name })}<b>${esc(r.name)}</b><span>${fmt(t.kcal)} kcal · ${fmt(t.p)} g Eiweiß</span></button>`; }).join("")}</div>`
+          : `<p class="small muted" style="margin:0">Stell dir eigene Gerichte zusammen – die App zeichnet den Teller und rechnet Kalorien und Eiweiß aus.</p>`}</section>
 
       <details class="card"><summary><span class="sum-l"><span class="ico">${F.ic("leaf")}</span><span><h3>Gute Lebensmittel</h3><span class="small muted">für ${esc(R.m.n)}</span></span></span></summary>
         <div class="nfoods">${Object.entries(R.m.foods).map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div></details>
@@ -128,7 +136,14 @@
         <div class="btns" style="margin-top:12px"><button class="btn block" id="nSave">Speichern</button></div>
         <p class="small muted" style="margin-top:10px">Richtwerte, keine medizinische Beratung. Bei Erkrankungen, Schwangerschaft oder Essstörungen in der Vorgeschichte bitte ärztlich begleiten lassen. <a href="#" id="nOff">Plan beenden</a></p></details>`;
 
-    $$("[data-idea]", root).forEach((s) => s.onclick = () => { const m = meals[+s.dataset.idea], n = (+s.dataset.n + 1) % m.ideas.length; s.dataset.n = n; s.innerHTML = `${esc(m.ideas[n])} <span class="muted">↻</span>`; });
+    const pick = meals.map((m, i) => (di + i) % m.ideas.length);
+    const ideaItems = (i) => F.food.scaleTo(F.food.parse(meals[i].ideas[pick[i]]), meals[i].kcal);
+    const redraw = (i) => { const row = $$(".nmeal", root)[i], idea = meals[i].ideas[pick[i]]; $(".nm-plate", row).innerHTML = F.plate(ideaItems(i), { size: 64, seed: idea }); $(".linkish", row).textContent = idea; };
+    $$("[data-idea]", root).forEach((b) => b.onclick = () => { const i = +b.dataset.idea; pick[i] = (pick[i] + 1) % meals[i].ideas.length; redraw(i); });
+    $$("[data-show]", root).forEach((b) => b.onclick = () => { const i = +b.dataset.show, m = meals[i];
+      F.showMeal({ title: m.ideas[pick[i]], items: ideaItems(i), kind: m.kind, onEat: async () => { await F.logRecipe({ name: m.ideas[pick[i]], kind: m.kind, items: ideaItems(i) }); F.render(); } }); });
+    $$("[data-rec]", root).forEach((b) => b.onclick = () => { const r = recs.find((x) => x.id === b.dataset.rec);
+      F.showMeal({ title: r.name, items: r.items, kind: r.kind, id: r.id, onEat: async () => { await F.logRecipe(r); F.render(); } }); });
     $$("[data-eat]", root).forEach((b) => b.onclick = async () => {
       if (b.dataset.id) { if (!confirm("Wieder als offen markieren?")) return; await api("entries_delete", { id: b.dataset.id }); await F.loadData(); return F.render(); }
       await F.addEntries([{ type: "meal", ts: isoLocal(), v1: 1, source: "plan", meta: { kind: b.dataset.eat, plan: c.method } }]); F.vibrate?.(20); toast(`${KIND[b.dataset.eat][0]} ✓`, "ok"); F.render(); });

@@ -113,23 +113,25 @@
 
   /* ---------- Geführter Player ---------- */
   function player(root, key) {
-    const r = R[key], list = r.ex.map((x) => X[x]);
+    const r = R[key], keys = r.ex, list = keys.map((x) => X[x]);
     let voice = (() => { try { return localStorage.getItem("fitMobVoice") !== "0"; } catch (e) { return true; } })();
     const speak = (t) => { if (!voice || !("speechSynthesis" in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "de-DE"; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} };
     let i = 0, phase = "ready", left = 0, total = 0, paused = false, timer = null, startedAt = 0, sideSaid = false;
     root.innerHTML = `<section class="card pplay">
         <div class="pp-bar"><i id="ppBar"></i></div>
         <span class="small muted" id="ppStep"></span>
+        <div class="pp-fig" id="ppFig"></div>
         <h2 id="ppName"></h2><span class="pill" id="ppFocus"></span>
         <div class="pp-time" id="ppTime"></div>
         <ul class="pp-cues" id="ppCues"></ul>
         <p class="small muted" id="ppNext"></p>
         <div class="btns pp-btns"><button class="btn" id="ppGo">Start</button><button class="btn ghost" id="ppSkip">Überspringen</button><button class="btn ghost" id="ppVoice">${voice ? "Ansage an" : "Ansage aus"}</button></div>
       </section>
-      <section class="card"><h3>Ablauf · ${mins(key)} Min.</h3><ol class="pp-list">${list.map((x) => `<li>${esc(x[0])} <span class="muted small">· ${x[1]} s${x[2] ? " (je Seite " + x[1] / 2 + " s)" : ""}</span></li>`).join("")}</ol></section>`;
+      <section class="card"><h3>Ablauf · ${mins(key)} Min.</h3><ol class="pp-list">${list.map((x, k) => `<li><span class="pp-mini">${F.exFig ? F.exFig(keys[k], { size: 64, anim: false }) : ""}</span><span>${esc(x[0])}<br><span class="muted small">${x[1]} s${x[2] ? " · je Seite " + x[1] / 2 + " s" : ""} · ${esc(x[3])}</span></span></li>`).join("")}</ol></section>`;
     const show = () => {
       const x = list[i], tr = phase === "trans";
       $("#ppStep", root).textContent = tr ? "Gleich geht's weiter" : `Übung ${i + 1} von ${list.length}`;
+      if ($("#ppFig", root).dataset.k !== keys[i]) { $("#ppFig", root).dataset.k = keys[i]; $("#ppFig", root).innerHTML = F.exFig ? F.exFig(keys[i], { size: 240 }) : ""; }
       $("#ppName", root).textContent = x[0]; $("#ppFocus", root).textContent = x[3];
       $("#ppCues", root).innerHTML = x[4].map((c) => `<li>${esc(c)}</li>`).join("");
       $("#ppTime", root).textContent = phase === "ready" ? `${x[1]} s` : `${Math.max(0, Math.ceil(left))}`;

@@ -585,3 +585,43 @@ html { transition: background-color .25s ease; }
 .pdone { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 30px 18px; }
 .pdone .ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .pdone .ic .ic-svg { width: 32px; height: 32px; }
+
+/* ---- Übungsfiguren ---- */
+.fx-limb, .fx-torso { stroke: var(--fg); stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.fx-limb { stroke-width: 7; } .fx-torso { stroke-width: 10; } .fx-far { opacity: .32; }
+.fx-head { fill: var(--fg); } .fx-glow { fill: var(--accent); opacity: .25; }
+.fx-floor { stroke: var(--muted); stroke-width: 2; opacity: .4; } .fx-prop { stroke: var(--muted); stroke-width: 4; fill: none; opacity: .55; stroke-linecap: round; }
+.fx-wall { fill: var(--muted); opacity: .12; } .fx-mat { fill: var(--accent); opacity: .22; }
+.fx-arrow { stroke: var(--accent); stroke-width: 3; fill: none; } .fx-arrowhead { fill: var(--accent); }
+.pp-fig { width: 100%; display: grid; place-items: center; background: color-mix(in srgb, var(--fg) 4%, transparent); border-radius: 16px; padding: 8px 0; }
+.pp-fig .fx { width: min(260px, 80%); height: auto; }
+.pp-list { list-style: none; padding: 0; } .pp-list li { display: flex; gap: 10px; align-items: center; }
+.pp-mini { flex: none; width: 64px; height: 51px; border-radius: 10px; background: color-mix(in srgb, var(--fg) 5%, transparent); display: grid; place-items: center; }
+.pp-mini .fx { width: 60px; height: 48px; } .pp-mini .fx-limb { stroke-width: 9; } .pp-mini .fx-torso { stroke-width: 12; }
+
+/* ---- Teller & Baukasten ---- */
+.plate { display: block; }
+.nbal { display: grid; gap: 4px; margin: -2px 0 10px; } .nbal-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--fg) 8%, transparent); overflow: hidden; } .nbal-bar i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
+.nm-row { display: flex; gap: 10px; align-items: center; }
+.nm-plate { all: unset; cursor: pointer; flex: none; width: 64px; height: 64px; border-radius: 50%; } .nm-plate:active { transform: scale(.96); }
+.linkish { all: unset; cursor: pointer; font-size: .92rem; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--fg) 25%, transparent); text-underline-offset: 3px; }
+.nm-next { all: unset; cursor: pointer; padding: 2px 6px; color: var(--muted); }
+.nm-idea { display: block; flex: 1; min-width: 0; }
+.nrecs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.nrec { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 4px; text-align: center; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--line); }
+.nrec b { font-size: .85rem; } .nrec span { font-size: .72rem; color: var(--muted); }
+dialog.mealsheet .ms-plate { display: grid; place-items: center; margin: 4px 0 10px; }
+.ms-mac { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; font-size: .75rem; color: var(--muted); } .ms-mac b { display: block; font-size: 1.05rem; color: var(--fg); font-family: var(--mono); }
+.ms-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; } .ms-list li { display: flex; justify-content: space-between; font-size: .9rem; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.b-plate { display: grid; place-items: center; min-height: 220px; }
+.b-empty { width: 200px; height: 200px; border-radius: 50%; border: 2px dashed var(--line); display: grid; place-items: center; text-align: center; color: var(--muted); font-size: .85rem; }
+.b-mac { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.b-mac > div { display: grid; gap: 2px; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--fg) 5%, transparent); } .b-mac b { font-family: var(--mono); font-size: .98rem; } .b-mac span { font-size: .68rem; color: var(--muted); }
+.b-bar { display: block; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--fg) 10%, transparent); overflow: hidden; } .b-bar i { display: block; height: 100%; background: var(--accent); }
+.b-items { display: grid; gap: 6px; margin-top: 12px; }
+.b-it { display: flex; align-items: center; gap: 8px; } .b-it > span { flex: 1; font-size: .92rem; }
+.b-step { display: flex; align-items: center; gap: 6px; } .b-step button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 1.1rem; cursor: pointer; } .b-step b { min-width: 58px; text-align: center; font-family: var(--mono); font-size: .85rem; }
+.b-cats { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 10px; } .b-pick { padding: 0; }
+
+dialog.mealsheet { padding: 16px 18px calc(18px + var(--safe-b)); }
+.b-cats button { white-space: nowrap; }

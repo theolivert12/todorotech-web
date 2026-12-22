@@ -488,3 +488,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - 4 geführte Routinen mit Timer, Sprachansage, Seitenwechsel und Fortschritt: Büro-Reset, Hüften öffnen, Aufrecht – Kraft, Rücken & Brustwirbelsäule. Abschluss = Eintrag `mobility` (Minuten; zählt zu den Bewegungsminuten).
 - Wöchentlicher Haltungs-Check (4 Selbsttests, 0–8 Punkte, Verlauf), Arbeitsplatz-Tipps, Büro-Erinnerungen per Push (`posture_messages`, Aktion `mob:1`).
 - Testlauf-Fixes: Plausibilitätsgrenzen je Eintragstyp, Fehlermeldungen statt stiller Fehler, Offline-Puffer verwirft abgelehnte Einträge.
+
+### 12.η Grafiken
+- `figures.js`: animierte Strichfiguren (SVG, Seiten-/Frontansicht) für alle 23 Haltungsübungen; im Player groß, in der Ablaufliste klein.
+- `food.js`: Lebensmittel-Datenbank (~60 Einträge, Richtwerte/100 g), gezeichnete Teller/Schüsseln aus Zutaten, Erkennung von Zutaten in Ideen-Texten, Mengen an das Kalorienziel angepasst; Gerichte-Baukasten `#essen` (Speicher `recipes`), Einträge mit kcal/Makros.
+- Diagramme: Zeitachse mit Wochentagen (≤ 16 Tage), Montagen (≤ 9 Wochen) bzw. Monaten; Ablesewert mit Wochentag.

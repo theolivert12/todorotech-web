@@ -20,7 +20,7 @@
     if (!allX.length) { el.innerHTML = `<div class="empty">Noch keine Daten.</div>`; return; }
     const X0 = Math.min(...allX), X1 = Math.max(...allX) === X0 ? X0 + 1 : Math.max(...allX);
     let v0 = X0, v1 = X1, cross = null;
-    const xfmt = cfg.xfmt || ((x) => dateDE(F.isoLocal(new Date(x))).slice(0, 6));
+    const dateAxis = !cfg.xfmt, xfmt = cfg.xfmt || ((x) => F.dayLabel(x));
     el.classList.add("zc");
     el.innerHTML = `<div class="zc-read"></div><div class="zc-panels"></div><div class="zc-bar"><span class="zc-range"></span><span><button data-z="out" aria-label="Herauszoomen">−</button><button data-z="in" aria-label="Hineinzoomen">+</button><button data-z="reset" aria-label="Zurücksetzen">↺</button></span></div>`;
     const P = $(".zc-panels", el), R = $(".zc-read", el), RG = $(".zc-range", el);
@@ -45,7 +45,8 @@
           return (s.kind === "area" ? `<path d="${d} L${sx(pts[pts.length - 1][0])} ${H - bot} L${sx(pts[0][0])} ${H - bot}Z" fill="${s.color}" opacity=".15"/>` : "") + `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
         }).join("");
         const tgt = p.target != null ? `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${sy(p.target)}" y2="${sy(p.target)}" class="zc-tg"/>` : "";
-        const xl = pi === cfg.panels.length - 1 ? [0, 0.5, 1].map((r) => { const x = v0 + (v1 - v0) * r; return `<text x="${sx(x)}" y="${H - 4}" text-anchor="${r === 0 ? "start" : r === 1 ? "end" : "middle"}" class="zc-l">${esc(xfmt(x))}</text>`; }).join("") : "";
+        const tk = dateAxis ? F.dayTicks(v0, v1) : null, ev = tk ? Math.max(1, Math.ceil(tk.length / 7)) : 1;
+        const xl = pi !== cfg.panels.length - 1 ? "" : tk ? tk.map((t, i) => (t.strong ? `<line x1="${sx(t.x)}" x2="${sx(t.x)}" y1="${top}" y2="${H - bot}" class="zc-g" opacity=".5"/>` : "") + (i % ev === 0 ? `<text x="${sx(t.x)}" y="${H - 4}" text-anchor="${sx(t.x) < PAD_L + 22 ? "start" : sx(t.x) > W - PAD_R - 22 ? "end" : "middle"}" class="zc-l"${t.strong ? ' font-weight="700"' : ""}>${esc(t.l)}</text>` : "")).join("") : [0, 0.5, 1].map((r) => { const x = v0 + (v1 - v0) * r; return `<text x="${sx(x)}" y="${H - 4}" text-anchor="${r === 0 ? "start" : r === 1 ? "end" : "middle"}" class="zc-l">${esc(xfmt(x))}</text>`; }).join("");
         const cx = cross != null ? `<line x1="${sx(cross)}" x2="${sx(cross)}" y1="${top}" y2="${H - bot}" class="zc-x"/>` + p.series.map((s) => { const q = near(s.pts, cross); return q && q[1] != null && q[0] >= v0 && q[0] <= v1 ? `<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="5" fill="${s.color}" stroke="#0B1120" stroke-width="2"/>` : ""; }).join("") : "";
         return `<div class="zc-p"><span class="zc-t">${esc(p.title)}</span><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}${tgt}${ser}${xl}${cx}</svg></div>`;
       }).join("");

@@ -179,8 +179,9 @@
       g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="rgba(148,163,184,.2)"/>`;
       g += `<text x="${P.l - 6}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${fmt(yv, y1 - y0 < 10 ? 1 : 0)}</text>`;
     }
-    const d0 = new Date(x0), d1 = new Date(x1);
-    g += `<text x="${P.l}" y="${H - 8}" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${pad2(d0)}</text><text x="${W - P.r}" y="${H - 8}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${pad2(d1)}</text>`;
+    const tk = dayTicks(x0, x1), every = Math.max(1, Math.ceil(tk.length / 9));
+    tk.forEach((t, i) => { const xx = X(t.x); if (t.strong) g += `<line x1="${xx}" x2="${xx}" y1="${P.t}" y2="${H - P.b}" stroke="rgba(148,163,184,.12)"/>`;
+      if (i % every === 0) g += `<text x="${xx}" y="${H - 8}" text-anchor="${xx < P.l + 22 ? "start" : xx > W - P.r - 22 ? "end" : "middle"}" font-size="9" fill="#8A94A6" font-family="JetBrains Mono" font-weight="${t.strong ? 700 : 400}">${t.l}</text>`; });
     if (target != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W - P.r}" y="${Y(target) - 5}" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".7" font-family="JetBrains Mono">Ziel ${fmt(target, dec)}</text>`;
     series.forEach((s) => {
       const sp = [...s.pts].sort((a, b) => a[0] - b[0]);
@@ -194,6 +195,17 @@
     const legend = series.length > 1 ? `<div class="btns small muted">${series.map((s) => `<span><i style="display:inline-block;width:10px;height:3px;background:${s.color};vertical-align:middle;margin-right:5px"></i>${esc(s.name)}</span>`).join(" ")}</div>` : "";
     return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${esc(unit)}">${g}</svg>${legend}</div>`;
   }
+  // Zeitachse: Wochentage bzw. Montage/Monate – je nach Zeitraum
+  const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+  function dayTicks(x0, x1) {
+    const span = (x1 - x0) / 864e5, out = [], d = new Date(x0); d.setHours(12, 0, 0, 0); if (d.getTime() < x0 - 432e5) d.setDate(d.getDate() + 1);
+    const push = (t, l, strong) => { if (t >= x0 - 432e5 && t <= x1 + 432e5) out.push({ x: Math.min(Math.max(t, x0), x1), l, strong }); };
+    if (span <= 16) { for (const c = new Date(d); c.getTime() <= x1 + 432e5; c.setDate(c.getDate() + 1)) push(c.getTime(), span <= 8 ? `${WD[c.getDay()]} ${c.getDate()}.` : WD[c.getDay()], c.getDay() === 1); }
+    else if (span <= 63) { const c = new Date(d); while (c.getDay() !== 1) c.setDate(c.getDate() + 1); for (; c.getTime() <= x1 + 432e5; c.setDate(c.getDate() + 7)) push(c.getTime(), `Mo ${c.getDate()}.${c.getMonth() + 1}.`, true); }
+    else { const step = span > 500 ? 3 : span > 200 ? 2 : 1, c = new Date(d.getFullYear(), d.getMonth() + 1, 1, 12); for (; c.getTime() <= x1; c.setMonth(c.getMonth() + step)) push(c.getTime(), c.getMonth() === 0 ? String(c.getFullYear()) : MON[c.getMonth()], true); }
+    return out;
+  }
+  const dayLabel = (t) => { const c = new Date(t); return `${WD[c.getDay()]} ${pad(c.getDate())}.${pad(c.getMonth() + 1)}.`; };
   // Exponentiell geglätteter Trend über Tage (Lücken werden berücksichtigt)
   function ema(pts, days) { let v = null, lt = null; return pts.map(([t, y]) => { if (v == null) v = y; else { const a = 1 - Math.exp(-((t - lt) / 864e5) / days); v = v + a * (y - v); } lt = t; return [t, Math.round(v * 10) / 10]; }); }
   const pad2 = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}`;
@@ -934,7 +946,7 @@
   }
   const ROUTES = {};
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS, ROUTES, shell,
+    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

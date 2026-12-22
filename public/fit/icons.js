@@ -32,6 +32,7 @@
     calendar: "M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12.5A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V6.5A1.5 1.5 0 0 1 5 5zM3.5 9.5h17M8 3v4M16 3v4",
     leaf: "M5 19c0-8 5-14 15-14c0 10-6 15-14 15M5 19l7-7",
     flame: "M12 21c-3.6 0-6-2.6-6-6c0-3.6 3-5.5 3-9c3 1.5 4.5 4 4.5 6c1-1 1.5-2 1.5-3.5c2 1.5 3 4 3 6.5c0 3.4-2.4 6-6 6z",
+    posture: "M12 5.5a1.75 1.75 0 1 0 0-3.5a1.75 1.75 0 0 0 0 3.5zM12 7.5v7M7.5 10l4.5-1.5 4.5 1.5M12 14.5l-2.5 7M12 14.5l2.5 7",
     run: "M13.5 4.5a1.5 1.5 0 1 0 0-.01M9 21l2.5-6 3 2.5V21M6.5 12l2.5-4h5l2 3.5h3M11.5 15l1.5-7",
   };
   const ic = (n, cls = "") => `<svg viewBox="0 0 24 24" class="ic-svg ${cls}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || P.plus}"/></svg>`;

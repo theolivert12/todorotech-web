@@ -785,7 +785,8 @@
       case "supp": return [`${esc(e.meta?.groupName || "Supplements")} genommen`, esc((e.meta?.items || []).join(", "))];
       case "mood": return e.meta?.breath ? [`Atemübung ${Math.round(e.meta.breath / 60)} Min.`, e.meta?.rmssd ? `HRV ${fmt(e.meta.rmssd)} ms` : ""] : [`Stimmung ${e.v1}/5 · Energie ${e.v2}/5 · Stress ${e.v3}/5`, esc(e.note || "")];
       case "meal": return [`🍽️ ${({ frueh: "Frühstück", mittag: "Mittagessen", abend: "Abendessen", snack: "Snack" })[e.meta?.kind] || "Mahlzeit"}`, esc(e.note || "")];
-      case "fast": return [`⏱️ Fasten gestartet`, e.meta?.method ? esc(e.meta.method) : ""];
+      case "mobility": return [`Mobility ${fmt(e.v1)} Min.`, esc(e.meta?.name || "")];
+      case "fast": return [`Fasten gestartet`, e.meta?.method ? esc(e.meta.method) : ""];
       case "lab": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, "Laborwert"];
       case "activity": return [`${esc(e.note || e.meta?.sport)}: ${e.v1 ? fmt(e.v1, 2) + " km · " : ""}${fmt(e.v2)} Min.${e.v3 ? ` · Ø ${fmt(e.v3)} bpm` : ""}`, e.source === "strava" ? "Strava" : ""];
     }

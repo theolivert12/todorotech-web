@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition', 'posture'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -112,6 +112,7 @@ function run_cron(): array {
     $due2 = fn($hm) => ($at = strtotime(date('Y-m-d') . ' ' . $hm)) > $last && $at <= $now;
     foreach (fasting_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     foreach (nutrition_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
+    foreach (posture_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -234,6 +235,27 @@ function recompute_run_metrics(): int {
 }
 
 /* ---------------- Coach ---------------- */
+/** Haltung: Erinnerung im Arbeitszeitraum alle N Minuten, aufzustehen bzw. einen 1-Minuten-Reset zu machen. */
+function posture_messages(callable $due): array {
+    $c = kv_get('posture', []) ?: [];
+    if (empty($c['remind'])) return [];
+    if (!in_array((int)date('N'), array_map('intval', $c['days'] ?? [1, 2, 3, 4, 5]), true)) return [];
+    $from = strtotime(date('Y-m-d') . ' ' . ($c['from'] ?? '09:00')); $to = strtotime(date('Y-m-d') . ' ' . ($c['to'] ?? '17:00'));
+    $every = max(30, min(240, (int)($c['every'] ?? 60))) * 60;
+    $tips = ['Schultern zurück und runter, Kinn leicht nach hinten – 5 Atemzüge halten.', 'Aufstehen, Arme über den Kopf strecken und das Becken nach vorne schieben.',
+        'Brustöffner: Hände hinter dem Rücken verschränken, Brust raus, 20 Sekunden.', 'Kurz gehen: 2 Minuten zum Wasserholen oder die Treppe.',
+        'Sitzt du noch aufrecht? Füße flach, Becken hinten an der Lehne, Bildschirm auf Augenhöhe.', 'Hüftbeuger: im Ausfallschritt stehen, Po anspannen, 30 Sekunden pro Seite.'];
+    $out = [];
+    for ($t = $from + $every; $t <= $to; $t += $every) {
+        if ($due(date('H:i', $t))) {
+            $out[] = ['title' => 'Haltungs-Check', 'body' => $tips[(int)(($t / $every) + date('z')) % count($tips)], 'url' => '/fit/#haltung/reset', 'tag' => 'posture',
+                'actions' => [['action' => 'mob:1', 'title' => '✓ Gemacht'], ['action' => 'open', 'title' => '1-Minuten-Reset']]];
+            break;
+        }
+    }
+    return $out;
+}
+
 /** Ernährungsplan: Erinnerung zu jeder geplanten Mahlzeit – nur, wenn sie noch nicht eingetragen ist. */
 function nutrition_messages(callable $due): array {
     $n = kv_get('nutrition', []) ?: [];

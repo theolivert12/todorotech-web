@@ -18,7 +18,7 @@
   const I = (n) => F.ic(n);
   const MENU = [
     ["Training", [
-      ["dumbbell", "Krafttraining", "#w"], ["route", "Laufplan", "#lauf"], ["scan", "Kamera- & Sensor-Zähler", "#erfassen", openCard("c-cam")]]],
+      ["dumbbell", "Krafttraining", "#w"], ["route", "Laufplan", "#lauf"], ["posture", "Haltung & Mobilität", "#haltung"], ["scan", "Kamera- & Sensor-Zähler", "#erfassen", openCard("c-cam")]]],
     ["Fortschritt", [
       ["chart", "Analyse", "#verlauf", view(null)], ["target", "Ziele & Pläne", "#ziele"], ["trophy", "Erfolge & Rückblick", "#erfolge"], ["share", "Teilen", "#teilen"]]],
     ["Gesundheit", [
@@ -59,7 +59,7 @@
     ["pulse", "Liegestütze", "#q/push"], ["scale", "Gewicht", "#q/weight"], ["dumbbell", "Krafttraining", "#w"],
     ["run", "Lauf", "#q/run"], ["heart", "Ruhepuls", "#q/hr"], ["cross", "Blutdruck", "#q/bp"],
     ["smile", "Check-in", "#q/mood"], ["moon", "Schlaf", "#q/sleep"], ["utensils", "Mahlzeit", "#fasten"],
-    ["scan", "Kamera", "#erfassen", openCard("c-cam")], ["wind", "Atmen", "#atem"], ["plus", "Alles", "#erfassen"],
+    ["posture", "Haltung", "#haltung"], ["wind", "Atmen", "#atem"], ["plus", "Alles", "#erfassen"],
   ];
   function openSheet() {
     if (!sheet) { sheet = document.createElement("dialog"); sheet.className = "sheet addsheet"; document.body.appendChild(sheet); sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); }); }

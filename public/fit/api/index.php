@@ -165,7 +165,7 @@ function login_ok(int $uid = 1): void { session_regenerate_id(true); $_SESSION['
 function valid_name(string $n): bool { return (bool)preg_match('/^[\p{L}\p{N} ._-]{2,30}$/u', $n); }
 
 /* ---------- Einträge ---------- */
-const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep', 'supp', 'mood', 'lab', 'meal', 'fast'];
+const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep', 'supp', 'mood', 'lab', 'meal', 'fast', 'mobility'];
 
 /** Einzelne Eingabe: Fehler melden · Sammelimport: unplausible Zeile überspringen. */
 function entry_reject(string $msg): ?array { if (!empty($GLOBALS['ENTRY_STRICT'])) fail($msg); return null; }
@@ -182,7 +182,7 @@ function clean_entry(array $e): ?array {
     if ($t < strtotime('1990-01-01')) return entry_reject('Das Datum ist zu alt.');
     $R = ['weight' => [[20, 400, 1]], 'bp' => [[50, 260, 1], [30, 180, 1], [25, 250, 0]], 'hr' => [[20, 250, 0]], 'steps' => [[0, 200000, 1]],
           'sleep' => [[0, 24, 1]], 'pushups' => [[0, 2000, 1]], 'strength' => [[0, 1000, 0], [0, 1000, 0], [0, 100, 0]], 'hold' => [[0, 36000, 1]],
-          'activity' => [[0, 1000, 0], [0, 10000, 0], [0, 260, 0]], 'mood' => [[1, 5, 0], [1, 5, 0], [1, 5, 0]], 'lab' => [[0, 1e6, 1]]];
+          'activity' => [[0, 1000, 0], [0, 10000, 0], [0, 260, 0]], 'mood' => [[1, 5, 0], [1, 5, 0], [1, 5, 0]], 'lab' => [[0, 1e6, 1]], 'mobility' => [[0, 300, 1]]];
     foreach ($R[$type] ?? [] as $i => [$lo, $hi, $req]) {
         $k = 'v' . ($i + 1); $v = $num($k);
         if ($v === null && isset($e[$k]) && $e[$k] !== null && $e[$k] !== '') return entry_reject('Ungültiger Zahlenwert.');

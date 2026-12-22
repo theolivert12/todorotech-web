@@ -19,7 +19,7 @@
     const sum = (f, v = (e) => e.v1 || 0) => L.filter(f).reduce((s, e) => s + v(e), 0);
     const push = sum((e) => e.type === "pushups") + sum((e) => e.type === "strength" && exKey(e) === "pushups", (e) => (e.v1 || 0) * (e.v3 || 1));
     // Bewegungsminuten: Aktivitäten + grobe Schätzung für Krafttraining/Halteübungen
-    const activeMin = Math.round(sum((e) => e.type === "activity", (e) => e.v2 || 0) + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2 + sum((e) => e.type === "hold") / 60);
+    const activeMin = Math.round(sum((e) => e.type === "activity", (e) => e.v2 || 0) + sum((e) => e.type === "mobility") + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2 + sum((e) => e.type === "hold") / 60);
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0));
     const weight = L.some((e) => e.type === "weight"), morning = L.some((e) => isRestHr(e) || e.type === "bp");
     const groups = (F.state._supps?.groups || []).filter((g) => g.items?.length);

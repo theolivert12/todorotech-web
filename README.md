@@ -483,3 +483,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.ε Apple Health einfacher
 - Eigener iPhone-Schlüssel (`ios_token`, getrennt vom Android-Schlüssel); persönlicher Link `api/?r=ingest&t=…` – keine Header nötig.
 - `ingest` versteht zusätzlich das JSON der App „Health Auto Export“ (data.metrics/workouts): Schritte, Ruhepuls, HRV, Gewicht, Schlaf, Blutdruck, aktive Energie, Trainingsminuten, bis 90 Tage pro Aufruf; Workouts nur ohne Strava.
+
+### 12.ζ Haltung & Mobilität (`posture.js`, Route `#haltung`)
+- 4 geführte Routinen mit Timer, Sprachansage, Seitenwechsel und Fortschritt: Büro-Reset, Hüften öffnen, Aufrecht – Kraft, Rücken & Brustwirbelsäule. Abschluss = Eintrag `mobility` (Minuten; zählt zu den Bewegungsminuten).
+- Wöchentlicher Haltungs-Check (4 Selbsttests, 0–8 Punkte, Verlauf), Arbeitsplatz-Tipps, Büro-Erinnerungen per Push (`posture_messages`, Aktion `mob:1`).
+- Testlauf-Fixes: Plausibilitätsgrenzen je Eintragstyp, Fehlermeldungen statt stiller Fehler, Offline-Puffer verwirft abgelehnte Einträge.

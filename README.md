@@ -501,5 +501,6 @@ Uth-Sørensen) und keine medizinischen Messungen.
 
 ### 12.ι Wettbewerbe
 - Route `#wettbewerbe` (Menü → Fortschritt). Jede Person kann einen Wettbewerb anlegen (Liegestütze, Schritte, Lauf-km, aktive Minuten; Wertung: Summe bis Stichtag oder bester Einzeltag), alle anderen können sich einbuchen.
+- Liegestütze zählen im Wettbewerb nur, wenn sie gemessen wurden: Kamera-Zähler (`source=camera`) oder Bewegungssensor (`mode=motion`), und davon nur die automatisch erkannten Wiederholungen (`meta.auto`, ohne ±1 von Hand). Schnell-Erfassen, Kraft-Logger und Tipp-Modus zählen nicht.
 - Tabellen `events` und `event_members` in `accounts.sqlite`. Die Rangliste rechnet der Server aus den Einträgen der Teilnehmenden; für andere sichtbar ist nur der Tageswert dieser einen Kennzahl.
 - Push: Einladung an alle beim Anlegen (abwählbar), Hinweis an den Ersteller beim Beitritt, „X hat dich überholt“ (höchstens alle 2 h, 8–22 Uhr) und das Ergebnis am Ende (`event_messages` im Cron).

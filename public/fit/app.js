@@ -431,7 +431,7 @@
     const P = prefs();
     const sensKey = `fitSens:${key}:${mode}`;
     let sens = Number(localStorage.getItem(sensKey) || 1);
-    let count = 0, repTimes = [], session = [], listening = false, lastRep = 0, running = false;
+    let count = 0, auto = 0, repTimes = [], session = [], listening = false, lastRep = 0, running = false;
     let holdStart = 0, holdTimer = null, restTimer = null, idleTimer = null, jumps = [];
     const el = document.createElement("div");
     el.className = "counter";
@@ -462,7 +462,7 @@
     const rep = () => {
       const t = Date.now(); if (t - lastRep < 300) return;
       if (lastRep && t - lastRep < 15000) repTimes.push((t - lastRep) / 1000);
-      lastRep = t; count++; show(); vibrate(25); beep(); say(count);
+      lastRep = t; count++; auto++; show(); vibrate(25); beep(); say(count);
       if (plan && plan.targets[plan.idx] === count) { setTimeout(() => { beep(1320, 160); say("Ziel erreicht"); }, 350); }
       el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150);
       const avg = repTimes.length ? repTimes.reduce((a, b) => a + b, 0) / repTimes.length : null;
@@ -561,7 +561,7 @@
         entry = ex.hold
           ? { type: "hold", ts: isoLocal(), v1: count, note: ex.name, source: "sensor", meta: { ex: key, unit: "s" } }
           : key === "pushups"
-            ? { type: "pushups", ts: isoLocal(), v1: count, v2: kg, source: "sensor", meta: { ex: key, mode: mode === "accel" ? "motion" : mode, rep_s: avg } }
+            ? { type: "pushups", ts: isoLocal(), v1: count, v2: kg, source: "sensor", meta: { ex: key, mode: mode === "accel" ? "motion" : mode, rep_s: avg, auto: Math.min(auto, count) } }
             : { type: "strength", ts: isoLocal(), v1: count, v2: kg, v3: 1, note: ex.name, source: "sensor", meta: { ex: key, mode, rep_s: avg } };
       }
       stopSensors();
@@ -572,7 +572,7 @@
         toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(count) : count + " Wdh."} gespeichert ✓`);
         if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(auto ? `Satz gespeichert. ${ex.hold ? "" : count + " Wiederholungen."}` : "Gespeichert");
       } catch (e) { toast(e.message); return; }
-      count = 0; repTimes = []; lastRep = 0; jumps = []; show();
+      count = 0; auto = 0; repTimes = []; lastRep = 0; jumps = []; show();
       if (!ex.test && !(plan && plan.idx >= plan.targets.length)) startRest();
     }
     function startRest() {

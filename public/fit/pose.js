@@ -50,7 +50,7 @@
       <div class="btns"><span class="mono muted" data-lbl style="flex:1"></span><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn" data-save>Satz speichern</button></div>`;
     document.body.appendChild(el); F.keepAwake(true);
     const video = $("video", el), canvas = $("canvas", el), ctx = canvas.getContext("2d"), num = $("[data-num]", el), fb = $("[data-fb]", el), lbl = $("[data-lbl]", el);
-    let stream = null, pose = null, stop = false, count = 0, phase = X.upFirst ? "up" : "up", frames = [], issues = 0, lastFb = "", lastFbT = 0, lastRepT = 0, repTimes = [];
+    let stream = null, pose = null, stop = false, count = 0, auto = 0, phase = X.upFirst ? "up" : "up", frames = [], issues = 0, lastFb = "", lastFbT = 0, lastRepT = 0, repTimes = [];
     const feedback = (t, speak) => { fb.textContent = t; if (speak && t && (t !== lastFb || Date.now() - lastFbT > 4000)) { say(t); lastFb = t; lastFbT = Date.now(); } };
     const close = () => { stop = true; try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {} try { pose?.close(); } catch (e) {} F.keepAwake(false); el.remove(); F.render(); };
     $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
@@ -61,9 +61,9 @@
     $("[data-save]", el).onclick = async () => {
       if (!count) return toast("Noch keine Wiederholung erkannt");
       const avg = repTimes.length ? Math.round((repTimes.reduce((a, b) => a + b, 0) / repTimes.length) * 10) / 10 : null;
-      const e = X.key === "pushups" ? { type: "pushups", ts: isoLocal(), v1: count, source: "camera", meta: { ex: "pushups", mode: "camera", form_issues: issues, rep_s: avg } }
-        : { type: "strength", ts: isoLocal(), v1: count, v3: 1, note: F.EX[X.key].name, source: "camera", meta: { ex: X.key, mode: "camera", form_issues: issues, rep_s: avg } };
-      try { await addEntries([e]); toast(`${count} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${count} gespeichert`); count = 0; issues = 0; repTimes = []; num.textContent = 0; } catch (err) { toast(err.message); }
+      const e = X.key === "pushups" ? { type: "pushups", ts: isoLocal(), v1: count, source: "camera", meta: { ex: "pushups", mode: "camera", form_issues: issues, rep_s: avg, auto: Math.min(auto, count) } }
+        : { type: "strength", ts: isoLocal(), v1: count, v3: 1, note: F.EX[X.key].name, source: "camera", meta: { ex: X.key, mode: "camera", form_issues: issues, rep_s: avg, auto: Math.min(auto, count) } };
+      try { await addEntries([e]); toast(`${count} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${count} gespeichert`); count = 0; auto = 0; issues = 0; repTimes = []; num.textContent = 0; } catch (err) { toast(err.message); }
     };
     const wrap = $(".camwrap", el);
     async function startStream() {
@@ -103,7 +103,7 @@
             const minM = frames.reduce((a, b) => (X.upFirst ? (b.v > a.v ? b : a) : (b.v !== undefined && b.v < a.v ? b : a)), frames[0]);
             const t = Date.now(); if (t - lastRepT < 400) return;
             if (lastRepT && t - lastRepT < 15000) repTimes.push((t - lastRepT) / 1000);
-            lastRepT = t; count++; num.textContent = count; beep(); vibrate(25);
+            lastRepT = t; count++; auto++; num.textContent = count; beep(); vibrate(25);
             const issue = X.form(minM, frames);
             if (issue) { issues++; feedback(issue, true); } else { say(count); feedback("Saubere Wiederholung ✓", false); }
           }

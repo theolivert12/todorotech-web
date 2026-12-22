@@ -481,7 +481,8 @@ function ev_daily(int $u, string $metric, string $from, string $to): array {
     $prev = uid(); use_user($u);
     try {
         $sql = match ($metric) {
-            'pushups' => "SELECT substr(ts,1,10) d, SUM(CASE WHEN type='pushups' THEN v1 ELSE v1 * COALESCE(v3,1) END) v FROM entries WHERE (type='pushups' OR (type='strength' AND json_extract(meta,'$.ex')='pushups')) AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            // nur gemessene Liegestütze zählen: Kamera-Zähler oder Bewegungssensor, und davon nur automatisch erkannte Wiederholungen (kein +1 von Hand)
+            'pushups' => "SELECT substr(ts,1,10) d, SUM(MIN(v1, COALESCE(json_extract(meta,'$.auto'), 0))) v FROM entries WHERE type='pushups' AND ((source='camera' AND json_extract(meta,'$.mode')='camera') OR (source='sensor' AND json_extract(meta,'$.mode')='motion')) AND v1 > 0 AND v1 <= 300 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'steps' => "SELECT substr(ts,1,10) d, MAX(v1) v FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'runkm' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='activity' AND json_extract(meta,'$.sport') IN ('Run','TrailRun','VirtualRun','Laufen') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'activemin' => "SELECT substr(ts,1,10) d, SUM(CASE WHEN type='activity' THEN COALESCE(v2,0) ELSE COALESCE(v1,0) END) v FROM entries WHERE type IN ('activity','mobility') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",

@@ -8,7 +8,8 @@
   const E = () => F.state.entries || [];
   const pad = (n) => String(n).padStart(2, "0");
 
-  const KIND = { frueh: ["Frühstück", "🥐"], mittag: ["Mittagessen", "🥗"], abend: ["Abendessen", "🍝"], snack: ["Snack", "🍎"] };
+  const KIND = { frueh: ["Frühstück", "sunrise"], mittag: ["Mittagessen", "sun"], abend: ["Abendessen", "moon"], snack: ["Snack", "apple"] };
+  const KI = (k) => F.ic(KIND[k]?.[1] || "utensils");
   const METHODS = [
     ["12:12", "12:12", "Sanfter Einstieg", 12, "08:00", "20:00"],
     ["14:10", "14:10", "Leicht", 14, "09:00", "19:00"],
@@ -67,7 +68,7 @@
 
   async function logMeal(kind, ts, note) {
     await F.addEntries([{ type: "meal", ts: ts || isoLocal(), v1: 1, note: note || null, source: "manual", meta: { kind } }]);
-    F.vibrate?.(20); toast(`${KIND[kind][1]} ${KIND[kind][0]} eingetragen`, "ok");
+    F.vibrate?.(20); toast(`${KIND[kind][0]} eingetragen ✓`, "ok");
   }
   F.logMeal = logMeal;
 
@@ -95,16 +96,16 @@
 
       <section class="card">
         <h2>Ich esse jetzt</h2>
-        <div class="fmeals">${Object.entries(KIND).map(([k, [l, ic]]) => `<button class="fmeal ${k === kindNow() ? "on" : ""}" data-meal="${k}"><span>${ic}</span>${l}</button>`).join("")}</div>
+        <div class="fmeals">${Object.entries(KIND).map(([k, [l, ic]]) => `<button class="fmeal ${k === kindNow() ? "on" : ""}" data-meal="${k}"><span>${KI(k)}</span>${l}</button>`).join("")}</div>
         ${c.active && !is52 && !W.open ? `<p class="small muted" style="margin:10px 0 0">Gerade ist Fastenzeit. Du kannst trotzdem eintragen – ehrliche Daten helfen dir mehr als ein perfekter Streak.</p>` : ""}
-        <div class="btns" style="margin-top:12px"><button class="btn ghost small" id="fStart">⏱️ Fertig gegessen – Fasten startet jetzt</button></div>
+        <div class="btns" style="margin-top:12px"><button class="btn ghost small" id="fStart">Fertig gegessen – Fasten startet jetzt</button></div>
         <details class="sub"><summary class="small">Mahlzeit nachtragen</summary>
           <form id="fLate" class="row" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px">
             <label style="flex:1 1 120px">Mahlzeit<select name="k">${Object.entries(KIND).map(([k, [l]]) => `<option value="${k}" ${k === kindNow() ? "selected" : ""}>${l}</option>`).join("")}</select></label>
             <label style="flex:1 1 170px">Zeitpunkt<input type="datetime-local" name="ts" value="${isoLocal().slice(0, 16)}" required></label>
             <label style="flex:1 1 100%">Notiz (optional)<input name="note" maxlength="80" placeholder="z. B. Haferflocken, Salat …"></label>
             <button class="btn small">Speichern</button></form></details>
-        ${todayMeals.length ? `<div class="list" style="margin-top:12px">${todayMeals.map((e) => `<div class="li"><span><span class="t">${KIND[e.meta?.kind]?.[1] || "🍽️"} ${KIND[e.meta?.kind]?.[0] || "Mahlzeit"} · ${new Date(e.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span>${e.note ? `<br><span class="s">${esc(e.note)}</span>` : ""}</span><button class="x" data-fdel="${e.id}" aria-label="Löschen">✕</button></div>`).join("")}</div>`
+        ${todayMeals.length ? `<div class="list" style="margin-top:12px">${todayMeals.map((e) => `<div class="li"><span><span class="t">${KIND[e.meta?.kind]?.[0] || "Mahlzeit"} · ${new Date(e.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span>${e.note ? `<br><span class="s">${esc(e.note)}</span>` : ""}</span><button class="x" data-fdel="${e.id}" aria-label="Löschen">✕</button></div>`).join("")}</div>`
           : `<p class="small muted" style="margin:12px 0 0">Heute noch nichts eingetragen.${lastMeal ? ` Letzte Mahlzeit: ${dateDE(lastMeal.ts)}, ${new Date(lastMeal.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr.` : ""}</p>`}
       </section>
 
@@ -201,7 +202,7 @@
     const x = (m) => (m / 1440) * 100, s = mins(c.start), e = mins(c.end), win = c.method !== "5:2" && c.start && c.end;
     const band = win ? (s < e ? `<i class="fwin" style="left:${x(s)}%;width:${x(e - s)}%"></i>` : `<i class="fwin" style="left:${x(s)}%;width:${100 - x(s)}%"></i><i class="fwin" style="left:0;width:${x(e)}%"></i>`) : "";
     return `<div class="ftl">${days.map((d) => `<div class="ftl-r"><span class="ftl-d">${["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(d + "T12:00").getDay()]}</span><div class="ftl-b">${band}${meals.filter((m) => dayKey(m.ts) === d).map((m) => { const dt = new Date(m.ts);
-      return `<b class="fdot" style="left:${x(dt.getHours() * 60 + dt.getMinutes())}%" title="${KIND[m.meta?.kind]?.[0] || "Mahlzeit"} ${pad(dt.getHours())}:${pad(dt.getMinutes())}">${KIND[m.meta?.kind]?.[1] || "•"}</b>`; }).join("")}</div></div>`).join("")}
+      return `<b class="fdot" style="left:${x(dt.getHours() * 60 + dt.getMinutes())}%" title="${KIND[m.meta?.kind]?.[0] || "Mahlzeit"} ${pad(dt.getHours())}:${pad(dt.getMinutes())}">${KI(m.meta?.kind)}</b>`; }).join("")}</div></div>`).join("")}
       <div class="ftl-r"><span></span><div class="ftl-ax"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div></div>`;
   }
 
@@ -213,7 +214,7 @@
     const sub = !c.active ? "Mahlzeiten-Tracking" : is52 ? (W.fastDay ? `Fastentag · ~${c.kcal} kcal` : "normaler Esstag (5:2)") : W.open ? `Fenster offen · noch ${hm(W.toClose)} h` : `Fenster öffnet in ${hm(W.toOpen)} h`;
     el.insertAdjacentHTML("beforeend", `<section class="card fmini"><a href="#fasten" class="fmini-l">${ring(A.since != null && tgt ? A.since / tgt : 0)}
       <span><b>${A.since != null ? dur(A.since) : "–"}</b><span class="small muted">${A.since != null ? "gefastet · " : ""}${sub}</span></span></a>
-      <button class="btn small" id="fMiniEat">${KIND[kindNow()][1]} Ich esse</button></section>`);
+      <button class="btn small" id="fMiniEat">Ich esse</button></section>`);
     $("#fMiniEat", el).onclick = async (ev) => { ev.preventDefault(); try { await logMeal(kindNow()); F.render(); } catch (e) { toast(e.message, "err"); } };
   });
 

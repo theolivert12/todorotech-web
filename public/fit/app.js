@@ -174,12 +174,12 @@
     let g = "";
     for (let i = 0; i <= 4; i++) {
       const yv = y0 + ((y1 - y0) * i) / 4, yy = Y(yv);
-      g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="rgba(241,245,249,.07)"/>`;
-      g += `<text x="${P.l - 6}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">${fmt(yv, y1 - y0 < 10 ? 1 : 0)}</text>`;
+      g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="rgba(148,163,184,.2)"/>`;
+      g += `<text x="${P.l - 6}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${fmt(yv, y1 - y0 < 10 ? 1 : 0)}</text>`;
     }
     const d0 = new Date(x0), d1 = new Date(x1);
-    g += `<text x="${P.l}" y="${H - 8}" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">${pad2(d0)}</text><text x="${W - P.r}" y="${H - 8}" text-anchor="end" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">${pad2(d1)}</text>`;
-    if (target != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="#F1F5F9" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W - P.r}" y="${Y(target) - 5}" text-anchor="end" font-size="9" fill="#F1F5F9" font-family="JetBrains Mono">Ziel ${fmt(target, dec)}</text>`;
+    g += `<text x="${P.l}" y="${H - 8}" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${pad2(d0)}</text><text x="${W - P.r}" y="${H - 8}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${pad2(d1)}</text>`;
+    if (target != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W - P.r}" y="${Y(target) - 5}" text-anchor="end" font-size="9" fill="#F1F5F9" font-family="JetBrains Mono">Ziel ${fmt(target, dec)}</text>`;
     series.forEach((s) => {
       const sp = [...s.pts].sort((a, b) => a[0] - b[0]);
       const path = sp.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
@@ -756,15 +756,15 @@
 
   /* ================= Verlauf ================= */
   const SERIES = {
-    pushups: ["Liegestütze", () => [{ name: "pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("pushups")) }, { name: "bester Satz", color: "#F1F5F9", pts: dailyAgg(byType("pushups"), "max") }], "pushups"],
+    pushups: ["Liegestütze", () => [{ name: "pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("pushups")) }, { name: "bester Satz", color: "#8A94A6", pts: dailyAgg(byType("pushups"), "max") }], "pushups"],
     run: ["Laufen", () => [{ name: "km pro Woche", color: "#FB3B63", bars: true, zero: true, pts: weeklySum(state.entries.filter(isRun)) }], "activity"],
     steps: ["Schritte", () => [{ name: "Schritte", color: "#FB3B63", area: true, zero: true, pts: dailyAgg(byType("steps"), "max") }], "steps"],
     weight: ["Gewicht", () => { const d = dailyAgg(byType("weight"), "avg").sort((a, b) => a[0] - b[0]); return [{ name: "Messwert", color: "#64748B", pts: d }, { name: "Trend (7-Tage-geglättet)", color: "#FB3B63", pts: ema(d, 7) }]; }, "weight"],
-    bp: ["Blutdruck", () => [{ name: "systolisch", color: "#FB3B63", pts: dailyAgg(byType("bp"), "avg") }, { name: "diastolisch", color: "#F1F5F9", pts: dailyAgg(byType("bp"), "avg", (e) => e.v2) }], "bp"],
+    bp: ["Blutdruck", () => [{ name: "systolisch", color: "#FB3B63", pts: dailyAgg(byType("bp"), "avg") }, { name: "diastolisch", color: "#8A94A6", pts: dailyAgg(byType("bp"), "avg", (e) => e.v2) }], "bp"],
     hr: ["Puls", () => [{ name: "Ruhepuls", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => e.v1 != null && (e.meta?.context || "ruhe") === "ruhe"), "avg") }], "hr"],
     exercise: ["Übungen", () => { const k = state.hist.ex, L = state.entries.filter((e) => exKey(e) === k && ["strength", "hold", "pushups"].includes(e.type));
       return EX[k]?.hold ? [{ name: "Sekunden (bester Wert pro Tag)", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "max") }]
-        : [{ name: "Wdh. pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "sum", (e) => (e.v1 || 0) * (e.v3 || 1)) }, { name: "bester Satz", color: "#F1F5F9", pts: dailyAgg(L, "max") }]; }, "exercise"],
+        : [{ name: "Wdh. pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(L, "sum", (e) => (e.v1 || 0) * (e.v3 || 1)) }, { name: "bester Satz", color: "#8A94A6", pts: dailyAgg(L, "max") }]; }, "exercise"],
     tests: ["Sprunghöhe", () => [{ name: "cm (bester Sprung)", color: "#FB3B63", pts: dailyAgg(byType("test").filter((e) => e.meta?.test === "jump"), "max") }], "test"],
     sleep: ["Schlaf", () => [{ name: "Stunden", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("sleep"), "sum") }], "sleep"],
     hrv: ["HRV", () => [{ name: "RMSSD (ms)", color: "#FB3B63", pts: dailyAgg(byType("hr").filter((e) => e.meta?.rmssd != null), "avg", (e) => e.meta.rmssd) }], "hr"],

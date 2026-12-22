@@ -40,7 +40,7 @@
   F.injuryBlockOn = (day, key) => block(key, day);
   F.injuryFor = (muscles) => { ensure(); const i = active().find((x) => (AREAS[x.area]?.[1] || []).some((m) => muscles.includes(m)) || (x.pauses || []).includes("all")); return i ? { ...i, label: label(i) } : null; };
   F.injuryBanner = (...keys) => { ensure(); const L = active().filter((i) => keys.some((k) => (i.pauses || []).includes(k)) || (i.pauses || []).includes("all"));
-    return L.length ? `<a class="card injbanner" href="#verletzung"><b>🩹 ${L.map((i) => esc(label(i))).join(", ")}</b><span class="s">Pausiert: ${[...new Set(L.flatMap((i) => i.pauses || []))].map((p) => PAUSES[p]).join(", ")}. Betroffene Übungen sind im Training markiert.</span></a>` : ""; };
+    return L.length ? `<a class="card injbanner" href="#verletzung"><b>${L.map((i) => esc(label(i))).join(", ")}</b><span class="s">Pausiert: ${[...new Set(L.flatMap((i) => i.pauses || []))].map((p) => PAUSES[p]).join(", ")}. Betroffene Übungen sind im Training markiert.</span></a>` : ""; };
   // vor dem ersten Zeichnen laden, damit Heute/Training Bescheid wissen
   let readyP = null, first = true;
   const ensure = () => readyP || (readyP = load().then(() => { if (first && LIST.some((i) => !i.end)) { first = false; F.render(); } }).catch(() => { readyP = null; }));
@@ -74,15 +74,15 @@
     root.innerHTML = edit ? `<section class="card"><h2>${esc(label(edit))} bearbeiten</h2>${form(edit)}</section>` : `
       ${act.map((i) => { const p = lastPain(i), todayLog = (i.log || []).find((l) => l.d === today());
         return `<section class="card injcard">
-          <div class="card-head"><h2>🩹 ${esc(label(i))}</h2><a class="small" href="#verletzung/${i.id}">Bearbeiten</a></div>
+          <div class="card-head"><h2>${esc(label(i))}</h2><a class="small" href="#verletzung/${i.id}">Bearbeiten</a></div>
           <p class="small muted" style="margin:0">seit ${dateDE(i.start)} · Tag ${daysSince(i.start) + 1}${i.note ? ` · ${esc(i.note)}` : ""}</p>
           <div class="injrow"><div class="injpain" style="color:${painColor(p)}"><b>${p ?? "–"}</b><span>/10</span></div>${spark(i)}</div>
-          ${(i.pauses || []).length ? `<div class="chips" style="margin:6px 0 0">${i.pauses.map((k) => `<span class="chip on sm">⏸ ${PAUSES[k]}</span>`).join("")}</div>` : ""}
+          ${(i.pauses || []).length ? `<div class="chips" style="margin:6px 0 0">${i.pauses.map((k) => `<span class="chip on sm">Pause: ${PAUSES[k]}</span>`).join("")}</div>` : ""}
           <div class="injtoday"><span class="small">${todayLog ? `Heute eingetragen: ${todayLog.pain}/10 – ändern:` : "Wie ist es heute?"}</span>
             <div class="painscale">${[...Array(11)].map((_, n) => `<button data-pain="${n}" data-id="${i.id}" class="${todayLog?.pain === n ? "on" : ""}" style="--c:${painColor(n)}">${n}</button>`).join("")}</div></div>
           <div class="btns"><button class="btn small" data-heal="${i.id}">✓ Wieder fit</button><button class="btn ghost small" data-del="${i.id}">Löschen</button></div>
         </section>`; }).join("")}
-      <details class="card" ${act.length ? "" : "open"}><summary><span class="sum-l"><span class="ico">🩹</span><span><h3>${act.length ? "Weitere Beschwerde eintragen" : "Verletzung oder Beschwerde eintragen"}</h3><span class="small muted">z. B. Schulterschmerzen, Knie, Rücken, Erkältung</span></span></span></summary>${form(null)}</details>
+      <details class="card" ${act.length ? "" : "open"}><summary><span class="sum-l"><span class="ico">${F.ic("cross")}</span><span><h3>${act.length ? "Weitere Beschwerde eintragen" : "Verletzung oder Beschwerde eintragen"}</h3><span class="small muted">z. B. Schulterschmerzen, Knie, Rücken, Erkältung</span></span></span></summary>${form(null)}</details>
       ${past.length ? `<section class="card"><h2>Verlauf</h2><div class="list">${past.map((i) => `<div class="li"><span><span class="t">${esc(label(i))}</span><br><span class="s">${dateDE(i.start)} – ${dateDE(i.end)} · ${daysSince(i.start) - daysSince(i.end) + 1} Tage${i.note ? " · " + esc(i.note) : ""}</span></span><button class="x" data-del="${i.id}" aria-label="Löschen">✕</button></div>`).join("")}</div></section>` : ""}
       <p class="small muted" style="padding:0 6px">Ärztlich abklären bei starken oder zunehmenden Schmerzen, Schwellung, Taubheit oder Kribbeln, Instabilität oder wenn es nach 1–2 Wochen nicht besser wird.</p>`;
 
@@ -109,6 +109,6 @@
   F.hook("heute-mid", async (el) => {
     await ensure(); const A = LIST.filter((i) => !i.end); if (!A.length) return;
     el.insertAdjacentHTML("afterbegin", A.map((i) => { const logged = (i.log || []).some((l) => l.d === today());
-      return `<a class="card injmini" href="#verletzung"><span class="ic">🩹</span><span><b>${esc(label(i))} · Tag ${daysSince(i.start) + 1}</b><span class="s">${(i.pauses || []).length ? "Pausiert: " + i.pauses.map((k) => PAUSES[k]).join(", ") : "wird beobachtet"}${logged ? "" : " · Wie geht's heute? →"}</span></span>${lastPain(i) != null ? `<span class="injpain sm" style="color:${painColor(lastPain(i))}"><b>${lastPain(i)}</b>/10</span>` : ""}</a>`; }).join(""));
+      return `<a class="card injmini" href="#verletzung"><span class="ic">${F.ic("cross")}</span><span><b>${esc(label(i))} · Tag ${daysSince(i.start) + 1}</b><span class="s">${(i.pauses || []).length ? "Pausiert: " + i.pauses.map((k) => PAUSES[k]).join(", ") : "wird beobachtet"}${logged ? "" : " · Wie geht's heute? →"}</span></span>${lastPain(i) != null ? `<span class="injpain sm" style="color:${painColor(lastPain(i))}"><b>${lastPain(i)}</b>/10</span>` : ""}</a>`; }).join(""));
   });
 })();

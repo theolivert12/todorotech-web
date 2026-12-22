@@ -77,9 +77,9 @@
   const band = (s) => s >= 75 ? ["Grünes Licht", "Harte Einheit oder Intervalle möglich.", "#34D399"] : s >= 50 ? ["Normal", "Normales Training, auf das Körpergefühl hören.", "#FBBF24"] : ["Erholung", "Heute locker bewegen oder Pause einlegen.", "#FB3B63"];
   function ring(score, color, size = 92) {
     const r = size / 2 - 7, c = 2 * Math.PI * r;
-    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-label="Tagesform ${score}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="rgba(241,245,249,.1)" stroke-width="8" fill="none"/>
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-label="Tagesform ${score}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="rgba(148,163,184,.22)" stroke-width="8" fill="none"/>
       <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - score / 100)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
-      <text x="50%" y="54%" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="${size / 3.4}" fill="#F1F5F9">${score}</text></svg>`;
+      <text x="50%" y="54%" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="${size / 3.4}" fill="currentColor">${score}</text></svg>`;
   }
 
   F.hook("heute-top", async (el) => {
@@ -315,7 +315,7 @@
         return `<div class="plan"><div class="goal-top"><span class="goal-title">Laufumfang: ${fmt(pl.base)} → ${fmt(pl.goal)} km/Woche</span><span class="pill ${cur[3] ? "" : "ok"}">${cur[3] ? "Entlastungswoche" : "Aufbau"}</span></div>
           <div class="bar"><i style="width:${Math.min(100, (cur[1] / cur[2]) * 100)}%"></i></div>
           <div class="goal-meta"><span>Diese Woche ${fmt(cur[1], 1)} von ${fmt(cur[2], 1)} km</span><span>langer Lauf ≈ ${fmt(cur[2] * 0.3, 1)} km</span></div>
-          ${chart([{ name: "gelaufen", color: "#FB3B63", bars: true, zero: true, pts: w.map(([k, km]) => [tsNum(k), Math.round(km * 10) / 10]) }, { name: "Plan", color: "#F1F5F9", pts: w.map(([k, , t]) => [tsNum(k), t]) }], { height: 130 })}
+          ${chart([{ name: "gelaufen", color: "#FB3B63", bars: true, zero: true, pts: w.map(([k, km]) => [tsNum(k), Math.round(km * 10) / 10]) }, { name: "Plan", color: "#8A94A6", pts: w.map(([k, , t]) => [tsNum(k), t]) }], { height: 130 })}
           <div class="btns"><button class="x small" data-pdel="${pl.id}">Löschen</button></div></div>`; }).join("")}
       ${plans.length ? "" : `<div class="empty">Noch kein Plan. Ein Plan gibt dir für jede Einheit konkrete Sätze vor und steigert sie automatisch, sobald du sie schaffst.</div>`}
       <form id="planForm" hidden>
@@ -436,7 +436,7 @@
         ${cron.shared ? `<p class="small muted">Erinnerungen werden zentral vom Server verschickt – du musst nichts einrichten.</p>` : `<p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
         <input readonly id="cronUrl" value="${esc(cron.url || "")}" style="margin-top:6px;font-family:var(--mono);font-size:.72rem"><span class="small">Letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}. Der Aufruf sichert außerdem täglich die Datenbank (für alle Konten).</span></p>`}
       </details>
-      <details class="card"><summary><span class="sum-l"><span class="ico">${F.icon("steps")}</span><span><h3>Android-App (Health Connect)</h3><span class="small muted">${dev.active ? `verbunden${dev.last_sync ? " · zuletzt " + new Date(dev.last_sync).toLocaleString("de-DE") : ""}` : "nicht verbunden"}</span></span></span></summary>
+      <details class="card" id="c-dev"><summary><span class="sum-l"><span class="ico">${F.icon("steps")}</span><span><h3>Android-App (Health Connect)</h3><span class="small muted">${dev.active ? `verbunden${dev.last_sync ? " · zuletzt " + new Date(dev.last_sync).toLocaleString("de-DE") : ""}` : "nicht verbunden"}</span></span></span></summary>
         <p class="small muted">Die Begleit-App überträgt automatisch Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Blutdruck aus Health Connect.</p>
         <ol class="small muted" style="margin:0;padding-left:18px"><li><a href="/fit/download/todorotech-fit.apk">App herunterladen (APK)</a> und installieren (Installation aus dieser Quelle einmalig erlauben).</li><li>Hier einen Zugangsschlüssel erzeugen und in der App einfügen.</li><li>In der App „Berechtigungen“ → „Synchronisieren“.</li></ol>
         <div class="btns"><button class="btn small" id="devTok">${dev.active ? "Neuen Schlüssel erzeugen" : "Zugangsschlüssel erzeugen"}</button>${dev.active ? `<button class="btn ghost small" id="devRev">Zugang sperren</button>` : ""}</div><div id="devOut"></div></details>
@@ -522,8 +522,8 @@
     const W = 300, H = 64, n = vals.length, bw = W / n, mx = Math.max(1, ...vals);
     return `<svg class="spark" viewBox="0 0 ${W} ${H + 14}" preserveAspectRatio="none" aria-label="Kilometer der letzten ${n} Wochen">${vals.map((v, i) => {
       const h = Math.max(v ? 3 : 1, (v / mx) * H);
-      return `<rect x="${i * bw + 3}" y="${H - h}" width="${bw - 6}" height="${h}" rx="3" fill="${i === hi ? "#FB3B63" : "rgba(241,245,249,.22)"}"><title>${labels[i]}: ${fmt(v, 1)} km</title></rect>`;
-    }).join("")}<text x="2" y="${H + 12}" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">${labels[0]}</text><text x="${W - 2}" y="${H + 12}" text-anchor="end" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">diese Woche</text></svg>`;
+      return `<rect x="${i * bw + 3}" y="${H - h}" width="${bw - 6}" height="${h}" rx="3" fill="${i === hi ? "#FB3B63" : "rgba(148,163,184,.4)"}"><title>${labels[i]}: ${fmt(v, 1)} km</title></rect>`;
+    }).join("")}<text x="2" y="${H + 12}" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${labels[0]}</text><text x="${W - 2}" y="${H + 12}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">diese Woche</text></svg>`;
   }
   F.hook("heute-top", async (el) => {
     if (F.LEAN) return; // Laufen/Challenge/Woche: über Kacheln, Analyse und Menü erreichbar
@@ -594,7 +594,7 @@
   /* ============ Wochenbericht-Einstellungen ============ */
   F.hook("mehr", async (el) => {
     const cfg = (await kv()).report || { push: true, email: "info@todorotech.de" };
-    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">📊</span><span><h3>Wochenbericht</h3><span class="small muted">montags ab 7 Uhr · ${cfg.email ? "E-Mail + " : ""}${cfg.push ? "Push" : ""}</span></span></span></summary>
+    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">${F.ic("chart")}</span><span><h3>Wochenbericht</h3><span class="small muted">montags ab 7 Uhr · ${cfg.email ? "E-Mail + " : ""}${cfg.push ? "Push" : ""}</span></span></span></summary>
       <form id="repForm"><label>E-Mail-Adresse (leer = keine E-Mail)<input name="email" type="email" value="${esc(cfg.email || "")}" placeholder="name@beispiel.de"></label>
       <label class="check"><input type="checkbox" name="push" ${cfg.push ? "checked" : ""}> Zusätzlich als Push-Benachrichtigung</label>
       <p class="small muted">Der Bericht enthält Kilometer, Trainingstage, Liegestütze, Ziele und – falls vorhanden – Ruhepuls, HRV, Schlaf und Gewicht. E-Mails sind nicht Ende-zu-Ende verschlüsselt.</p>

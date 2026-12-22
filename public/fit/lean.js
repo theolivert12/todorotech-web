@@ -14,20 +14,18 @@
   function closeAll() { [drawer, sheet].forEach((d) => { if (d?.open) d.close(); }); }
 
   /* ---------------- Seitenmenü ---------------- */
+  // Aufgeräumt: Analyse bündelt Verlauf, Lauf-Leistung, Rekorde, Wochenbericht · Erfolge bündelt Level, Challenges, Rückblick · Teilen hat eine eigene Seite
+  const I = (n) => F.ic(n);
   const MENU = [
     ["Training", [
-      ["🏋️", "Krafttraining", "#w"], ["📷", "Kamera-Zähler", "#erfassen", openCard("c-cam")], ["📳", "Sensor-Training", "#q/train"],
-      ["🏃", "Laufplan", "#lauf"], ["🫁", "Atemübung", "#atem"]]],
+      ["dumbbell", "Krafttraining", "#w"], ["route", "Laufplan", "#lauf"], ["scan", "Kamera- & Sensor-Zähler", "#erfassen", openCard("c-cam")]]],
     ["Fortschritt", [
-      ["📈", "Analyse & Verlauf", "#verlauf", view(null)], ["⚡", "Lauf-Leistung", "#verlauf", view("leistung")], ["🏆", "Rekorde", "#verlauf", view("rekorde")],
-      ["📅", "Wochenbericht", "#verlauf", view("woche")], ["⭐", "Erfolge & Level", "#erfolge"], ["🎁", "Jahresrückblick", "#rueckblick/" + new Date().getFullYear()]]],
+      ["chart", "Analyse", "#verlauf", view(null)], ["target", "Ziele & Pläne", "#ziele"], ["trophy", "Erfolge & Rückblick", "#erfolge"], ["share", "Teilen", "#teilen"]]],
     ["Gesundheit", [
-      ["💊", "Supplements & Laborwerte", "#supps"], ["🧠", "Abend-Check-in", "#q/mood"], ["🩺", "Blutdruck-Protokoll", "#erfassen", openCard("c-bp")], ["⚖️", "Gewicht", "#d/weight"], ["🥗", "Ernährungsplan", "#ernaehrung"], ["⏱️", "Fasten & Mahlzeiten", "#fasten"], ["🩹", "Verletzungen & Beschwerden", "#verletzung"]]],
-    ["Teilen", [
-      ["📤", "Mein Tag teilen", "#heute", () => F.share?.day()], ["📤", "Meine Woche teilen", null, () => F.share?.week()],
-      ["📤", "Letzten Lauf teilen", null, async () => { const r = E().find(F.isRun); if (!r) return F.toast("Noch kein Lauf"); const d = await F.api("run&ext=" + encodeURIComponent(r.ext_id || "")).catch(() => ({})); F.share?.run(r, d.m); }]]],
-    ["App", [["⚙️", "Einstellungen, Ziele & Coach", "#einstellungen"], ["🎯", "Ziele & Trainingspläne", "#ziele"],
-      ["⌚", "Apple Health / iPhone", "#einstellungen", openCard("c-ios")], ["👥", "Freunde einladen", "#einstellungen", openCard("c-invite"), "admin"]]],
+      ["utensils", "Ernährung", "#ernaehrung"], ["timer", "Fasten", "#fasten"], ["pill", "Supplements", "#supps"],
+      ["heart", "Blutdruck", "#erfassen", openCard("c-bp")], ["cross", "Verletzungen", "#verletzung"], ["wind", "Atemübung", "#atem"]]],
+    ["Konto", [["sliders", "Einstellungen", "#einstellungen"], ["watch", "Geräte verbinden", "#einstellungen", openCard(/iPhone|iPad/.test(navigator.userAgent) ? "c-ios" : "c-dev")],
+      ["users", "Freunde einladen", "#einstellungen", openCard("c-invite"), "admin"]]],
   ];
   function buildDrawer() {
     drawer = document.createElement("dialog"); drawer.className = "drawer";
@@ -40,8 +38,9 @@
     drawer.innerHTML = `<nav class="dr">
       <div class="dr-head"><span class="wm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b> Fit</span></span><button class="x" data-x aria-label="Menü schließen">✕</button></div>
       ${xp ? `<a class="dr-lvl" href="#erfolge" data-i="lvl"><span class="lvl-badge">${xp.n}</span><span><b>Level ${xp.n} · ${esc(xp.name)}</b><span class="bar"><i style="width:${(xp.cur / xp.need) * 100}%"></i></span><span class="s">${fmt(xp.cur)} / ${fmt(xp.need)} XP</span></span></a>` : ""}
-      ${MENU.map(([g, items], gi) => `<div class="dr-g"><span class="dr-gt">${g}</span>${items.map(([ic, l, h, fn, only], ii) => only === "admin" && !F.state.admin ? "" : `<button class="dr-i" data-i="${gi}:${ii}"><span class="ic">${ic}</span>${esc(l)}</button>`).join("")}</div>`).join("")}
-      <button class="dr-i muted" data-logout><span class="ic">↩</span>Abmelden${F.state.me ? ` <span class="s" style="margin-left:auto">${esc(F.state.me)}</span>` : ""}</button>
+      ${MENU.map(([g, items], gi) => `<div class="dr-g"><span class="dr-gt">${g}</span>${items.map(([ic, l, h, fn, only], ii) => only === "admin" && !F.state.admin ? "" : `<button class="dr-i" data-i="${gi}:${ii}"><span class="ic">${I(ic)}</span>${esc(l)}</button>`).join("")}</div>`).join("")}
+      <div class="dr-g"><span class="dr-gt">Darstellung</span><div class="theme-seg">${[["auto", "auto", "Auto"], ["light", "sun", "Hell"], ["dark", "moon", "Dunkel"]].map(([k, i, l]) => `<button data-theme-set="${k}" class="${F.theme?.get() === k ? "on" : ""}">${I(i)}${l}</button>`).join("")}</div></div>
+      <button class="dr-i muted" data-logout><span class="ic">${I("logout")}</span>Abmelden${F.state.me ? ` <span class="s" style="margin-left:auto">${esc(F.state.me)}</span>` : ""}</button>
     </nav>`;
     $("[data-x]", drawer).onclick = () => drawer.close();
     $$("[data-i]", drawer).forEach((b) => b.onclick = (ev) => {
@@ -50,24 +49,25 @@
       if (!h) { closeAll(); fn?.(); return; }
       if (h === "#verlauf") { fn?.(); go(h); } else go(h, fn);
     });
+    $$("[data-theme-set]", drawer).forEach((b) => b.onclick = () => { F.theme.set(b.dataset.themeSet); $$("[data-theme-set]", drawer).forEach((x) => x.classList.toggle("on", x === b)); });
     $("[data-logout]", drawer).onclick = async () => { if (!confirm("Abmelden?")) return; await F.api("logout", {}).catch(() => {}); location.reload(); };
     drawer.showModal();
   }
 
   /* ---------------- „+“ Schnellerfassung ---------------- */
   const ADD = [
-    ["💪", "Liegestütze", "#q/push"], ["⚖️", "Gewicht", "#q/weight"], ["🏋️", "Krafttraining", "#w"],
-    ["🏃", "Lauf", "#q/run"], ["❤️", "Ruhepuls", "#q/hr"], ["🩺", "Blutdruck", "#q/bp"],
-    ["🧠", "Check-in", "#q/mood"], ["😴", "Schlaf", "#q/sleep"], ["📷", "Kamera", "#erfassen", openCard("c-cam")],
-    ["🍽️", "Mahlzeit", "#fasten"], ["🫁", "Atmen", "#atem"], ["＋", "Alles", "#erfassen"],
+    ["pulse", "Liegestütze", "#q/push"], ["scale", "Gewicht", "#q/weight"], ["dumbbell", "Krafttraining", "#w"],
+    ["run", "Lauf", "#q/run"], ["heart", "Ruhepuls", "#q/hr"], ["cross", "Blutdruck", "#q/bp"],
+    ["smile", "Check-in", "#q/mood"], ["moon", "Schlaf", "#q/sleep"], ["utensils", "Mahlzeit", "#fasten"],
+    ["scan", "Kamera", "#erfassen", openCard("c-cam")], ["wind", "Atmen", "#atem"], ["plus", "Alles", "#erfassen"],
   ];
   function openSheet() {
     if (!sheet) { sheet = document.createElement("dialog"); sheet.className = "sheet addsheet"; document.body.appendChild(sheet); sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); }); }
     const groups = (F.state._supps?.groups || F.DEF_SUPPS?.groups || []).filter((g) => g.items?.length);
     const taken = (g) => E().some((e) => e.type === "supp" && e.meta?.group === g.id && dayKey(e.ts) === today());
     sheet.innerHTML = `<div class="addwrap"><div class="sheet-head"><h2>Eintragen</h2><button class="x" data-x aria-label="Schließen">✕</button></div>
-      ${groups.length ? `<div class="add-supp">${groups.map((g) => `<button class="chip ${taken(g) ? "on" : ""}" data-sg="${esc(g.id)}">${taken(g) ? "✓" : "💊"} ${esc(g.name)}</button>`).join("")}</div>` : ""}
-      <div class="addgrid">${ADD.map(([ic, l], i) => `<button class="add-i" data-a="${i}"><span>${ic}</span>${esc(l)}</button>`).join("")}</div></div>`;
+      ${groups.length ? `<div class="add-supp">${groups.map((g) => `<button class="chip ${taken(g) ? "on" : ""}" data-sg="${esc(g.id)}">${taken(g) ? "✓ " : ""}${esc(g.name)}</button>`).join("")}</div>` : ""}
+      <div class="addgrid">${ADD.map(([ic, l], i) => `<button class="add-i" data-a="${i}"><span>${I(ic)}</span>${esc(l)}</button>`).join("")}</div></div>`;
     $("[data-x]", sheet).onclick = () => sheet.close();
     $$("[data-a]", sheet).forEach((b) => b.onclick = () => { const [, , h, fn] = ADD[Number(b.dataset.a)]; go(h, fn); });
     $$("[data-sg]", sheet).forEach((b) => b.onclick = async () => { const g = groups.find((x) => x.id === b.dataset.sg); b.disabled = true; try { await F.toggleSupp(g); openSheet(); } catch (e) { F.toast(e.message, "err"); b.disabled = false; } });

@@ -101,11 +101,11 @@
     const wkKm = week.filter((k) => k <= t).reduce((s, k) => s + dayData(k).runKm, 0);
     const sets = restPush ? Math.max(2, Math.ceil(restPush / 25)) : 0, per = sets ? Math.ceil(restPush / sets) : 0;
     const todo = [
-      F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `🩹 ${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
+      F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
       [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
       [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
       ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);
-        return [on, `💊 ${x.name}`, on ? "genommen – zum Zurücknehmen antippen" : `${x.items.map((i) => i.name).join(", ")} – antippen zum Abhaken`, "", "supp:" + x.id]; })),
+        return [on, x.name, on ? "genommen – zum Zurücknehmen antippen" : `${x.items.map((i) => i.name).join(", ")} – antippen zum Abhaken`, "", "supp:" + x.id]; })),
       [d.mood, "Abend-Check-in", d.mood ? "erledigt" : "Stimmung · Energie · Stress", "#q/mood"],
       [d.activeMin >= g.activeMin, `${fmt(g.activeMin)} Min. Bewegung`, d.activeMin >= g.activeMin ? `${fmt(d.activeMin)} Min.` : `noch ${fmt(restMin)} Min.`, "#erfassen"],
     ];
@@ -122,7 +122,7 @@
         ${ready ? `<div class="ring-top"><a class="readypill" href="#verlauf" data-view="tagesform" style="--c:${ready.col}"><b>${ready.score}</b> Tagesform · ${esc(ready.b)}</a>${st.current ? `<span class="pill ok">🔥 ${st.current}</span>` : ""}</div>` : ""}
         <div class="ring-row">${rings(p)}
           <div class="ring-legend">
-            <div><span class="l" style="color:${COL.push}">Kraft</span>${F.injuryBlock?.("pushups") ? `<b style="font-size:1rem">🩹 pausiert</b>` : `<b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b>`}</div>
+            <div><span class="l" style="color:${COL.push}">Kraft</span>${F.injuryBlock?.("pushups") ? `<b style="font-size:1rem">pausiert</b>` : `<b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b>`}</div>
             <div><span class="l" style="color:${COL.move}">Bewegung</span><b>${fmt(d.activeMin)}<small>/${fmt(g.activeMin)} min</small></b></div>
             <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/${d.checkMax}</small></b></div>
           </div></div>
@@ -164,8 +164,8 @@
     // Diagramm
     let ser;
     if (K.weekly && days >= 60) ser = [{ name: "km/Woche", color: K.color, bars: true, zero: true, pts: weeklyPts(key, Math.ceil(days / 7)).filter((p) => p[1] > 0 || true) }];
-    else if (key === "bp") ser = [{ name: "systolisch", color: K.color, pts }, { name: "diastolisch", color: "#F1F5F9", pts: dailyAgg(K.list().filter((e) => inRange(e, from)), "avg", K.val2).sort((a, b) => a[0] - b[0]) }];
-    else if (K.trend) ser = [{ name: "Messung", color: "rgba(241,245,249,.45)", pts }, { name: "Trend", color: K.color, area: true, pts: ema(series(key, addDays(from, -30)), 7).filter((p) => p[0] >= tsNum(from)) }];
+    else if (key === "bp") ser = [{ name: "systolisch", color: K.color, pts }, { name: "diastolisch", color: "#8A94A6", pts: dailyAgg(K.list().filter((e) => inRange(e, from)), "avg", K.val2).sort((a, b) => a[0] - b[0]) }];
+    else if (K.trend) ser = [{ name: "Messung", color: "rgba(138,148,166,.6)", pts }, { name: "Trend", color: K.color, area: true, pts: ema(series(key, addDays(from, -30)), 7).filter((p) => p[0] >= tsNum(from)) }];
     else ser = [{ name: K.title, color: K.color, bars: K.agg === "sum", zero: K.agg === "sum", area: K.agg !== "sum", pts }];
     // Kennzahlen
     const stat = [];
@@ -254,7 +254,7 @@
   F.hook("mehr", async (el) => {
     const g = await goalsDaily(), c = { enabled: true, morning: "07:30", evening: "19:00", late: "21:00", ...((await F.kv()).coach || {}) };
     const num = (k, l, step = 1) => `<label>${l}<input name="${k}" type="number" inputmode="decimal" step="${step}" value="${esc(g[k])}"></label>`;
-    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">🎯</span><span><h3>Tagesziele & Coach</h3><span class="small muted">${fmt(g.pushups)} Liegestütze · ${fmt(g.activeMin)} Min. · ${c.enabled ? "Coach an" : "Coach aus"}</span></span></span></summary>
+    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">${F.ic("target")}</span><span><h3>Tagesziele & Coach</h3><span class="small muted">${fmt(g.pushups)} Liegestütze · ${fmt(g.activeMin)} Min. · ${c.enabled ? "Coach an" : "Coach aus"}</span></span></span></summary>
       <form id="dgForm"><div class="row">${num("pushups", "Liegestütze pro Tag")}${num("activeMin", "Bewegung (Min./Tag)")}</div>
         <div class="row">${num("steps", "Schritte pro Tag", 500)}${num("weeklyKm", "Laufen (km/Woche)")}</div>
         <div class="row">${num("weightTarget", "Zielgewicht (kg)", 0.1)}${num("sleepH", "Schlaf (Std.)", 0.25)}</div>

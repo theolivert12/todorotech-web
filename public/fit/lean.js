@@ -24,7 +24,7 @@
     ["Gesundheit", [
       ["utensils", "Ernährung", "#ernaehrung"], ["timer", "Fasten", "#fasten"], ["pill", "Supplements", "#supps"],
       ["heart", "Blutdruck", "#erfassen", openCard("c-bp")], ["cross", "Verletzungen", "#verletzung"], ["wind", "Atemübung", "#atem"]]],
-    ["Konto", [["sliders", "Einstellungen", "#einstellungen"], ["watch", "Geräte verbinden", "#einstellungen", openCard(/iPhone|iPad/.test(navigator.userAgent) ? "c-ios" : "c-dev")],
+    ["Konto", [["sliders", "Einstellungen", "#einstellungen"], ["bell", "Benachrichtigungen", "#benachrichtigungen"], ["watch", "Geräte verbinden", "#einstellungen", openCard(/iPhone|iPad/.test(navigator.userAgent) ? "c-ios" : "c-dev")],
       ["users", "Freunde einladen", "#einstellungen", openCard("c-invite"), "admin"]]],
   ];
   function buildDrawer() {

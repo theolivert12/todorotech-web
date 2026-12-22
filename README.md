@@ -510,3 +510,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Einstellungen → „Name ändern“ (`POST rename`). Die Anmeldung läuft danach mit dem neuen Namen, Groß-/Kleinschreibung egal.
 - `nav.js`: Jedes Overlay (Menü, Blätter, Dialoge, Sensor-/Kamera-Zähler) bekommt einen Verlaufseintrag. Die Android-Zurückgeste schließt es also zuerst. Der Zurück-Pfeil führt nie aus der App hinaus, Blätter lassen sich nach unten wegwischen, das Menü nach links. Das Wischen vom linken Rand zum Öffnen des Menüs ist entfernt, weil es mit der Android-Zurückgeste kollidierte. Ein laufendes Training steht auf „Heute“ mit „Weiter“.
 - Aktivminuten = max(Workouts, Trainingsminuten von Uhr/Handy) + Mobilität + Sätze. Apple liefert `exerciseMin`; die Android-App liest jetzt Health-Connect-Trainings (`READ_EXERCISE`) und zählt zügiges Gehen (≥ 80 Schritte/Min.) als aktive Minuten.
+
+### 12.λ Benachrichtigungen
+- Route `#benachrichtigungen` (Menü → Konto, Einstellungen → Benachrichtigungen). Es gibt einen Hauptschalter, eine Ruhezeit und Schalter je Rubrik (Coach, Supplements, Fasten, Ernährung, Haltung, Wettbewerbe, Wochenbericht, Erinnerungen) sowie je Einzelnachricht.
+- Wo ein Bereich eigene Einstellungen hat, schreibt der Schalter direkt dorthin (`coach.enabled`, `fasting.remind`, `nutrition.remind`, `posture.remind`, `report.push`, `profile.notify`). Alles andere liegt im Speicher `notify` (`all`, `cat`, `off`, `quiet`). Der Server prüft das vor jedem Versand zentral in `push_all` → `notify_allowed`. Die Testnachricht kommt immer.

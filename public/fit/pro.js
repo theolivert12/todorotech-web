@@ -428,15 +428,9 @@
     const [pk, cron, dev, wa, bk] = await Promise.all([api("push_key").catch(() => ({})), api("cron_info").catch(() => ({})), api("device_info").catch(() => ({})), api("webauthn_list").catch(() => ({ creds: [] })), api("backups").catch(() => ({ backups: [] }))]);
     const perm = "Notification" in window ? Notification.permission : "nicht verfügbar";
     el.innerHTML = `
-      <details class="card"><summary><span class="sum-l"><span class="ico">${F.icon("target")}</span><span><h3>Erinnerungen</h3><span class="small muted">${perm === "granted" ? `aktiv auf ${pk.count || 0} Gerät(en)` : "aus"}</span></span></span></summary>
-        ${perm !== "granted" || !pk.count ? `<button class="btn" id="pushOn">Benachrichtigungen aktivieren</button>` : `<button class="btn ghost small" id="pushTest">Test senden</button>`}
-        <div class="list">
-          <label class="li"><span>Morgenmessung (Puls/HRV)</span><span><input type="time" id="nMorningT" value="${esc(cfg.morningTime || "07:00")}" style="width:auto;padding:6px"> <input type="checkbox" id="nMorning" ${cfg.morning ? "checked" : ""} style="width:auto"></span></label>
-          <label class="li"><span>Trainingsplan-Tage</span><input type="checkbox" id="nPlans" ${cfg.plans !== false ? "checked" : ""} style="width:auto"></label>
-          <label class="li"><span>Wochenbericht (So 19:00)</span><input type="checkbox" id="nWeekly" ${cfg.weekly !== false ? "checked" : ""} style="width:auto"></label>
-          <label class="li"><span>Wiegen (Mo morgens)</span><input type="checkbox" id="nWeigh" ${cfg.weigh ? "checked" : ""} style="width:auto"></label>
-        </div>
-        ${cron.shared ? `<p class="small muted">Erinnerungen werden zentral vom Server verschickt – du musst nichts einrichten.</p>` : `<p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
+      <details class="card" id="c-notify"><summary><span class="sum-l"><span class="ico">${F.ic ? F.ic("bell") : ""}</span><span><h3>Benachrichtigungen</h3><span class="small muted">${perm === "granted" && pk.count ? (store.notify?.all === false ? "alle stumm" : `aktiv auf ${pk.count} Gerät(en)`) : "aus"}</span></span></span></summary>
+        <div class="btns"><a class="btn" href="#benachrichtigungen">Einstellen, welche kommen</a>${perm !== "granted" || !pk.count ? `<button class="btn ghost" id="pushOn">Auf diesem Gerät aktivieren</button>` : `<button class="btn ghost small" id="pushTest">Test senden</button>`}</div>
+        ${cron.shared ? `<p class="small muted">Erinnerungen werden zentral vom Server verschickt – du musst nichts einrichten.</p>` : !F.state.admin ? "" : `<p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
         <input readonly id="cronUrl" value="${esc(cron.url || "")}" style="margin-top:6px;font-family:var(--mono);font-size:.72rem"><span class="small">Letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}. Der Aufruf sichert außerdem täglich die Datenbank (für alle Konten).</span></p>`}
       </details>
       <details class="card" id="c-dev"><summary><span class="sum-l"><span class="ico">${F.icon("steps")}</span><span><h3>Android-App (Health Connect)</h3><span class="small muted">${dev.active ? `verbunden${dev.last_sync ? " · zuletzt " + new Date(dev.last_sync).toLocaleString("de-DE") : ""}` : "nicht verbunden"}</span></span></span></summary>
@@ -451,8 +445,6 @@
         <div class="btns"><button class="btn small" id="bkDown">Verschlüsselte Sicherung herunterladen</button></div>
         <label>Sicherung wiederherstellen<input type="file" id="bkUp" accept=".fitbackup,application/json"></label>
         <p class="small muted">Server-Sicherungen (täglich, 14 Tage): ${bk.backups.map((b) => esc(b.name.replace("fit-", "").replace(".sqlite", ""))).join(", ") || "noch keine – entstehen durch die geplante Aufgabe oben"}.</p></details>`;
-    const saveCfg = async () => { const p = { ...(store.profile || {}), notify: { morning: $("#nMorning", el).checked, morningTime: $("#nMorningT", el).value, plans: $("#nPlans", el).checked, weekly: $("#nWeekly", el).checked, weigh: $("#nWeigh", el).checked } }; await kvSet("profile", p); await syncReminders(); toast("Erinnerungen gespeichert ✓"); };
-    ["#nMorning", "#nMorningT", "#nPlans", "#nWeekly", "#nWeigh"].forEach((s) => $(s, el).onchange = saveCfg);
     $("#pushOn", el) && ($("#pushOn", el).onclick = async () => { try { await enablePush(); await syncReminders(); toast("Benachrichtigungen aktiv ✓"); await api("push_test", {}); F.render(); } catch (e) { toast(e.message); } });
     $("#pushTest", el) && ($("#pushTest", el).onclick = async () => { const r = await api("push_test", {}); toast(r.results.every((c) => c >= 200 && c < 300) ? "Test gesendet ✓" : "Fehler: " + r.results.join(", ")); });
     $("#cronUrl", el) && ($("#cronUrl", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Adresse kopiert")); });

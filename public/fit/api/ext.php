@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition', 'posture', 'recipes'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition', 'posture', 'recipes', 'notify'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -78,7 +78,30 @@ function webpush_send(array $sub, array $msg): int {
     curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     return (int)$code;
 }
+/** Zu welcher Rubrik gehört eine Benachrichtigung? (für die Schalter unter „Benachrichtigungen“) */
+function notify_cat(array $msg): string {
+    $t = (string)($msg['tag'] ?? '');
+    foreach (['coach-' => 'coach', 'supp-' => 'supps', 'fast-' => 'fasting', 'nutri-' => 'nutrition', 'posture' => 'posture', 'ev-' => 'events', 'weekly' => 'report'] as $p => $c) if (str_starts_with($t, $p)) return $c;
+    return 'reminders';
+}
+function notify_allowed(array $msg): bool {
+    if (($msg['tag'] ?? '') === 'test') return true;
+    $n = kv_get('notify', []) ?: [];
+    if (array_key_exists('all', $n) && !$n['all']) return false;
+    $cat = notify_cat($msg);
+    if (isset($n['cat'][$cat]) && !$n['cat'][$cat]) return false;
+    $off = $n['off'] ?? [];
+    if (in_array((string)($msg['tag'] ?? ''), $off, true) || (!empty($msg['kind']) && in_array($msg['kind'], $off, true))) return false;
+    if (!empty($n['quiet']['on'])) { // Ruhezeit, z. B. 22:00–07:00
+        date_default_timezone_set('Europe/Berlin');
+        $now = date('H:i'); $f = (string)($n['quiet']['from'] ?? '22:00'); $to = (string)($n['quiet']['to'] ?? '07:00');
+        if ($f <= $to ? ($now >= $f && $now < $to) : ($now >= $f || $now < $to)) return false;
+    }
+    return true;
+}
 function push_all(array $msg): array {
+    if (!notify_allowed($msg)) return ['muted'];
+    unset($msg['kind']);
     $subs = kv_get('push_subs', []); $res = []; $keep = [];
     foreach ($subs as $s) {
         $code = webpush_send($s, $msg); $res[] = $code;
@@ -575,7 +598,7 @@ function event_messages(): array {
             if (setting("ev_done_{$ev['id']}")) continue; setting("ev_done_{$ev['id']}", now());
             $win = $board[0];
             $out[] = ['title' => $me['rank'] === 1 ? "🏆 Gewonnen: {$ev['title']}" : "Wettbewerb beendet: {$ev['title']}",
-                'body' => $me['rank'] === 1 ? "Platz 1 mit {$u($me['score'])}. Glückwunsch!" : "Sieger: {$win['name']} mit {$u($win['score'])}. Du: Platz {$me['rank']} mit {$u($me['score'])}.", 'url' => "/fit/#wettbewerbe/{$ev['id']}", 'tag' => "ev-{$ev['id']}"];
+                'body' => $me['rank'] === 1 ? "Platz 1 mit {$u($me['score'])}. Glückwunsch!" : "Sieger: {$win['name']} mit {$u($win['score'])}. Du: Platz {$me['rank']} mit {$u($me['score'])}.", 'url' => "/fit/#wettbewerbe/{$ev['id']}", 'tag' => "ev-{$ev['id']}", 'kind' => 'ev-result'];
             continue;
         }
         $key = "ev_rank_{$ev['id']}"; $old = (int)(setting($key) ?? 0); setting($key, (string)$me['rank']);
@@ -584,7 +607,7 @@ function event_messages(): array {
             setting("ev_ping_{$ev['id']}", (string)time());
             $ahead = $board[$me['rank'] - 2] ?? $board[0];
             $gap = $ahead['score'] - $me['score'];
-            $out[] = ['title' => "{$ahead['name']} hat dich überholt", 'body' => "{$ev['title']}: du bist jetzt Platz {$me['rank']} – {$u($gap > 0 ? $gap : 0)} Rückstand.", 'url' => "/fit/#wettbewerbe/{$ev['id']}", 'tag' => "ev-{$ev['id']}"];
+            $out[] = ['title' => "{$ahead['name']} hat dich überholt", 'body' => "{$ev['title']}: du bist jetzt Platz {$me['rank']} – {$u($gap > 0 ? $gap : 0)} Rückstand.", 'url' => "/fit/#wettbewerbe/{$ev['id']}", 'tag' => "ev-{$ev['id']}", 'kind' => 'ev-overtake'];
         }
     }
     return $out;
@@ -876,7 +899,7 @@ function ext_route(string $r): void {
         $id = (int)edb()->lastInsertId();
         edb()->prepare('INSERT OR IGNORE INTO event_members(event_id, uid, joined) VALUES(?,?,?)')->execute([$id, uid(), now()]);
         $me = account()['name'] ?? 'Jemand';
-        if (!empty($b['notify'])) push_others(['title' => "$me fordert dich heraus", 'body' => "„{$title}“ – " . EV_METRICS[$metric][0] . ($mode === 'day' ? ' (bester Tag)' : '') . ' bis ' . date('d.m.', strtotime($end)) . '. Machst du mit?', 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id"]);
+        if (!empty($b['notify'])) push_others(['title' => "$me fordert dich heraus", 'body' => "„{$title}“ – " . EV_METRICS[$metric][0] . ($mode === 'day' ? ' (bester Tag)' : '') . ' bis ' . date('d.m.', strtotime($end)) . '. Machst du mit?', 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id", 'kind' => 'ev-invite']);
         out(['ok' => true, 'id' => $id]);
 
     case 'POST event_join':
@@ -887,7 +910,7 @@ function ext_route(string $r): void {
         if ($r === 'POST event_join') {
             edb()->prepare('INSERT OR IGNORE INTO event_members(event_id, uid, joined) VALUES(?,?,?)')->execute([$id, uid(), now()]);
             $owner = (int)$ev['created_by']; $me = account()['name'] ?? 'Jemand';
-            if ($owner !== uid()) push_others(['title' => "$me ist dabei", 'body' => "„{$ev['title']}“ hat einen neuen Gegner.", 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id"], [$owner]);
+            if ($owner !== uid()) push_others(['title' => "$me ist dabei", 'body' => "„{$ev['title']}“ hat einen neuen Gegner.", 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id", 'kind' => 'ev-join'], [$owner]);
         } else edb()->prepare('DELETE FROM event_members WHERE event_id = ? AND uid = ?')->execute([$id, uid()]);
         out(['ok' => true]);
 

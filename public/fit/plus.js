@@ -202,11 +202,13 @@
       <section class="d-hero" style="--c:${K.color}"><span class="l">${isSum ? `${K.agg === "sum" ? "Summe" : ""} letzte ${days} Tage` : `Ø letzte ${days} Tage`}</span>
         <span class="v">${head != null ? fmt(head, K.dec) : "–"}<small>${K.unit}</small></span>${phead != null && head != null && pvals.length ? delta(head - phead, K.dec, ` ${K.unit} ggü. davor`, K.better ?? 1) : ""}</section>
       <section class="seg rng">${RANGES.map(([l, n]) => `<button data-r="${n}" class="${days === n ? "on" : ""}">${l}</button>`).join("")}</section>
-      <section class="card">${chart(ser, { target, dec: K.dec, unit: K.unit, height: 210 })}</section>
+      <section class="card"><div id="dz">${F.zchart ? "" : chart(ser, { target, dec: K.dec, unit: K.unit, height: 210 })}</div></section>
       <section class="stats">${stat.map(([l, v]) => `<div><span class="l">${l}</span><b>${v}</b></div>`).join("")}</section>
       ${ins.length ? `<section class="card"><h2>Erkenntnisse</h2><ul class="ins">${ins.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
-      ${entries.length ? `<section class="card"><div class="card-head"><h2>Letzte Einträge</h2><a class="small" href="#verlauf">Alle →</a></div><div class="list">${entries.map((e) => `<div class="li"><span><span class="t">${desc(e)}</span><br><span class="s">${dateDE(e.ts)} ${F.timeDE(e.ts)}${e.source && e.source !== "manual" ? " · " + esc(e.source) : ""}</span></span></div>`).join("")}</div></section>` : ""}
+      ${entries.length ? `<section class="card"><div class="card-head"><h2>Letzte Einträge</h2><a class="small" href="#verlauf">Alle →</a></div><div class="list">${entries.map((e) => `<${key === "run" ? `a href="#run/${e.id}"` : "div"} class="li"><span><span class="t">${desc(e)}</span><br><span class="s">${dateDE(e.ts)} ${F.timeDE(e.ts)}${e.source && e.source !== "manual" ? " · " + esc(e.source) : ""}</span></span>${key === "run" ? `<span class="chev">›</span></a>` : "</div>"}`).join("")}</div></section>` : ""}
       ${K.add ? `<a class="fab" href="#q/${K.add}" aria-label="${K.title} eintragen">+</a>` : ""}`;
+    if (F.zchart) F.zchart($("#dz", root), { panels: [{ title: K.title, unit: K.unit, target, zero: K.agg === "sum", height: 210, fmt: (v) => fmt(v, K.dec),
+      series: ser.map((x) => ({ name: x.name, color: x.color, kind: x.bars ? "bars" : x.area ? "area" : "line", pts: x.pts })) }] });
     $$("[data-r]", root).forEach((b) => b.onclick = () => { F.state.drange = Number(b.dataset.r); F.render(); });
   } };
 

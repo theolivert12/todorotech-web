@@ -131,7 +131,102 @@ function run_housekeeping() {
     if (!setting('strava_token')) return $rep ? ['report' => $rep] : null;
     $last = strtotime(setting('strava_last_sync') ?? '2000-01-01');
     if (time() - $last < 3600) return null;
-    try { return strava_pull(false); } catch (Throwable $e) { return ['error' => $e->getMessage()]; }
+    try { $full = !setting('strava_v2'); $r = strava_pull($full); if ($full) setting('strava_v2', '1'); $r['streams'] = fetch_run_streams(25); return $r; } catch (Throwable $e) { return ['error' => $e->getMessage()]; }
+}
+
+
+/* ---------------- Lauf-Details (Strava-Streams) ---------------- */
+function streams_table(): void { db()->exec('CREATE TABLE IF NOT EXISTS streams (ext_id TEXT PRIMARY KEY, summary TEXT, series TEXT, fetched TEXT)'); }
+function strava_get(string $url, string $token): ?array {
+    $ch = curl_init($url); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token]]);
+    $res = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($code === 429) throw new RuntimeException('rate');
+    if ($code >= 400) return null;
+    $j = json_decode((string)$res, true); return is_array($j) ? $j : null;
+}
+/** Kennzahlen aus den Zeitreihen eines Laufs. */
+function run_metrics(array $S, array $prof): array {
+    $t = $S['time'] ?? []; $d = $S['distance'] ?? []; $hr = $S['heartrate'] ?? []; $v = $S['velocity_smooth'] ?? [];
+    $cad = $S['cadence'] ?? []; $w = $S['watts'] ?? []; $alt = $S['altitude'] ?? []; $mov = $S['moving'] ?? [];
+    $n = count($t); if ($n < 10 || count($d) !== $n) return [];
+    // Strava liefert Lauf-Kadenz pro Fuß → Schritte/min = ×2
+    $cadAvg = $cad ? array_sum($cad) / max(1, count($cad)) : 0; $cadF = $cadAvg && $cadAvg < 120 ? 2 : 1;
+    $maxHr = (float)($prof['maxHr'] ?? 0) ?: (isset($prof['birthYear']) ? 208 - 0.7 * ((int)date('Y') - (int)$prof['birthYear']) : 185);
+    $restHr = (float)($prof['restHr'] ?? 55);
+    $beats = 0; $steps = 0; $movT = 0; $movD = 0; $zones = [0, 0, 0, 0, 0]; $wSum = 0; $wT = 0; $gain = 0;
+    $bands = []; // Tempo bei Puls: 10er-Bänder
+    $half = ($d[$n - 1] ?? 0) / 2; $h = [[0, 0, 0], [0, 0, 0]]; // je Hälfte: Strecke, Zeit, Schläge
+    for ($i = 1; $i < $n; $i++) {
+        $dt = $t[$i] - $t[$i - 1]; if ($dt <= 0 || $dt > 30) continue;
+        if ($mov && empty($mov[$i])) continue;
+        $dd = max(0, $d[$i] - $d[$i - 1]); $movT += $dt; $movD += $dd;
+        if (isset($alt[$i], $alt[$i - 1]) && $alt[$i] > $alt[$i - 1]) $gain += $alt[$i] - $alt[$i - 1];
+        if (isset($hr[$i]) && $hr[$i] > 40) {
+            $b = $hr[$i] * $dt / 60; $beats += $b;
+            $r = ($hr[$i] - $restHr) / max(1, $maxHr - $restHr); $z = $r < .6 ? 0 : ($r < .7 ? 1 : ($r < .8 ? 2 : ($r < .9 ? 3 : 4))); $zones[$z] += $dt;
+            $k = (int)(floor($hr[$i] / 10) * 10); $bands[$k] = $bands[$k] ?? [0, 0]; $bands[$k][0] += $dd; $bands[$k][1] += $dt;
+            $hh = $d[$i] < $half ? 0 : 1; $h[$hh][0] += $dd; $h[$hh][1] += $dt; $h[$hh][2] += $b;
+        }
+        if (isset($cad[$i])) $steps += $cad[$i] * $cadF * $dt / 60;
+        if (isset($w[$i]) && $w[$i] > 0) { $wSum += $w[$i] * $dt; $wT += $dt; }
+    }
+    if ($movT < 60) return [];
+    $avgHr = $beats ? $beats / ($movT / 60) : null;
+    $m = ['dist' => round($movD), 'moving' => round($movT), 'avgHr' => $avgHr ? round($avgHr, 1) : null, 'gain' => round($gain),
+        'speed' => round($movD / $movT, 3), 'zones' => array_map('round', $zones), 'cad' => $steps ? round($steps / ($movT / 60), 1) : null];
+    if ($beats) { $m['mPerBeat'] = round($movD / $beats, 3); }
+    if ($beats && $steps) { $m['stepsPerBeat'] = round($steps / $beats, 3); }
+    if ($steps) $m['stride'] = round($movD / $steps, 3);
+    if ($wT > 60) { $m['watts'] = round($wSum / $wT, 1); if ($avgHr) $m['wPerBeat'] = round(($wSum / $wT) / $avgHr, 3); }
+    if ($h[0][2] > 0 && $h[1][2] > 0 && $h[0][1] > 120 && $h[1][1] > 120) { $ef1 = $h[0][0] / $h[0][2]; $ef2 = $h[1][0] / $h[1][2]; $m['decoupling'] = round(($ef1 - $ef2) / $ef1 * 100, 1); }
+    $sp = []; foreach ($bands as $k => [$bd, $bt]) if ($bt >= 120) $sp[$k] = round($bd / $bt, 3); ksort($sp); $m['speedAtHr'] = $sp;
+    // Bestzeiten innerhalb des Laufs (gleitendes Fenster über die Distanz)
+    $best = []; foreach ([400, 1000, 1609, 5000, 10000, 21097, 42195] as $target) {
+        if (($d[$n - 1] ?? 0) < $target) continue; $j = 0; $min = null;
+        for ($i = 0; $i < $n; $i++) { while ($j < $n && $d[$j] - $d[$i] < $target) $j++; if ($j >= $n) break;
+            $over = $d[$j] - $d[$i]; $tt = ($t[$j] - $t[$i]) * $target / max(1, $over); if ($min === null || $tt < $min) $min = $tt; }
+        if ($min) $best[$target] = round($min);
+    }
+    $m['best'] = $best;
+    return $m;
+}
+/** Zeitreihen auf ~400 Punkte verdichten (für Diagramme). */
+function downsample(array $S, int $max = 400): array {
+    $n = count($S['time'] ?? []); $step = max(1, (int)ceil($n / $max)); $out = [];
+    foreach (['time', 'distance', 'heartrate', 'velocity_smooth', 'cadence', 'watts', 'altitude'] as $k) {
+        if (empty($S[$k])) continue; $a = [];
+        for ($i = 0; $i < $n; $i += $step) { $sl = array_slice($S[$k], $i, $step); $a[] = round(in_array($k, ['time', 'distance'], true) ? $sl[0] : array_sum($sl) / count($sl), 2); }
+        $out[$k] = $a;
+    }
+    return $out;
+}
+/** Holt fehlende Lauf-Details (max. $limit Läufe pro Aufruf, schont Strava-Limits). */
+function fetch_run_streams(int $limit = 25): array {
+    if (!setting('strava_token')) return ['skipped' => 'nicht verbunden'];
+    streams_table();
+    $q = db()->query("SELECT e.ext_id, e.meta FROM entries e LEFT JOIN streams s ON s.ext_id = e.ext_id WHERE e.type='activity' AND e.source='strava' AND s.ext_id IS NULL ORDER BY e.ts DESC LIMIT " . (int)$limit);
+    $rows = $q->fetchAll(); if (!$rows) return ['fetched' => 0];
+    $token = strava_token(); $prof = kv_get('profile', []) ?: []; $ok = 0;
+    $ins = db()->prepare('INSERT OR REPLACE INTO streams(ext_id, summary, series, fetched) VALUES(?,?,?,?)');
+    foreach ($rows as $r) {
+        $meta = json_decode($r['meta'] ?? 'null', true) ?: []; $id = $meta['strava_id'] ?? substr($r['ext_id'], 7);
+        try { $j = strava_get("https://www.strava.com/api/v3/activities/$id/streams?keys=time,distance,heartrate,velocity_smooth,cadence,watts,altitude,moving&key_by_type=true", $token); }
+        catch (RuntimeException $e) { break; } // Limit erreicht – später weiter
+        $S = [];
+        if ($j) { if (isset($j[0]['type'])) { foreach ($j as $st) $S[$st['type']] = $st['data']; } else { foreach ($j as $k => $st) $S[$k] = $st['data'] ?? []; } }
+        $sum = $S ? run_metrics($S, $prof) : [];
+        $ins->execute([$r['ext_id'], json_encode($sum ?: ['none' => true]), $S ? json_encode(downsample($S)) : null, now()]); $ok++;
+    }
+    return ['fetched' => $ok];
+}
+function recompute_run_metrics(): int {
+    streams_table(); $prof = kv_get('profile', []) ?: []; $n = 0;
+    // nur möglich, wenn Rohdaten vorhanden sind – wir haben verdichtete Reihen gespeichert; Neuberechnung auf diesen
+    foreach (db()->query("SELECT ext_id, series FROM streams WHERE series IS NOT NULL")->fetchAll() as $r) {
+        $S = json_decode($r['series'], true) ?: []; $m = run_metrics($S, $prof);
+        if ($m) { db()->prepare('UPDATE streams SET summary=? WHERE ext_id=?')->execute([json_encode($m), $r['ext_id']]); $n++; }
+    }
+    return $n;
 }
 
 /* ---------------- Coach ---------------- */
@@ -293,6 +388,19 @@ function origin_ok(string $origin): bool { global $CFG; $u = parse_url($CFG['bas
 function ext_route(string $r): void {
     switch ($r) {
 
+    case 'GET runs':
+        require_login(); streams_table();
+        $rows = db()->query("SELECT ext_id, summary FROM streams")->fetchAll();
+        out(['runs' => array_map(fn($r) => ['ext_id' => $r['ext_id'], 'm' => json_decode($r['summary'] ?? 'null', true)], $rows),
+             'pending' => (int)db()->query("SELECT COUNT(*) FROM entries e LEFT JOIN streams s ON s.ext_id=e.ext_id WHERE e.type='activity' AND e.source='strava' AND s.ext_id IS NULL")->fetchColumn()]);
+    case 'GET run':
+        require_login(); streams_table();
+        $st = db()->prepare('SELECT summary, series FROM streams WHERE ext_id = ?'); $st->execute([(string)($_GET['ext'] ?? '')]); $r = $st->fetch();
+        out(['m' => $r ? json_decode($r['summary'] ?? 'null', true) : null, 's' => $r ? json_decode($r['series'] ?? 'null', true) : null]);
+    case 'POST runs_fetch':
+        require_login(); @set_time_limit(240);
+        if (setting('strava_token') && !setting('strava_v2')) { strava_pull(true); setting('strava_v2', '1'); }
+        out(fetch_run_streams(40) + ['recomputed' => !empty(body()['recompute']) ? recompute_run_metrics() : 0]);
     case 'GET report':
         require_login();
         $r = build_weekly_report($_GET['monday'] ?? null); $r['config'] = kv_get('report', ['push' => true, 'email' => 'info@todorotech.de']);

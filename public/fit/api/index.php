@@ -155,7 +155,8 @@ function strava_pull(bool $full): array {
                            'cadence' => $a['average_cadence'] ?? null, 'watts' => $a['average_watts'] ?? null,
                            'kj' => $a['kilojoules'] ?? null, 'effort' => $a['suffer_score'] ?? null,
                            'workout' => $a['workout_type'] ?? null, 'trainer' => !empty($a['trainer']) ?: null,
-                           'commute' => !empty($a['commute']) ?: null, 'pr' => $a['pr_count'] ?? null, 'strava_id' => $a['id']],
+                           'commute' => !empty($a['commute']) ?: null, 'pr' => $a['pr_count'] ?? null, 'strava_id' => $a['id'],
+                           'poly' => $a['map']['summary_polyline'] ?? null, 'max_speed' => isset($a['max_speed']) ? round($a['max_speed'] * 3.6, 2) : null],
                            fn($v) => $v !== null && $v !== '')];
         }
         if (count($acts) < 200) break;

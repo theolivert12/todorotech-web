@@ -473,13 +473,13 @@ case 'GET strava_connect':
 case 'GET strava_callback':
     require_login();
     if (empty($_GET['state']) || !hash_equals($_SESSION['strava_state'] ?? '', (string)$_GET['state'])) fail('Ungültige Rückleitung.', 403);
-    if (empty($_GET['code'])) { header('Location: ../#einstellungen?strava=abgebrochen'); http_response_code(302); exit; }
+    if (empty($_GET['code'])) { header('Location: ../#geraete?strava=abgebrochen'); http_response_code(302); exit; }
     $tok = http_json('https://www.strava.com/oauth/token', [
         'client_id' => setting('strava_client_id'), 'client_secret' => setting('strava_client_secret'),
         'code' => (string)$_GET['code'], 'grant_type' => 'authorization_code']);
     setting('strava_token', json_encode(['access_token' => $tok['access_token'], 'refresh_token' => $tok['refresh_token'], 'expires_at' => $tok['expires_at']]));
     try { $r = strava_pull(true); setting('strava_last_result', json_encode($r)); } catch (Throwable $e) { setting('strava_last_result', json_encode(['error' => $e->getMessage()])); }
-    header('Location: ../#einstellungen'); http_response_code(302); exit;
+    header('Location: ../#geraete?strava=verbunden'); http_response_code(302); exit;
 
 case 'POST strava_sync':
     require_login();

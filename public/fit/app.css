@@ -699,3 +699,15 @@ header.top .back { min-width: 44px; min-height: 44px; }
 .nmaster .btns:empty { display: none; }
 .ios-sub { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: .9rem; }
 .ios-sub li::marker { color: var(--muted); }
+
+/* Einstellungen & Geräte: klar getrennte Gruppen */
+.sgrp { display: grid; gap: 10px; min-width: 0; }
+.sgrp > * { min-width: 0; }
+.sgrp + .sgrp { margin-top: 12px; }
+.sgrp-h { padding: 0 4px; } .sgrp-h h2 { margin: 0; font-size: 1.05rem; } .sgrp-h p { margin: 2px 0 0; }
+.sgrp [data-hook] { gap: 10px !important; } .sgrp [data-hook]:empty { display: none !important; }
+.card.navrows { padding: 4px 16px; gap: 0; }
+.navrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; min-height: 44px; color: inherit; text-decoration: none; }
+.navrow + .navrow { border-top: 1px solid var(--line); }
+.navrow > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.navrow .chev { color: var(--muted); font-size: 1.3rem; }

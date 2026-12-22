@@ -420,38 +420,36 @@
     w.document.close();
   }
 
-  /* ============ Mehr: Erinnerungen, Android-App, Passkey, Sicherung ============ */
+  /* ============ Einstellungs-Karten: Server-Versand, Android-App, Passkey, Sicherung ============ */
   const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const fromB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice(0, (4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
-  F.hook("mehr", async (el) => {
-    const store = await kv(); const cfg = store.profile?.notify || {};
-    const [pk, cron, dev, wa, bk] = await Promise.all([api("push_key").catch(() => ({})), api("cron_info").catch(() => ({})), api("device_info").catch(() => ({})), api("webauthn_list").catch(() => ({ creds: [] })), api("backups").catch(() => ({ backups: [] }))]);
-    const perm = "Notification" in window ? Notification.permission : "nicht verfügbar";
+  // Zeitplan des Servers (nur Admin): gehört zu den Benachrichtigungen
+  F.hook("notify", async (el) => {
+    if (!F.state.admin) return;
+    const cron = await api("cron_info").catch(() => ({})); if (!cron.url) return;
+    el.innerHTML = `<details class="card" id="c-cron"><summary><span class="sum-l"><span class="ico">${F.ic("calendar")}</span><span><h3>Versand vom Server</h3><span class="small muted">letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}</span></span></span></summary>
+        <p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
+        <input readonly id="cronUrl" value="${esc(cron.url || "")}" style="margin-top:6px;font-family:var(--mono);font-size:.72rem"><span class="small">Letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}. Der Aufruf sichert außerdem täglich die Datenbank (für alle Konten).</span></p></details>`;
+    $("#cronUrl", el) && ($("#cronUrl", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Adresse kopiert")); });
+  });
+  F.hook("geraete", async (el) => {
+    const dev = await api("device_info").catch(() => ({}));
     el.innerHTML = `
-      <details class="card" id="c-notify"><summary><span class="sum-l"><span class="ico">${F.ic ? F.ic("bell") : ""}</span><span><h3>Benachrichtigungen</h3><span class="small muted">${perm === "granted" && pk.count ? (store.notify?.all === false ? "alle stumm" : `aktiv auf ${pk.count} Gerät(en)`) : "aus"}</span></span></span></summary>
-        <div class="btns"><a class="btn" href="#benachrichtigungen">Einstellen, welche kommen</a>${perm !== "granted" || !pk.count ? `<button class="btn ghost" id="pushOn">Auf diesem Gerät aktivieren</button>` : `<button class="btn ghost small" id="pushTest">Test senden</button>`}</div>
-        ${cron.shared ? `<p class="small muted">Erinnerungen werden zentral vom Server verschickt – du musst nichts einrichten.</p>` : !F.state.admin ? "" : `<p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
-        <input readonly id="cronUrl" value="${esc(cron.url || "")}" style="margin-top:6px;font-family:var(--mono);font-size:.72rem"><span class="small">Letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}. Der Aufruf sichert außerdem täglich die Datenbank (für alle Konten).</span></p>`}
-      </details>
       <details class="card" id="c-dev"><summary><span class="sum-l"><span class="ico">${F.icon("steps")}</span><span><h3>Android-App (Health Connect)</h3><span class="small muted">${dev.active ? `verbunden${dev.last_sync ? " · zuletzt " + new Date(dev.last_sync).toLocaleString("de-DE") : ""}` : "nicht verbunden"}</span></span></span></summary>
         <p class="small muted">Die Begleit-App überträgt automatisch Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Blutdruck aus Health Connect.</p>
         <ol class="small muted" style="margin:0;padding-left:18px"><li><a href="/fit/download/todorotech-fit.apk">App herunterladen (APK)</a> und installieren (Installation aus dieser Quelle einmalig erlauben).</li><li>Hier einen Zugangsschlüssel erzeugen und in der App einfügen.</li><li>In der App „Berechtigungen“ → „Synchronisieren“.</li></ol>
-        <div class="btns"><button class="btn small" id="devTok">${dev.active ? "Neuen Schlüssel erzeugen" : "Zugangsschlüssel erzeugen"}</button>${dev.active ? `<button class="btn ghost small" id="devRev">Zugang sperren</button>` : ""}</div><div id="devOut"></div></details>
-      <details class="card"><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Anmeldung per Fingerabdruck</h3><span class="small muted">${wa.creds.length ? wa.creds.length + " Passkey(s)" : "nicht eingerichtet"}</span></span></span></summary>
-        <div class="list">${wa.creds.map((c) => `<div class="li"><span><span class="t">${esc(c.name)}</span><br><span class="s">seit ${dateDE(c.created)}</span></span><button class="x" data-wadel="${esc(c.id)}">✕</button></div>`).join("")}</div>
-        <button class="btn small" id="waReg">Fingerabdruck / Passkey einrichten</button></details>
-      <details class="card"><summary><span class="sum-l"><span class="ico">${F.icon("cog")}</span><span><h3>Sicherung</h3><span class="small muted">${bk.backups.length ? `${bk.backups.length} Server-Sicherungen` : "verschlüsselt herunterladen"}</span></span></span></summary>
-        <p class="small muted">Lädt alle Daten verschlüsselt (AES-256) mit einem Passwort deiner Wahl herunter. Ohne dieses Passwort ist die Datei unlesbar.</p>
-        <div class="btns"><button class="btn small" id="bkDown">Verschlüsselte Sicherung herunterladen</button></div>
-        <label>Sicherung wiederherstellen<input type="file" id="bkUp" accept=".fitbackup,application/json"></label>
-        <p class="small muted">Server-Sicherungen (täglich, 14 Tage): ${bk.backups.map((b) => esc(b.name.replace("fit-", "").replace(".sqlite", ""))).join(", ") || "noch keine – entstehen durch die geplante Aufgabe oben"}.</p></details>`;
-    $("#pushOn", el) && ($("#pushOn", el).onclick = async () => { try { await enablePush(); await syncReminders(); toast("Benachrichtigungen aktiv ✓"); await api("push_test", {}); F.render(); } catch (e) { toast(e.message); } });
-    $("#pushTest", el) && ($("#pushTest", el).onclick = async () => { const r = await api("push_test", {}); toast(r.results.every((c) => c >= 200 && c < 300) ? "Test gesendet ✓" : "Fehler: " + r.results.join(", ")); });
-    $("#cronUrl", el) && ($("#cronUrl", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Adresse kopiert")); });
+        <div class="btns"><button class="btn small" id="devTok">${dev.active ? "Neuen Schlüssel erzeugen" : "Zugangsschlüssel erzeugen"}</button>${dev.active ? `<button class="btn ghost small" id="devRev">Zugang sperren</button>` : ""}</div><div id="devOut"></div></details>`;
     $("#devTok", el).onclick = async () => { if (dev.active && !confirm("Neuer Schlüssel – der alte funktioniert dann nicht mehr. Fortfahren?")) return; const r = await api("device_token", {});
       $("#devOut", el).innerHTML = `<p class="hint">Dein Zugangsschlüssel (wird nur jetzt angezeigt):<br><input readonly value="${esc(r.token)}" style="font-family:var(--mono);font-size:.78rem;margin-top:6px" id="tokF"></p>`;
       $("#tokF", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Kopiert – jetzt in der App einfügen")); }; };
     $("#devRev", el) && ($("#devRev", el).onclick = async () => { if (!confirm("Zugang der Android-App sperren?")) return; await api("device_revoke", {}); F.render(); });
+  });
+  F.hook("konto", async (el) => {
+    const wa = await api("webauthn_list").catch(() => ({ creds: [] }));
+    el.innerHTML = `
+      <details class="card" id="c-passkey"><summary><span class="sum-l"><span class="ico">${F.ic("scan")}</span><span><h3>Anmeldung per Fingerabdruck</h3><span class="small muted">${wa.creds.length ? wa.creds.length + " Passkey(s)" : "nicht eingerichtet"}</span></span></span></summary>
+        <div class="list">${wa.creds.map((c) => `<div class="li"><span><span class="t">${esc(c.name)}</span><br><span class="s">seit ${dateDE(c.created)}</span></span><button class="x" data-wadel="${esc(c.id)}">✕</button></div>`).join("")}</div>
+        <button class="btn small" id="waReg">Fingerabdruck / Passkey einrichten</button></details>`;
     $("#waReg", el).onclick = async () => {
       try {
         const o = await api("webauthn_reg_options");
@@ -463,6 +461,15 @@
       } catch (e) { toast(e.name === "NotAllowedError" ? "Abgebrochen" : e.message); }
     };
     $$("[data-wadel]", el).forEach((b) => b.onclick = async () => { if (!confirm("Passkey entfernen?")) return; await api("webauthn_delete", { id: b.dataset.wadel }); F.render(); });
+  });
+  F.hook("daten", async (el) => {
+    const bk = await api("backups").catch(() => ({ backups: [] }));
+    el.innerHTML = `
+      <details class="card" id="c-backup"><summary><span class="sum-l"><span class="ico">${F.ic("shield")}</span><span><h3>Sicherung</h3><span class="small muted">${bk.backups.length ? `${bk.backups.length} Server-Sicherungen` : "verschlüsselt herunterladen"}</span></span></span></summary>
+        <p class="small muted">Lädt alle Daten verschlüsselt (AES-256) mit einem Passwort deiner Wahl herunter. Ohne dieses Passwort ist die Datei unlesbar.</p>
+        <div class="btns"><button class="btn small" id="bkDown">Verschlüsselte Sicherung herunterladen</button></div>
+        <label>Sicherung wiederherstellen<input type="file" id="bkUp" accept=".fitbackup,application/json"></label>
+        <p class="small muted">Server-Sicherungen (täglich, 14 Tage): ${bk.backups.map((b) => esc(b.name.replace("fit-", "").replace(".sqlite", ""))).join(", ") || "noch keine – entstehen durch die geplante Aufgabe unter „Benachrichtigungen“"}.</p></details>`;
     $("#bkDown", el).onclick = async () => {
       const pw = prompt("Passwort für die Sicherung (mind. 10 Zeichen). Gut merken – ohne geht es nicht."); if (!pw) return; if (pw.length < 10) return toast("Mindestens 10 Zeichen");
       const data = await fetch("api/?r=export", { credentials: "same-origin" }).then((r) => r.text());
@@ -587,15 +594,14 @@
   });
 
   /* ============ Wochenbericht-Einstellungen ============ */
-  F.hook("mehr", async (el) => {
+  F.hook("notify", async (el) => {
     const cfg = (await kv()).report || { push: true, email: "info@todorotech.de" };
-    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">${F.ic("chart")}</span><span><h3>Wochenbericht</h3><span class="small muted">montags ab 7 Uhr · ${cfg.email ? "E-Mail + " : ""}${cfg.push ? "Push" : ""}</span></span></span></summary>
+    el.innerHTML = `<details class="card" id="c-report"><summary><span class="sum-l"><span class="ico">${F.ic("chart")}</span><span><h3>Wochenbericht per E-Mail</h3><span class="small muted">${cfg.email ? esc(cfg.email) : "aus"}</span></span></span></summary>
       <form id="repForm"><label>E-Mail-Adresse (leer = keine E-Mail)<input name="email" type="email" value="${esc(cfg.email || "")}" placeholder="name@beispiel.de"></label>
-      <label class="check"><input type="checkbox" name="push" ${cfg.push ? "checked" : ""}> Zusätzlich als Push-Benachrichtigung</label>
       <p class="small muted">Der Bericht enthält Kilometer, Trainingstage, Liegestütze, Ziele und – falls vorhanden – Ruhepuls, HRV, Schlaf und Gewicht. E-Mails sind nicht Ende-zu-Ende verschlüsselt.</p>
       <div class="btns"><button class="btn">Speichern</button><button type="button" class="btn ghost" id="repTest">Jetzt Testbericht senden</button></div></form></details>`;
     const f = $("#repForm", el);
-    f.onsubmit = async (ev) => { ev.preventDefault(); const d = new FormData(f); await kvSet("report", { email: String(d.get("email") || "").trim(), push: !!d.get("push") }); toast("Gespeichert ✓"); };
+    f.onsubmit = async (ev) => { ev.preventDefault(); const d = new FormData(f); await kvSet("report", { push: true, ...((await kv()).report || {}), email: String(d.get("email") || "").trim() }); toast("Gespeichert ✓"); };
     $("#repTest", el).onclick = async () => { try { const r = await api("report_test", {}); toast(r.email ? "Bericht verschickt ✓" : r.push?.length ? "Push verschickt ✓" : "Versand fehlgeschlagen – E-Mail-Adresse prüfen"); } catch (e) { toast(e.message); } };
   });
   // Erinnerungen bei jedem App-Start aktuell halten (Plan-Sätze ändern sich)

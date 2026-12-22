@@ -8,12 +8,12 @@
   const dt = (s) => s ? new Date(s).toLocaleDateString("de-DE", { day: "numeric", month: "short" }) : "";
 
   /* ---------- Freunde einladen ---------- */
-  F.hook("mehr", async (el) => {
+  F.hook("freunde", async (el) => {
     if (!F.state.admin) return;
     let d = { invites: [], accounts: [] };
     try { d = await api("invites"); } catch (e) { return; }
     const open = d.invites.filter((i) => !i.used_at && i.expires > new Date().toISOString());
-    el.insertAdjacentHTML("beforeend", `<details class="card" id="c-invite"><summary><span class="sum-l"><span class="ico">${F.icon("target")}</span><span><h3>Freunde einladen</h3><span class="small muted">${d.accounts.length} ${d.accounts.length === 1 ? "Konto" : "Konten"}${open.length ? ` · ${open.length} offene Einladung${open.length > 1 ? "en" : ""}` : ""}</span></span></span></summary>
+    el.insertAdjacentHTML("beforeend", `<details class="card" id="c-invite" open><summary><span class="sum-l"><span class="ico">${F.ic("users")}</span><span><h3>Freunde einladen</h3><span class="small muted">${d.accounts.length} ${d.accounts.length === 1 ? "Konto" : "Konten"}${open.length ? ` · ${open.length} offene Einladung${open.length > 1 ? "en" : ""}` : ""}</span></span></span></summary>
       <p class="small muted">Jede eingeladene Person bekommt einen eigenen, komplett getrennten Bereich mit eigener Datenbank. Du siehst ihre Daten nicht – sie deine auch nicht. Ein Code gilt 7 Tage und nur einmal.</p>
       <div class="row" style="gap:8px;align-items:end"><label style="flex:1">Für wen? (nur zur Übersicht)<input id="invNote" placeholder="z. B. Max" maxlength="40"></label><button class="btn small" id="invNew">Code erzeugen</button></div>
       <div id="invOut"></div>
@@ -24,7 +24,7 @@
     $("#invNew", card).onclick = async () => {
       try {
         const r = await api("invite", { note: $("#invNote", card).value });
-        const msg = `Hey! Hier ist dein Zugang zu meiner Fitness-App 💪\n\n1. Auf dem iPhone in Safari öffnen: ${r.link}\n2. Namen + Passwort festlegen (Code ist schon eingetragen: ${r.code})\n3. Teilen-Symbol → „Zum Home-Bildschirm“\n4. In der App: Menü → „Apple Health / iPhone“ für die Apple-Watch-Daten\n\nDer Code gilt bis ${dt(r.expires)} und nur einmal.`;
+        const msg = `Hey! Hier ist dein Zugang zu meiner Fitness-App 💪\n\n1. Auf dem iPhone in Safari öffnen: ${r.link}\n2. Namen + Passwort festlegen (Code ist schon eingetragen: ${r.code})\n3. Teilen-Symbol → „Zum Home-Bildschirm“\n4. In der App: Menü → „Geräte verbinden“ für die Apple-Watch-Daten\n\nDer Code gilt bis ${dt(r.expires)} und nur einmal.`;
         $("#invOut", card).innerHTML = `<div class="hint" style="margin-top:10px"><b>Einladungscode</b> (wird nur jetzt angezeigt):
           <div class="invcode" id="invCode">${esc(r.code)}</div>
           <div class="btns"><button class="btn small" id="invShare">Per WhatsApp &amp; Co. senden</button><button class="btn ghost small" id="invCopy">Nachricht kopieren</button></div></div>`;
@@ -42,13 +42,14 @@
   });
 
   /* ---------- Apple Health / iPhone ---------- */
-  F.hook("mehr", async (el) => {
+  F.hook("geraete", async (el) => {
     let info = { last: null, token: false };
     try { info = await api("ios_info"); } catch (e) {}
     const last = info.last;
     const sub = last ? `✓ verbunden · zuletzt ${new Date(last.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "noch nicht verbunden";
     let mode = "sc";
-    el.insertAdjacentHTML(isIOS ? "afterbegin" : "beforeend", `<details class="card" id="c-ios" ${isIOS && !last ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Apple Health / Apple Watch</h3><span class="small muted">${sub}</span></span></span></summary>
+    if (isIOS) el.style.cssText = "display:grid;order:-1"; // am iPhone zuerst
+    el.insertAdjacentHTML("beforeend", `<details class="card" id="c-ios" ${isIOS && !last ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Apple Health / Apple Watch</h3><span class="small muted">${sub}</span></span></span></summary>
       <div class="seg" id="iosSeg" style="margin:12px 0 10px"><button data-mode="sc" class="on">Automatisch</button><button data-mode="exp">Datei-Import</button><button data-mode="app">App (Abo)</button></div>
       <div id="iosExp" hidden>
         <p class="small muted" style="margin:0 0 8px">Kostenlos, ohne Zusatz-App. Am besten einmal pro Woche – bereits importierte Tage werden nur aktualisiert, nicht doppelt gezählt.</p>

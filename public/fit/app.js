@@ -272,7 +272,7 @@
         if (inv) history.replaceState(null, "", location.pathname + location.hash);
         state.logged = true; state.setup = false; state.authMode = null;
         await start();
-        if (mode === "register") { toast("Willkommen! Dein Konto ist eingerichtet.", "ok"); if (/iPhone|iPad/.test(navigator.userAgent)) location.hash = "#einstellungen"; }
+        if (mode === "register") { toast("Willkommen! Dein Konto ist eingerichtet.", "ok"); if (/iPhone|iPad/.test(navigator.userAgent)) location.hash = "#geraete"; }
       } catch (e) { err.textContent = e.message; err.hidden = false; }
     };
   }
@@ -835,41 +835,35 @@
   }
 
   /* ================= Einstellungen ================= */
-  async function renderEinstellungen() {
-    let st = { configured: false, connected: false };
-    try { st = await api("strava_status"); } catch (e) {}
+  // Aufteilung wie im Seitenmenü: Geräte · Benachrichtigungen · Freunde haben eigene Seiten, hier bleibt der Rest.
+  const ic = (n) => (window.FIT.ic ? window.FIT.ic(n) : "");
+  const sum = (i, t, sub = "") => `<summary><span class="sum-l"><span class="ico">${ic(i)}</span><span><h3>${t}</h3>${sub ? `<span class="small muted">${sub}</span>` : ""}</span></span></summary>`;
+  const navRow = (i, t, sub, href, attr = "") => `<a class="navrow" href="${href}" ${attr}><span class="ico">${ic(i)}</span><span><b>${t}</b><span class="small muted">${sub}</span></span><span class="chev" aria-hidden="true">›</span></a>`;
+  const group = (t, sub, inner) => `<section class="sgrp"><div class="sgrp-h"><h2>${t}</h2>${sub ? `<p class="small muted">${sub}</p>` : ""}</div>${inner}</section>`;
+
+  function renderEinstellungen() {
     const counts = Object.fromEntries(["pushups", "bp", "hr", "weight", "steps", "strength", "activity"].map((t) => [t, byType(t).length]));
     app.innerHTML = shell(`
-      <section><h1>Einstellungen</h1></section>
       ${state.installEvt ? `<button class="btn block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
-      <details class="card" ${location.hash.includes("strava") || !st.connected ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon("run")}</span><span><h3>Strava</h3><span class="small muted">${st.connected ? "Verbunden · " + (st.count || 0) + " Aktivitäten" + (st.last_sync ? " · zuletzt " + new Date(st.last_sync).toLocaleString("de-DE") : "") : st.configured ? "Bereit zum Verbinden" : "Nicht eingerichtet"}</span></span></span></summary>
-        ${st.connected ? `<p class="small muted">Neue Aktivitäten kommen automatisch (stündlich bzw. beim Öffnen der App).${st.last_result?.error ? ` <b>Letzter Fehler:</b> ${esc(st.last_result.error)}` : ""}</p><div class="btns"><button class="btn" id="sSync">Jetzt synchronisieren</button><button class="btn ghost" id="sFull">Alles neu laden</button><button class="btn ghost" id="sDis">Trennen</button></div>` : `
-        <ol class="small muted" style="margin:0;padding-left:18px">
-          <li>Auf <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> eine API-Anwendung anlegen.</li>
-          <li>Als <b>Authorization Callback Domain</b> eintragen: <b>${esc(st.callback_domain || "todorotech.de")}</b></li>
-          <li>Client-ID und Client-Secret hier eintragen, dann verbinden.</li></ol>
-        <p class="hint">Hinweis: Für neue Strava-API-Anwendungen verlangt Strava seit Juni 2026 ein Strava-Abo.</p>
-        <form id="sForm"><div class="row"><label>Client-ID<input name="client_id" inputmode="numeric" required></label><label>Client-Secret<input name="client_secret" type="password" required autocomplete="off"></label></div><button class="btn ghost">Speichern</button></form>
-        ${st.configured ? `<a class="btn" href="api/?r=strava_connect">Mit Strava verbinden</a>` : ""}`}
-      </details>
-      <div data-hook="mehr"></div>
-      <details class="card"><summary><span class="sum-l"><span class="ico">${icon("steps")}</span><span><h3>Import: Schritte & Gewicht</h3><span class="small muted">Google Fit (Takeout) oder CSV</span></span></span></summary>
-        <p class="small muted">Google Fit wird 2026 eingestellt. Sichere deine Daten über <a href="https://takeout.google.com" target="_blank" rel="noopener">Google Takeout</a> (nur „Fit“ auswählen). Im Archiv die Datei <b>Daily activity metrics.csv</b> (bzw. „Tägliche Aktivitätsmesswerte“) hier hochladen.</p>
-        <label>Takeout-CSV (Tageswerte)<input type="file" id="fTakeout" accept=".csv,text/csv"></label>
-        <p class="small muted">Eigene CSV (Trennzeichen ; oder ,): <span class="mono">datum;typ;wert1;wert2;wert3;notiz</span> mit typ = steps, weight, bp, hr, pushups.</p>
-        <label>Eigene CSV<input type="file" id="fCsv" accept=".csv,text/csv"></label>
-        <p class="hint">Schritte vom Pixel laufen heute über <b>Health Connect</b>. Das ist nur für Android-Apps zugänglich, nicht für Web-Apps. Für einen automatischen Abgleich wäre eine kleine Begleit-App nötig. Bis dahin: Import oder Eingabe unter „Erfassen“.</p>
-        <div id="impOut"></div>
-      </details>
-      <section class="card"><h2>Deine Daten</h2>
-        <div class="list">${[["pushups", "Liegestütz-Sätze"], ["bp", "Blutdruckmessungen"], ["hr", "Pulsmessungen"], ["weight", "Gewichtseinträge"], ["steps", "Schritte-Tage"], ["strength", "Krafteinheiten"], ["activity", "Aktivitäten"]].map(([k, l]) => `<div class="li"><span>${l}</span><span class="mono">${counts[k]}</span></div>`).join("")}</div>
-        <div class="btns"><a class="btn ghost" href="api/?r=export" download>Alles exportieren (JSON)</a></div></section>
-      <details class="card" id="c-name"><summary><h3>Name ändern</h3></summary>
+      <nav class="card navrows" aria-label="Eigene Bereiche">
+        ${navRow("watch", "Geräte verbinden", "Handy, Uhr, Strava, Messgerät, Import", "#geraete")}
+        ${navRow("bell", "Benachrichtigungen", "Was kommt wann, Ruhezeit, Wochenbericht", "#benachrichtigungen")}
+        ${state.admin ? navRow("users", "Freunde einladen", "Einladungen und Konten", "#freunde") : ""}
+      </nav>
+      ${group("Konto & Anmeldung", "", `
+      <details class="card" id="c-name">${sum("users", "Name", esc(state.me || ""))}
         <form id="nameForm"><label>Dein Name / Spitzname<input name="name" required minlength="2" maxlength="30" autocomplete="nickname" value="${esc(state.me || "")}"></label>
         <p class="small muted" style="margin:4px 0 10px">So sehen dich die anderen in Wettbewerben. Du meldest dich danach mit dem neuen Namen an (Groß-/Kleinschreibung egal).</p>
         <button class="btn">Speichern</button></form></details>
-      <details class="card"><summary><h3>Passwort ändern</h3></summary>
+      <details class="card" id="c-pw">${sum("lock", "Passwort", "ändern")}
         <form id="pwForm"><input type="text" name="username" value="${esc(state.me || "")}" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
+      <div data-hook="konto"></div>`)}
+      ${group("Training", "", `<div data-hook="training"></div>`)}
+      ${group("Meine Daten", "", `
+      <details class="card" id="c-data">${sum("chart", "Gespeicherte Einträge", `${fmt(state.entries.length)} insgesamt · Export`)}
+        <div class="list">${[["pushups", "Liegestütz-Sätze"], ["bp", "Blutdruckmessungen"], ["hr", "Pulsmessungen"], ["weight", "Gewichtseinträge"], ["steps", "Schritte-Tage"], ["strength", "Krafteinheiten"], ["activity", "Aktivitäten"]].map(([k, l]) => `<div class="li"><span>${l}</span><span class="mono">${counts[k]}</span></div>`).join("")}</div>
+        <div class="btns"><a class="btn ghost" href="api/?r=export" download>Alles exportieren (JSON)</a></div></details>
+      <div data-hook="daten"></div>`)}
       <button class="btn ghost block" id="logout">Abmelden</button>
       <p class="small muted" style="text-align:center">Todorotech Fit · Daten liegen auf deinem eigenen Webspace, außerhalb des öffentlichen Bereichs.</p>
     `, "Einstellungen");
@@ -878,6 +872,36 @@
     const nf = $("#nameForm"); if (nf) nf.onsubmit = async (ev) => { ev.preventDefault();
       try { const r = await api("rename", { name: nf.name.value }); state.me = r.name; try { localStorage.setItem("fitName", r.name); } catch (e) {} toast(`Du heißt jetzt ${r.name}`, "ok"); render(); } catch (e) { toast(e.message, "err"); } };
     $("#pwForm").onsubmit = async (ev) => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); try { await api("password", { old: d.old, new: d.new }); toast("Passwort geändert ✓"); ev.target.reset(); } catch (e) { toast(e.message); } };
+  }
+
+  /* ================= Geräte verbinden (#geraete) ================= */
+  async function renderGeraete(root) {
+    let st = { configured: false, connected: false };
+    try { st = await api("strava_status"); } catch (e) {}
+    root.innerHTML = `
+      ${group("Handy & Uhr", "Schritte, Schlaf, Puls und Gewicht automatisch übernehmen", `<div data-hook="geraete"></div>`)}
+      ${group("Lauf-App", "Läufe und andere Aktivitäten", `
+      <details class="card" id="c-strava" ${location.hash.includes("strava") ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon("run")}</span><span><h3>Strava</h3><span class="small muted">${st.connected ? "Verbunden · " + (st.count || 0) + " Aktivitäten" + (st.last_sync ? " · zuletzt " + new Date(st.last_sync).toLocaleString("de-DE") : "") : st.configured ? "Bereit zum Verbinden" : "Nicht eingerichtet"}</span></span></span></summary>
+        ${st.connected ? `<p class="small muted">Neue Aktivitäten kommen automatisch (stündlich bzw. beim Öffnen der App).${st.last_result?.error ? ` <b>Letzter Fehler:</b> ${esc(st.last_result.error)}` : ""}</p><div class="btns"><button class="btn" id="sSync">Jetzt synchronisieren</button><button class="btn ghost" id="sFull">Alles neu laden</button><button class="btn ghost" id="sDis">Trennen</button></div>` : `
+        <ol class="small muted" style="margin:0;padding-left:18px">
+          <li>Auf <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> eine API-Anwendung anlegen.</li>
+          <li>Als <b>Authorization Callback Domain</b> eintragen: <b>${esc(st.callback_domain || "todorotech.de")}</b></li>
+          <li>Client-ID und Client-Secret hier eintragen, dann verbinden.</li></ol>
+        <p class="hint">Hinweis: Für neue Strava-API-Anwendungen verlangt Strava seit Juni 2026 ein Strava-Abo.</p>
+        <form id="sForm"><div class="row"><label>Client-ID<input name="client_id" inputmode="numeric" required></label><label>Client-Secret<input name="client_secret" type="password" required autocomplete="off"></label></div><button class="btn ghost">Speichern</button></form>
+        ${st.configured ? `<a class="btn" href="api/?r=strava_connect">Mit Strava verbinden</a>` : ""}`}
+      </details>`)}
+      ${group("Messgerät", "Direkt per Bluetooth", `<nav class="card navrows">${navRow("heart", "Blutdruckmessgerät", "Verbinden und Messung übernehmen", "#erfassen", "data-bp")}</nav>`)}
+      ${group("Datei-Import", "Ältere Daten einmalig einlesen", `
+      <details class="card" id="c-import"><summary><span class="sum-l"><span class="ico">${ic("file")}</span><span><h3>Schritte & Gewicht aus Datei</h3><span class="small muted">Google Fit (Takeout) oder CSV</span></span></span></summary>
+        <p class="small muted">Google Fit wird 2026 eingestellt. Sichere deine Daten über <a href="https://takeout.google.com" target="_blank" rel="noopener">Google Takeout</a> (nur „Fit“ auswählen). Im Archiv die Datei <b>Daily activity metrics.csv</b> (bzw. „Tägliche Aktivitätsmesswerte“) hier hochladen.</p>
+        <label>Takeout-CSV (Tageswerte)<input type="file" id="fTakeout" accept=".csv,text/csv"></label>
+        <p class="small muted">Eigene CSV (Trennzeichen ; oder ,): <span class="mono">datum;typ;wert1;wert2;wert3;notiz</span> mit typ = steps, weight, bp, hr, pushups.</p>
+        <label>Eigene CSV<input type="file" id="fCsv" accept=".csv,text/csv"></label>
+        <p class="hint">Einmaliger Import für ältere Daten. Laufend und automatisch geht es über die Verbindung oben unter „Handy & Uhr“.</p>
+        <div id="impOut"></div>
+      </details>`)}`;
+    $("[data-bp]", root).onclick = () => { state.openCard = "bp"; };
     const sf = $("#sForm"); if (sf) sf.onsubmit = async (ev) => { ev.preventDefault(); try { await api("strava_config", Object.fromEntries(new FormData(sf))); toast("Gespeichert ✓"); render(); } catch (e) { toast(e.message); } };
     const sync = async (full) => { toast("Synchronisiere …"); try { const r = await api("strava_sync", { full }); await loadData(); toast(`Strava: ${r.fetched} geladen · ${r.added} neu · ${r.updated || 0} aktualisiert`); render(); } catch (e) { toast(e.message); } };
     $("#sSync") && ($("#sSync").onclick = () => sync(false));
@@ -951,6 +975,8 @@
     });
   }
   const ROUTES = {};
+  ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
+  ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
     dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
@@ -969,6 +995,7 @@
     if (!["heute", "erfassen", "ziele", "verlauf", "einstellungen"].includes(state.tab)) state.tab = "heute";
     Promise.resolve(({ heute: renderHeute, erfassen: renderErfassen, ziele: renderZiele, verlauf: renderVerlauf, einstellungen: renderEinstellungen })[state.tab]()).then(fillHooks);
     window.scrollTo(0, 0);
+    if (state.tab === "einstellungen" && args[0]) window.FIT.openCard?.(args[0])();
   }
   function render() {
     // weiche Übergänge zwischen Seiten (Chrome auf Android unterstützt View Transitions)

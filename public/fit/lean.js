@@ -8,6 +8,7 @@
   const E = () => F.state.entries;
   const go = (hash, after) => { closeAll(); if (F.nav) F.nav.go(hash); else if (location.hash === hash) F.render(); else location.hash = hash; if (after) setTimeout(after, 550); };
   const openCard = (id) => () => { let n = 0; const t = setInterval(() => { const d = document.getElementById(id); if (d || ++n > 20) { clearInterval(t); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); } } }, 150); };
+  F.openCard = openCard;
   const view = (v) => () => { F.state.aview = v; };
 
   let drawer = null, sheet = null;
@@ -24,8 +25,9 @@
     ["Gesundheit", [
       ["utensils", "Ernährung", "#ernaehrung"], ["timer", "Fasten", "#fasten"], ["pill", "Supplements", "#supps"],
       ["heart", "Blutdruck", "#erfassen", openCard("c-bp")], ["cross", "Verletzungen", "#verletzung"], ["wind", "Atemübung", "#atem"]]],
-    ["Konto", [["sliders", "Einstellungen", "#einstellungen"], ["bell", "Benachrichtigungen", "#benachrichtigungen"], ["watch", "Geräte verbinden", "#einstellungen", openCard(/iPhone|iPad/.test(navigator.userAgent) ? "c-ios" : "c-dev")],
-      ["users", "Freunde einladen", "#einstellungen", openCard("c-invite"), "admin"]]],
+    ["App & Konto", [
+      ["watch", "Geräte verbinden", "#geraete"], ["bell", "Benachrichtigungen", "#benachrichtigungen"],
+      ["users", "Freunde einladen", "#freunde", null, "admin"], ["sliders", "Einstellungen", "#einstellungen"]]],
   ];
   function buildDrawer() {
     drawer = document.createElement("dialog"); drawer.className = "drawer";

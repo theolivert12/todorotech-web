@@ -460,7 +460,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 
 ### 12.α Mehrere Nutzer, Einladungen, Apple Health
 - Jede Person hat eine eigene SQLite-Datei (`fit-data/fit.sqlite` = Oliver, `fit-data/users/u<ID>.sqlite` = weitere). Konten, Einladungen und Passkey-Zuordnung in `fit-data/accounts.sqlite`. Bestehende Daten wurden automatisch als Konto „oliver“ (Admin) übernommen.
-- Einladen: Einstellungen → „Freunde einladen“ → Code erzeugen (7 Tage gültig, einmalig). Link `https://todorotech.de/fit/?invite=CODE` öffnet direkt die Registrierung.
+- Einladen: Menü → „Freunde einladen“ (`#freunde`) → Code erzeugen (7 Tage gültig, einmalig). Link `https://todorotech.de/fit/?invite=CODE` öffnet direkt die Registrierung.
 - Apple Health: iPhone-Kurzbefehl schickt JSON an `POST /fit/api/?r=ingest` (Header `X-Fit: 1`, `X-Fit-Token`). Felder: steps, restingHr, hrv, sleepH, weight, bpSys, bpDia, exerciseMin, activeKcal, optional date. Werte pro Tag werden überschrieben. Anleitung in der App.
 - Geplante Aufgabe (Cron) läuft für alle Konten; die URL sieht nur der Admin.
 
@@ -495,7 +495,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Diagramme: Zeitachse mit Wochentagen (≤ 16 Tage), Montagen (≤ 9 Wochen) bzw. Monaten; Ablesewert mit Wochentag.
 
 ### 12.θ Apple Health ohne Abo
-- Einstellungen → Apple Health → **Datei-Import**: den Export aus der Health-App (Profilbild → „Alle Gesundheitsdaten exportieren“, `Export.zip` oder `export.xml`) auswählen.
+- Menü → Geräte verbinden → Apple Health → **Datei-Import**: den Export aus der Health-App (Profilbild → „Alle Gesundheitsdaten exportieren“, `Export.zip` oder `export.xml`) auswählen.
 - `healthimport.js` liest die Datei als Stream im Browser (ZIP über `vendor/fflate.min.js`, MIT-Lizenz), bildet Tageswerte (Schritte je Quelle, also iPhone/Uhr nicht doppelt, Ruhepuls, HRV, Schlaf ohne „im Bett“, Gewicht, Blutdruck) und Workouts. Nur diese gehen per `POST ingest` (`{"days":[…],"workouts":[…]}`, bis 400 Tage, angemeldet) an den Server. Ein erneuter Import aktualisiert die Tage, statt sie doppelt anzulegen.
 - Der Kurzbefehl (kostenlos, automatisch) und „Health Auto Export“ (Abo) gibt es weiterhin als eigene Reiter.
 
@@ -512,5 +512,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Aktivminuten = max(Workouts, Trainingsminuten von Uhr/Handy) + Mobilität + Sätze. Apple liefert `exerciseMin`; die Android-App liest jetzt Health-Connect-Trainings (`READ_EXERCISE`) und zählt zügiges Gehen (≥ 80 Schritte/Min.) als aktive Minuten.
 
 ### 12.λ Benachrichtigungen
-- Route `#benachrichtigungen` (Menü → Konto, Einstellungen → Benachrichtigungen). Es gibt einen Hauptschalter, eine Ruhezeit und Schalter je Rubrik (Coach, Supplements, Fasten, Ernährung, Haltung, Wettbewerbe, Wochenbericht, Erinnerungen) sowie je Einzelnachricht.
+- Route `#benachrichtigungen` (Menü → Benachrichtigungen). Es gibt einen Hauptschalter, eine Ruhezeit und Schalter je Rubrik (Coach, Supplements, Fasten, Ernährung, Haltung, Wettbewerbe, Wochenbericht, Erinnerungen) sowie je Einzelnachricht.
 - Wo ein Bereich eigene Einstellungen hat, schreibt der Schalter direkt dorthin (`coach.enabled`, `fasting.remind`, `nutrition.remind`, `posture.remind`, `report.push`, `profile.notify`). Alles andere liegt im Speicher `notify` (`all`, `cat`, `off`, `quiet`). Der Server prüft das vor jedem Versand zentral in `push_all` → `notify_allowed`. Die Testnachricht kommt immer.
+
+### 12.μ Aufteilung der Einstellungen
+- Jede Funktion hat genau einen Platz, benannt wie im Seitenmenü: `#geraete` (Android-App, Apple Health, Strava, Blutdruckmessgerät, Datei-Import), `#benachrichtigungen` (Schalter, Ruhezeit, Wochenbericht per E-Mail, Server-Versand), `#freunde` (Admin) und `#einstellungen` (Name, Passwort, Fingerabdruck, Tagesziele & Coach, Export, Sicherung).
+- Module hängen ihre Karten über `F.hook` ein: `geraete`, `notify`, `freunde`, `konto`, `training`, `daten` (früher alles `mehr`).

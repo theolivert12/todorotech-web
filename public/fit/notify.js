@@ -20,7 +20,7 @@
     const perm = "Notification" in window ? Notification.permission : "unsupported";
     const devOk = perm === "granted" && pk.count;
     const groups = [
-      ["coach", "pulse", "Coach & Tagesziele", "Meldet sich nur, wenn heute noch etwas fehlt", coach.enabled !== false, null, [
+      ["coach", "pulse", "Coach & Tagesziele", "Meldet sich nur, wenn heute noch etwas fehlt", coach.enabled !== false, "#einstellungen/c-coach", [
         ["coach-morning", "Morgens: Gewicht", "", sub("coach-morning")], ["coach-evening", "Abends: Liegestütze & Serie", "", sub("coach-evening")],
         ["coach-late", "Später Aufruf (21 Uhr)", "nur wenn noch etwas fehlt", sub("coach-late")], ["coach-mood", "Stimmungs-Check-in", "", sub("coach-mood")]]],
       ["supps", "pill", "Supplements", "Zu den Zeiten deiner Gruppen", cat("supps"), "#supps"],
@@ -48,6 +48,7 @@
         ${subs ? `<div class="nsubs ${on ? "" : "off"}">${subs.map(([id, tt, ss, o]) => row(id, tt, ss, o)).join("")}</div>` : ""}
         ${link ? `<a class="small" href="${link}">${dis ? "Einrichten" : "Zeiten & Details"} ›</a>` : ""}
       </section>`).join("")}</div>
+      <div data-hook="notify"></div>
       <p class="small muted">Gilt für dein Konto auf allen Geräten. Einzelne Benachrichtigungen lassen sich auch direkt am Handy über die App-Einstellungen stummschalten.</p>`;
 
     const save = async (k, v) => { try { await F.kvSet(k, v); } catch (e) { toast(e.message, "err"); } };
@@ -61,7 +62,7 @@
         if (k === "coach") return save("coach", { ...coach, enabled: on });
         if (k === "nutrition") return save("nutrition", { ...nut, remind: on });
         if (k === "posture") return save("posture", { from: "09:00", to: "17:00", every: 60, days: [1, 2, 3, 4, 5], ...pos, remind: on });
-        if (k === "report") return save("report", { ...rep, push: on });
+        if (k === "report") return save("report", { ...rep, ...((await F.kv()).report || {}), push: on });
         return setN((x) => (x.cat[k] = on));
       }
       if (id.startsWith("f:")) { fr[id.slice(2)] = on; return save("fasting", { ...fast, remind: fr }); }

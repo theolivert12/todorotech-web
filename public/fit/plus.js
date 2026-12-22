@@ -261,10 +261,10 @@
   } };
 
   /* ============ Einstellungen: Tagesziele & Coach ============ */
-  F.hook("mehr", async (el) => {
+  F.hook("training", async (el) => {
     const g = await goalsDaily(), c = { enabled: true, morning: "07:30", evening: "19:00", late: "21:00", ...((await F.kv()).coach || {}) };
     const num = (k, l, step = 1) => `<label>${l}<input name="${k}" type="number" inputmode="decimal" step="${step}" value="${esc(g[k])}"></label>`;
-    el.innerHTML = `<details class="card"><summary><span class="sum-l"><span class="ico">${F.ic("target")}</span><span><h3>Tagesziele & Coach</h3><span class="small muted">${fmt(g.pushups)} Liegestütze · ${fmt(g.activeMin)} Min. · ${c.enabled ? "Coach an" : "Coach aus"}</span></span></span></summary>
+    el.innerHTML = `<details class="card" id="c-coach"><summary><span class="sum-l"><span class="ico">${F.ic("target")}</span><span><h3>Tagesziele & Coach</h3><span class="small muted">${fmt(g.pushups)} Liegestütze · ${fmt(g.activeMin)} Min. · ${c.enabled ? "Coach an" : "Coach aus"}</span></span></span></summary>
       <form id="dgForm"><div class="row">${num("pushups", "Liegestütze pro Tag")}${num("activeMin", "Bewegung (Min./Tag)")}</div>
         <div class="row">${num("steps", "Schritte pro Tag", 500)}${num("weeklyKm", "Laufen (km/Woche)")}</div>
         <div class="row">${num("weightTarget", "Zielgewicht (kg)", 0.1)}${num("sleepH", "Schlaf (Std.)", 0.25)}</div>
@@ -272,7 +272,7 @@
         <label class="check"><input type="checkbox" name="enabled" ${c.enabled ? "checked" : ""}> Motivierende Push-Nachrichten</label>
         <div class="row"><label>Morgens (Gewicht)<input type="time" name="morning" value="${esc(c.morning)}"></label><label>Abends (Ziele)<input type="time" name="evening" value="${esc(c.evening)}"></label></div>
         <div class="row"><label>Letzte Erinnerung<input type="time" name="late" value="${esc(c.late)}"></label><label>Abend-Check-in<input type="time" name="moodTime" value="${esc(c.moodTime || "21:30")}"></label></div>
-        <p class="small muted">Der Coach meldet sich nur, wenn etwas fehlt – z. B. „Noch 40 Liegestütze bis 100“ oder wenn deine Serie reißen würde. Voraussetzung: Benachrichtigungen unter „Erinnerungen“ aktiviert.</p>
+        <p class="small muted">Der Coach meldet sich nur, wenn etwas fehlt – z. B. „Noch 40 Liegestütze bis 100“ oder wenn deine Serie reißen würde. Voraussetzung: <a href="#benachrichtigungen">Benachrichtigungen</a> sind auf diesem Gerät erlaubt.</p>
         <button class="btn">Speichern</button></form></details>`;
     $("#dgForm", el).onsubmit = async (ev) => {
       ev.preventDefault(); const d = new FormData(ev.target), n = (k) => (d.get(k) === "" ? "" : Number(String(d.get(k)).replace(",", ".")));

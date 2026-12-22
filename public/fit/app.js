@@ -41,6 +41,7 @@
     run: '<circle cx="14" cy="4" r="2"/><path d="M6 20l4-6 3 2 2-5 4 3M9 9l3-2 3 2"/>',
     steps: '<path d="M7 18c-1.7 0-3-1.6-3-4.5S5.3 7 7 7s3 2.6 3 5.5S8.7 18 7 18zM17 13c-1.7 0-3-1.6-3-4.5S15.3 2 17 2s3 2.6 3 5.5-1.3 5.5-3 5.5z"/><path d="M5 21h4M15 16h4"/>',
   };
+  ICON.menu = ICON.menu || '<path d="M4 7h16M4 12h16M4 17h16"/>';
   const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
   /* ================= API ================= */
@@ -207,11 +208,15 @@
   }
 
   /* ================= Rahmen ================= */
-  const TABS = [["heute", "Heute", "home"], ["erfassen", "Erfassen", "plus"], ["ziele", "Ziele", "target"], ["verlauf", "Analyse", "chart"], ["einstellungen", "Mehr", "cog"]];
+  const TABS = [["heute", "Heute", "home"], ["verlauf", "Analyse", "chart"], ["+", "", "plus"], ["ziele", "Ziele", "target"], ["menu", "Menü", "menu"]];
   function shell(inner, title, opt = {}) {
-    return `<header class="top">${opt.back ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#heute')" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>` : `<span class="wm">Todo<b>rotech</b> Fit</span><span class="mono muted">${esc(title)}</span>`}</header>
+    const sub = ["erfassen", "einstellungen"].includes(state.tab) && !opt.back;
+    return `<header class="top">${opt.back || sub ? `<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '#heute')" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
+        : `<button class="iconbtn" data-menu aria-label="Menü öffnen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><span class="ttl">${esc(title)}</span><span class="wm sm">Todo<b>rotech</b></span>`}</header>
       <main>${inner}</main>
-      <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => `<a href="#${k}" class="${state.tab === k ? "on" : ""}">${icon(i)}<span>${l}</span></a>`).join("")}</nav>`;
+      <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => k === "+" ? `<button class="tab-add" data-add aria-label="Schnell eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
+        : k === "menu" ? `<button class="tab-btn" data-menu aria-label="Menü">${icon(i)}<span>${l}</span></button>`
+        : `<a href="#${k}" class="${state.tab === k ? "on" : ""}">${icon(i)}<span>${l}</span></a>`).join("")}</nav>`;
   }
 
   /* ================= Anmeldung ================= */
@@ -258,22 +263,12 @@
     const h = new Date().getHours();
     const hello = h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
     app.innerHTML = shell(`
-      <section><h1>${hello}, Oliver.</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
+      <section class="hello"><h1>${hello}, Oliver</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <div data-hook="heute-hero"></div>
       <div data-hook="heute-mid"></div>
       <div data-hook="heute-top"></div>
-      ${(() => { const td = state.entries.filter((e) => dayKey(e.ts) === t && ["pushups", "strength", "hold", "test"].includes(e.type));
-        if (!td.length) return "";
-        const m = new Map(); td.forEach((e) => { const k = e.type === "strength" && !exKey(e) ? "m:" + e.note : exKey(e) || e.type; const a = m.get(k) || []; a.push(e); m.set(k, a); });
-        return `<section class="card"><h2>Training heute</h2><div class="list">${[...m].map(([k, L]) => { const x = EX[k], hold = L[0].type === "hold", test = L[0].type === "test";
-          const v = test ? `${fmt(Math.max(...L.map((e) => e.v1)), 1)} cm` : hold ? L.map((e) => `${Math.floor(e.v1 / 60)}:${pad(e.v1 % 60)}`).join(" · ") : `${fmt(L.reduce((s, e) => s + (e.v1 || 0) * (e.v3 || 1), 0))} Wdh.`;
-          return `<div class="li"><span><span class="t">${esc(x?.name || L[0].note || k)}</span><br><span class="s">${test ? "bester Sprung" : hold ? L.length + "× gehalten" : L.length + " Sätze · bester " + fmt(Math.max(...L.map((e) => e.v1)))}</span></span><span class="mono">${v}</span></div>`; }).join("")}</div></section>`; })()}
-      <section class="card"><div class="card-head"><h2>Alle Ziele</h2><a href="#ziele" class="small">Verwalten →</a></div>
-        ${goals.length ? goals.map(goalHTML).join("") : `<div class="empty">Noch keine Ziele. <a href="#ziele">Jetzt ein Ziel setzen</a>.</div>`}
-      </section>
       <div data-hook="heute-bottom"></div>
-      <section class="btns"><a class="btn" href="#erfassen" data-open="train">Training starten</a><a class="btn ghost" href="#erfassen" data-open="bp">Blutdruck messen</a></section>
     `, "Heute");
     $$("[data-series]").forEach((a) => a.addEventListener("click", () => { state.hist.series = a.dataset.series; }));
     $$("[data-open]").forEach((a) => a.addEventListener("click", () => { state.openCard = a.dataset.open; }));
@@ -814,7 +809,7 @@
     try { st = await api("strava_status"); } catch (e) {}
     const counts = Object.fromEntries(["pushups", "bp", "hr", "weight", "steps", "strength", "activity"].map((t) => [t, byType(t).length]));
     app.innerHTML = shell(`
-      <section><h1>Mehr</h1></section>
+      <section><h1>Einstellungen</h1></section>
       ${state.installEvt ? `<button class="btn block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <details class="card" ${location.hash.includes("strava") || !st.connected ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon("run")}</span><span><h3>Strava</h3><span class="small muted">${st.connected ? "Verbunden · " + (st.count || 0) + " Aktivitäten" + (st.last_sync ? " · zuletzt " + new Date(st.last_sync).toLocaleString("de-DE") : "") : st.configured ? "Bereit zum Verbinden" : "Nicht eingerichtet"}</span></span></span></summary>
         ${st.connected ? `<p class="small muted">Neue Aktivitäten kommen automatisch (stündlich bzw. beim Öffnen der App).${st.last_result?.error ? ` <b>Letzter Fehler:</b> ${esc(st.last_result.error)}` : ""}</p><div class="btns"><button class="btn" id="sSync">Jetzt synchronisieren</button><button class="btn ghost" id="sFull">Alles neu laden</button><button class="btn ghost" id="sDis">Trennen</button></div>` : `
@@ -842,7 +837,7 @@
         <form id="pwForm"><input type="text" name="username" value="fit" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
       <button class="btn ghost block" id="logout">Abmelden</button>
       <p class="small muted" style="text-align:center">Todorotech Fit · Daten liegen auf deinem eigenen Webspace, außerhalb des öffentlichen Bereichs.</p>
-    `, "Mehr");
+    `, "Einstellungen");
     const ib = $("#installBtn"); if (ib) ib.onclick = install;
     $("#logout").onclick = async () => { await api("logout", {}); state.logged = false; render(); };
     $("#pwForm").onsubmit = async (ev) => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); try { await api("password", { old: d.old, new: d.new }); toast("Passwort geändert ✓"); ev.target.reset(); } catch (e) { toast(e.message); } };
@@ -934,7 +929,7 @@
       window.scrollTo(0, 0); return;
     }
     state.tab = r;
-    if (!TABS.some((t) => t[0] === state.tab)) state.tab = "heute";
+    if (!["heute", "erfassen", "ziele", "verlauf", "einstellungen"].includes(state.tab)) state.tab = "heute";
     Promise.resolve(({ heute: renderHeute, erfassen: renderErfassen, ziele: renderZiele, verlauf: renderVerlauf, einstellungen: renderEinstellungen })[state.tab]()).then(fillHooks);
     window.scrollTo(0, 0);
   }

@@ -111,9 +111,15 @@
     ];
     if (g.weeklyKm) todo.push([wkKm >= g.weeklyKm, `${fmt(g.weeklyKm)} km diese Woche`, wkKm >= g.weeklyKm ? `${fmt(wkKm, 1)} km 🏁` : `${fmt(wkKm, 1)} km – noch ${fmt(g.weeklyKm - wkKm, 1)} km`, "#d/run"]);
     const done = todo.filter((x) => x[0]).length;
+    let ready = null; try { if (F.readinessNow) { const r = await F.readinessNow(); const [b, , col] = F.band(r.score); ready = { score: r.score, b, col, measured: r.measured }; } } catch (e) {}
+    const st = F.streak ? F.streak() : { current: 0 };
+    // offene Aufgaben zuerst, erledigte eingeklappt
+    todo.sort((a, b) => (a[0] === b[0] ? 0 : a[0] ? 1 : -1));
+    const openN = todo.filter((x) => !x[0]).length, showDone = !!F.state.showDone;
     const tiles = ["push", "run", "weight", "rhr", "hrv", "bp", "sleep", "steps"];
     el.innerHTML = `
       <section class="card ringcard" data-go="#d/push">
+        ${ready ? `<div class="ring-top"><a class="readypill" href="#verlauf" data-view="tagesform" style="--c:${ready.col}"><b>${ready.score}</b> Tagesform · ${esc(ready.b)}</a>${st.current ? `<span class="pill ok">🔥 ${st.current}</span>` : ""}</div>` : ""}
         <div class="ring-row">${rings(p)}
           <div class="ring-legend">
             <div><span class="l" style="color:${COL.push}">Kraft</span><b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b></div>
@@ -124,9 +130,9 @@
         ${perfect ? `<p class="small" style="margin:0">⭐ ${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge – alle Ringe geschlossen.</p>` : `<p class="small muted" style="margin:0">Schließe alle drei Ringe für einen perfekten Tag.</p>`}
       </section>
       <section class="card">
-        <div class="card-head"><h2>Heute zu tun</h2><span class="small muted">${done} von ${todo.length}</span></div>
-        <div class="todo">${todo.map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
-          ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}</div>
+        <div class="card-head"><h2>${openN ? "Heute zu tun" : "Alles erledigt 🎉"}</h2><span class="small muted">${done} von ${todo.length}</span></div>
+        <div class="todo">${todo.filter((x) => !x[0] || showDone).filter((x, i) => x[0] || F.state.showAllTodo || i < 4).map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
+          ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}${openN > 4 && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${openN - 4} weitere offen</button>` : ""}${done ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${done} erledigt anzeigen`}</button>` : ""}</div>
       </section>
       <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
           <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;
@@ -136,6 +142,9 @@
       try { await F.toggleSupp(g); } catch (e) { toast("Konnte nicht speichern: " + e.message, "err"); b.disabled = false; b.classList.remove("busy"); }
     });
     $$("[data-push]", el).forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); b.disabled = true; await F.addEntries([{ type: "pushups", ts: F.isoLocal(), v1: Number(b.dataset.push), source: "quick", meta: { ex: "pushups", mode: "quick" } }]); toast(`+${b.dataset.push} Liegestütze ✓`); F.render(); });
+    $("[data-showdone]", el)?.addEventListener("click", () => { F.state.showDone = !F.state.showDone; F.render(); });
+    $("[data-showall]", el)?.addEventListener("click", () => { F.state.showAllTodo = true; F.render(); });
+    $$("[data-view]", el).forEach((a) => a.addEventListener("click", (ev) => { ev.stopPropagation(); F.state.aview = a.dataset.view; }));
     const rc = $(".ringcard", el); rc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = rc.dataset.go; };
   });
 

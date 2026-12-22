@@ -362,6 +362,7 @@
   }
   const LV_NAMES = [[1, "Starter"], [5, "Aktiv"], [10, "Athlet"], [15, "Ausdauer-Profi"], [20, "Eisern"], [30, "Elite"], [40, "Legende"]];
   function level(xp) { let n = 1, need = 300; while (xp >= need) { xp -= need; n++; need = 300 + 120 * (n - 1); } return { n, cur: xp, need, name: [...LV_NAMES].reverse().find(([l]) => n >= l)[1] }; }
+  F.levelInfo = () => level(totalXP());
   function totalXP() { let s = 0; xpByDay().forEach((v) => s += v); return Math.round(s); }
   async function challenges(month = today().slice(0, 7)) {
     const g = { pushups: 100, weeklyKm: 30, ...((await kv()).daily || {}) };
@@ -394,15 +395,15 @@
     const ws = getWS();
     el.innerHTML = `
       ${ws ? `<a class="card live" href="#w"><b>🏋️ ${esc(ws.name)} läuft</b><span class="s">seit ${hms((Date.now() - ws.start) / 1000)} · weiter →</span></a>` : ""}
-      ${suppCard(cfg)}
+      ${F.LEAN ? "" : suppCard(cfg)}
       <section class="card lvl" data-go="#erfolge"><div class="lvl-row"><div class="lvl-badge">${lv.n}</div><div style="min-width:0;flex:1"><span class="l">Level ${lv.n} · ${lv.name}</span>
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">${fmt(lv.cur)} / ${fmt(lv.need)} XP bis Level ${lv.n + 1} · heute +${today_xp} XP</span></div></div>
         <div class="card-head" style="margin-top:4px"><h3>${mName}-Challenges</h3><a class="small" href="#erfolge">Alle →</a></div>
-        ${ch.slice(0, 3).map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${ic} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
+        ${ch.slice(0, F.LEAN ? 2 : 3).map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${ic} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
       ${todayRun ? `<a class="card runtoday" href="#lauf"><span class="l">Heute im Laufplan · ${esc(plan.label)}</span><b>${esc(todayRun.title)}</b><span class="s">${esc(todayRun.detail)}</span></a>` : ""}
-      <section class="quick">
+      ${F.LEAN ? "" : `<section class="quick">
         <a class="qa" href="#w"><span>🏋️</span>Krafttraining</a><a class="qa" href="#q/mood"><span>🧠</span>Check-in</a><a class="qa" href="#atem"><span>🫁</span>Atmen</a><a class="qa" href="#lauf"><span>🏃</span>Laufplan</a>
-      </section>`;
+      </section>`}`;
     $$("[data-sg]", el).forEach((b) => b.onclick = async () => { if (b.disabled) return; b.disabled = true; b.classList.add("busy"); try { await toggleSupp(cfg.groups.find((g) => g.id === b.dataset.sg)); } catch (e) { toast("Konnte nicht speichern: " + e.message, "err"); b.disabled = false; b.classList.remove("busy"); } });
     const lc = $(".lvl", el); lc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = "#erfolge"; };
   });

@@ -83,6 +83,7 @@
   }
 
   F.hook("heute-top", async (el) => {
+    if (F.LEAN) return; // schlanke Startseite: Tagesform steckt in der Ring-Karte
     const p = (await kv()).profile || {}, prof = hrProfile(p), loads = dayLoads(prof), r = readiness(today(), prof, loads), [b, txt, col] = band(r.score);
     const st = streak();
     el.innerHTML = `<section class="card ready"><div class="ready-row">${ring(r.score, col)}<div><span class="mono muted">TAGESFORM</span><h2 style="color:${col}">${b}</h2><p class="small" style="margin:4px 0 0">${txt}</p></div></div>
@@ -524,6 +525,7 @@
     }).join("")}<text x="2" y="${H + 12}" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">${labels[0]}</text><text x="${W - 2}" y="${H + 12}" text-anchor="end" font-size="9" fill="#94A3B8" font-family="JetBrains Mono">diese Woche</text></svg>`;
   }
   F.hook("heute-top", async (el) => {
+    if (F.LEAN) return; // Laufen/Challenge/Woche: über Kacheln, Analyse und Menü erreichbar
     const t = today(), ws = weekStart(t), runs = E().filter(isRun);
     const kmIn = (a, b) => runs.filter((e) => dayKey(e.ts) >= a && dayKey(e.ts) <= b).reduce((s, e) => s + (e.v1 || 0), 0);
     // gleicher Wochenabschnitt der Vorwoche (fairer Vergleich unter der Woche)
@@ -602,5 +604,5 @@
   });
   // Erinnerungen bei jedem App-Start aktuell halten (Plan-Sätze ändern sich)
   F.hook("heute-bottom", () => { if (!F.state._remSynced) { F.state._remSynced = true; kv().then((s) => { if (s.reminders || s.plans?.length) syncReminders(); }).catch(() => {}); } });
-  F.syncReminders = syncReminders; F.readinessNow = async () => { const p = (await kv()).profile || {}, prof = hrProfile(p); return readiness(today(), prof, dayLoads(prof)); }; F.band = band; F.streak = streak; F.celebrate = celebrate; F.hrProfile = hrProfile;
+  F.syncReminders = syncReminders; F.readinessNow = async () => { const p = (await kv()).profile || {}, prof = hrProfile(p); return readiness(today(), prof, dayLoads(prof)); }; F.band = band; F.readyRing = ring; F.streak = streak; F.celebrate = celebrate; F.hrProfile = hrProfile;
 })();

@@ -347,6 +347,7 @@
   /* Startseite: Teilen-Knopf an der Ring-Karte, Lauf-Kacheln öffnen den letzten Lauf, Bestzeiten prüfen */
   F.hook("heute-mid", async (el) => {
     const lr = E().filter(isRun)[0];
+    if (F.LEAN) { el.innerHTML = ""; checkPRs(); return; }
     el.innerHTML = `<section class="quick two"><a class="qa" href="#teilen"><span>📤</span>Stats teilen</a>${lr ? `<a class="qa" href="#run/${lr.id}"><span>🏃</span>Letzter Lauf · ${fmt(lr.v1, 1)} km</a>` : `<a class="qa" href="#verlauf"><span>📈</span>Analyse</a>`}<a class="qa" href="#leistung"><span>⚡</span>Lauf-Leistung</a></section>`;
     $('[href="#leistung"]', el).onclick = (ev) => { ev.preventDefault(); F.state.aview = "leistung"; location.hash = "#verlauf"; };
     checkPRs();

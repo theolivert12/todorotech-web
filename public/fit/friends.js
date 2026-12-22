@@ -19,7 +19,7 @@
       <div class="row" style="gap:8px;align-items:end"><label style="flex:1">Für wen? (nur zur Übersicht)<input id="invNote" placeholder="z. B. Max" maxlength="40"></label><button class="btn small" id="invNew">Code erzeugen</button></div>
       <div id="invOut"></div>
       ${d.invites.length ? `<h4 style="margin:14px 0 6px">Einladungen</h4><div class="list">${d.invites.map((i) => `<div class="li"><span><span class="t">${esc(i.note || "Einladung")}</span><br><span class="s">${i.used_at ? `eingelöst von <b>${esc(i.used_by || "?")}</b> am ${dt(i.used_at)}` : i.expires < new Date().toISOString() ? "abgelaufen" : `offen bis ${dt(i.expires)}`}</span></span>${i.used_at ? "" : `<button class="x" data-invdel="${i.id}" aria-label="Einladung löschen">✕</button>`}</div>`).join("")}</div>` : ""}
-      <h4 style="margin:14px 0 6px">Konten</h4><div class="list">${d.accounts.map((a) => `<div class="li"><span><span class="t">${esc(a.name)}${a.admin ? " · Admin" : ""}</span><br><span class="s">seit ${dt(a.created)}</span></span>${a.admin ? "" : `<button class="x" data-accdel="${a.id}" data-n="${esc(a.name)}" aria-label="Konto löschen">✕</button>`}</div>`).join("")}</div>
+      <h4 style="margin:14px 0 6px">Konten</h4><div class="list">${d.accounts.map((a) => `<div class="li"><span><span class="t">${esc(a.name)}${a.admin ? " · Admin" : ""}</span><br><span class="s">seit ${dt(a.created)}</span></span>${a.admin ? "" : `<label class="small" style="display:flex;gap:6px;align-items:center;margin-right:8px;white-space:nowrap"><input type="checkbox" data-flav="${a.id}" ${a.flavor === "sevener" ? "checked" : ""} style="width:auto">Sevener-Sprüche</label><button class="x" data-accdel="${a.id}" data-n="${esc(a.name)}" aria-label="Konto löschen">✕</button>`}</div>`).join("")}</div>
     </details>`);
     const card = $("#c-invite", el);
     $("#invNew", card).onclick = async () => {
@@ -35,6 +35,7 @@
       } catch (e) { toast(e.message, "err"); }
     };
     card.querySelectorAll("[data-invdel]").forEach((b) => b.onclick = async () => { await api("invite_delete", { id: +b.dataset.invdel }); F.render(); });
+    card.querySelectorAll("[data-flav]").forEach((c) => c.onchange = async () => { try { await api("account_flavor", { id: +c.dataset.flav, flavor: c.checked ? "sevener" : null }); toast(c.checked ? "Sevener-Sprüche an 😄" : "Normale Sprüche", "ok"); } catch (e) { toast(e.message, "err"); } });
     card.querySelectorAll("[data-accdel]").forEach((b) => b.onclick = async () => {
       if (!confirm(`Konto „${b.dataset.n}“ mit allen Daten endgültig löschen?`)) return;
       try { await api("account_delete", { id: +b.dataset.accdel }); toast("Konto gelöscht", "ok"); F.render(); } catch (e) { toast(e.message, "err"); }

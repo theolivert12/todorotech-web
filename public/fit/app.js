@@ -960,7 +960,7 @@
   window.addEventListener("online", flushQueue);
 
   async function start() {
-    try { const s = await api("status"); state.me = s.name; state.admin = s.admin; } catch (e) {}
+    try { const s = await api("status"); state.me = s.name; state.admin = s.admin; state.flavor = s.flavor; } catch (e) {}
     await flushQueue();
     await loadData();
     render();
@@ -976,7 +976,7 @@
   const boot = async () => {
     try {
       const s = await api("status");
-      state.setup = s.setup_needed; state.logged = s.logged_in; state.me = s.name; state.admin = s.admin;
+      state.setup = s.setup_needed; state.logged = s.logged_in; state.me = s.name; state.admin = s.admin; state.flavor = s.flavor;
       if (state.logged) await start(); else render();
     } catch (e) {
       app.innerHTML = `<div class="auth"><div class="card"><h1>Keine Verbindung</h1><p class="muted">${esc(e.message)}</p><p class="small muted">Wenn der Server erreichbar ist, aber diese Meldung bleibt: In Plesk prüfen, ob PHP für die Domain aktiviert ist.</p><button class="btn" onclick="location.reload()">Erneut versuchen</button></div></div>`;

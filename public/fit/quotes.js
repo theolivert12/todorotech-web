@@ -86,7 +86,7 @@
     ["Halte heute durch. Wenigstens eins von beiden: Ball oder Plan."],
     ["Das Gute an sieben Gegentoren: Ab jetzt kann es nur besser werden. Gilt auch fürs Training."],
   ];
-  const pool = () => /seven/i.test(F.state.me || "") ? SEVENER : Q;
+  const pool = () => F.state.flavor === "sevener" || /seven/i.test(F.state.me || "") ? SEVENER : Q;
   const dayIdx = () => { const d = new Date(), s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5) + d.getFullYear() * 7; };
   // gemischte, aber feste Reihenfolge, damit sich Sprüche nicht in Blöcken wiederholen
   let offset = 0;

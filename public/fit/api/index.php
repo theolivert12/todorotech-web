@@ -52,6 +52,8 @@ function adb(): PDO {
       CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, pw_hash TEXT NOT NULL, admin INTEGER DEFAULT 0, created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT NOT NULL UNIQUE, note TEXT, created TEXT NOT NULL, expires TEXT NOT NULL, used_by INTEGER, used_at TEXT);
       CREATE TABLE IF NOT EXISTS passkeys (cred_id TEXT PRIMARY KEY, uid INTEGER NOT NULL);");
+    $cols = array_column($a->query('PRAGMA table_info(accounts)')->fetchAll(), 'name');
+    if (!in_array('flavor', $cols, true)) $a->exec('ALTER TABLE accounts ADD COLUMN flavor TEXT');
     // Übernahme der bisherigen Einzelnutzer-Installation als Nutzer 1 (Admin)
     if (!(int)$a->query('SELECT COUNT(*) FROM accounts')->fetchColumn()) {
         $prev = uid(); use_user(1);
@@ -65,7 +67,7 @@ function adb(): PDO {
     }
     return $a;
 }
-function account(?int $id = null): ?array { $s = adb()->prepare('SELECT id, name, admin, created FROM accounts WHERE id = ?'); $s->execute([$id ?? uid()]); return $s->fetch() ?: null; }
+function account(?int $id = null): ?array { $s = adb()->prepare('SELECT id, name, admin, created, flavor FROM accounts WHERE id = ?'); $s->execute([$id ?? uid()]); return $s->fetch() ?: null; }
 function is_admin(): bool { return (bool)(account()['admin'] ?? false); }
 function db(): PDO {
     static $pool = [];
@@ -260,7 +262,7 @@ switch ("$method $route") {
 case 'GET status':
     $acc = logged_in() ? account() : null;
     if (logged_in() && !$acc) { $_SESSION = []; session_destroy(); }
-    out(['setup_needed' => !has_user(), 'logged_in' => (bool)$acc, 'name' => $acc['name'] ?? null, 'admin' => (bool)($acc['admin'] ?? false), 'php' => PHP_VERSION]);
+    out(['setup_needed' => !has_user(), 'logged_in' => (bool)$acc, 'name' => $acc['name'] ?? null, 'admin' => (bool)($acc['admin'] ?? false), 'flavor' => $acc['flavor'] ?? null, 'php' => PHP_VERSION]);
 
 case 'POST setup':
     if (has_user()) fail('Die App ist bereits eingerichtet.', 409);
@@ -312,7 +314,13 @@ case 'POST invite':
 case 'GET invites':
     require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
     out(['invites' => adb()->query('SELECT i.id, i.note, i.created, i.expires, i.used_at, a.name AS used_by FROM invites i LEFT JOIN accounts a ON a.id = i.used_by ORDER BY i.id DESC LIMIT 20')->fetchAll(),
-         'accounts' => adb()->query('SELECT id, name, admin, created FROM accounts ORDER BY id')->fetchAll()]);
+         'accounts' => adb()->query('SELECT id, name, admin, created, flavor FROM accounts ORDER BY id')->fetchAll()]);
+
+case 'POST account_flavor':
+    require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
+    $b = body(); $f = in_array($b['flavor'] ?? '', ['sevener'], true) ? $b['flavor'] : null;
+    adb()->prepare('UPDATE accounts SET flavor = ? WHERE id = ?')->execute([$f, (int)($b['id'] ?? 0)]);
+    out(['ok' => true]);
 
 case 'POST invite_delete':
     require_login(); if (!is_admin()) fail('Nur für Admins.', 403);

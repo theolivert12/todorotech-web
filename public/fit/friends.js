@@ -47,13 +47,23 @@
     try { info = await api("ios_info"); } catch (e) {}
     const last = info.last;
     const sub = last ? `✓ verbunden · zuletzt ${new Date(last.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "noch nicht verbunden";
-    let mode = "app";
+    let mode = "exp";
     el.insertAdjacentHTML(isIOS ? "afterbegin" : "beforeend", `<details class="card" id="c-ios" ${isIOS && !last ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Apple Health / Apple Watch</h3><span class="small muted">${sub}</span></span></span></summary>
-      <div class="ios-step"><span class="ios-n">1</span><div><b>Deinen persönlichen Link holen</b>
+      <div class="seg" id="iosSeg" style="margin:12px 0 10px"><button data-mode="exp" class="on">Datei-Import</button><button data-mode="sc">Kurzbefehl</button><button data-mode="app">App (Abo)</button></div>
+      <div id="iosExp">
+        <p class="small muted" style="margin:0 0 8px">Kostenlos, ohne Zusatz-App. Am besten einmal pro Woche – bereits importierte Tage werden nur aktualisiert, nicht doppelt gezählt.</p>
+        <div class="ios-step"><span class="ios-n">1</span><div>iPhone: App <b>Health</b> → oben rechts dein <b>Profilbild</b> → ganz unten <b>„Alle Gesundheitsdaten exportieren“</b> → <b>Exportieren</b>. Dauert je nach Datenmenge ein bis zwei Minuten.</div></div>
+        <div class="ios-step"><span class="ios-n">2</span><div>Im Teilen-Menü <b>„In Dateien sichern“</b> wählen (oder direkt hier unten auswählen, wenn du die App am iPhone offen hast).</div></div>
+        <div class="ios-step"><span class="ios-n">3</span><div><b>Datei „Export.zip“ hier auswählen:</b>
+          <div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><select id="iosSince" style="width:auto"><option value="90">letzte 3 Monate</option><option value="365" selected>letztes Jahr</option></select>
+          <label class="btn small" style="cursor:pointer">Datei wählen<input type="file" id="iosFile" accept=".zip,.xml,application/zip,text/xml" hidden></label></div>
+          <div id="iosProg" class="small muted" style="margin-top:8px"></div></div></div>
+        <p class="small muted" style="margin:8px 0 0">Die Datei wird nur auf deinem Gerät ausgewertet. Übertragen werden nur Tageswerte: Schritte, Ruhepuls, HRV, Schlaf, Gewicht, Blutdruck${"\u00A0"}– und Workouts, falls kein Strava verbunden ist.</p>
+      </div>
+      <div id="iosLink" hidden><div class="ios-step"><span class="ios-n">1</span><div><b>Deinen persönlichen Link holen</b>
         <div class="btns" style="margin-top:8px"><button class="btn small" id="iosTok">${info.token ? "Neuen Link erzeugen" : "Link erzeugen"}</button></div><div id="iosOut"></div>
-        <p class="small muted" style="margin:6px 0 0">Der Link ist wie ein Passwort – nicht weitergeben.</p></div></div>
-      <div class="seg" id="iosSeg" style="margin:14px 0 6px"><button data-mode="app" class="on">Einfach (App)</button><button data-mode="sc">Kostenlos (Kurzbefehl)</button></div>
-      <div id="iosApp">
+        <p class="small muted" style="margin:6px 0 0">Der Link ist wie ein Passwort – nicht weitergeben.</p></div></div></div>
+      <div id="iosApp" hidden>
         <div class="ios-step"><span class="ios-n">2</span><div><b>App laden:</b> <a href="https://apps.apple.com/app/id1115567069" target="_blank" rel="noopener">„Health Auto Export“</a> installieren, öffnen, Health-Zugriff erlauben (alles an).</div></div>
         <div class="ios-step"><span class="ios-n">3</span><div><b>Automations</b> (unten) → <b>+</b> → Typ <b>REST API</b> → bei <b>URL</b> deinen Link einfügen.</div></div>
         <div class="ios-step"><span class="ios-n">4</span><div><b>Health Metrics</b> auswählen: Schritte, Ruhepuls, Herzfrequenzvariabilität, Schlafanalyse, Gewicht${"\u00A0"}– <b>Export Format: JSON</b>, <b>Summarize Data: an</b>, Zeitraum <b>Tag</b>.</div></div>
@@ -64,13 +74,26 @@
         <div class="ios-step"><span class="ios-n">2</span><div>App <b>Kurzbefehle</b> → <b>+</b>. Aktion <b>„Health-Samples suchen“</b>: Typ <b>Schritte</b>, Startdatum <b>heute</b>, gruppieren nach <b>Tag</b>. Das Gleiche noch einmal mit <b>Ruheherzfrequenz</b>.</div></div>
         <div class="ios-step"><span class="ios-n">3</span><div>Aktion <b>„Inhalte von URL abrufen“</b>: URL = dein Link · Methode <b>POST</b> · Anfragetext <b>JSON</b> · Felder <code class="tap" data-copy="steps">steps</code> und <code class="tap" data-copy="restingHr">restingHr</code> (Typ Zahl) mit den beiden Ergebnissen.</div></div>
         <div class="ios-step"><span class="ios-n">4</span><div>Einmal <b>▶︎ ausführen</b> (Health erlauben). Dann <b>Automation</b> → <b>Tageszeit</b> 21:30 → <b>Sofort ausführen</b>.</div></div>
-        <p class="small muted" style="margin:8px 0 0">Optional weitere Felder: <code>hrv</code>, <code>sleepH</code>, <code>weight</code>.</p>
+        <p class="small muted" style="margin:8px 0 0">Kostenlos und täglich automatisch. Optional weitere Felder: <code>hrv</code>, <code>sleepH</code>, <code>weight</code>.</p>
       </div>
-      <div class="btns" style="margin-top:12px"><button class="btn ghost small" id="iosChk">Verbindung prüfen</button></div>
+      <div class="btns" id="iosChkW" style="margin-top:12px" hidden><button class="btn ghost small" id="iosChk">Verbindung prüfen</button></div>
       ${isIOS ? `<p class="small muted" style="margin-top:8px">iPhone-Hinweise: Bluetooth-Brustgurte gehen in Safari nicht (Apple-Einschränkung) – nimm die Apple Watch. Benachrichtigungen gibt es nur, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert ist.</p>` : ""}
     </details>`);
     const card = $("#c-ios", el);
-    $$("#iosSeg button", card).forEach((b) => b.onclick = () => { mode = b.dataset.mode; $$("#iosSeg button", card).forEach((x) => x.classList.toggle("on", x === b)); $("#iosApp", card).hidden = mode !== "app"; $("#iosSc", card).hidden = mode !== "sc"; });
+    $$("#iosSeg button", card).forEach((b) => b.onclick = () => { mode = b.dataset.mode; $$("#iosSeg button", card).forEach((x) => x.classList.toggle("on", x === b)); $("#iosApp", card).hidden = mode !== "app"; $("#iosSc", card).hidden = mode !== "sc"; $("#iosExp", card).hidden = mode !== "exp"; $("#iosLink", card).hidden = $("#iosChkW", card).hidden = mode === "exp"; });
+    const prog = $("#iosProg", card);
+    $("#iosFile", card).onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+      if (!F.appleImport) return toast("Import nicht geladen – Seite neu laden.", "err");
+      const since = F.addDays(F.today(), -(+$("#iosSince", card).value));
+      const mb = (file.size / 1048576).toFixed(0);
+      prog.innerHTML = `Lese ${esc(file.name)} (${mb} MB)…`;
+      try {
+        const r = await F.appleImport(file, since, (p) => { prog.innerHTML = p.upload != null ? `Speichere ${p.days} Tage…` : `Lese… ${Math.round(p.pct * 100)} % · ${p.days} Tage · ${p.workouts} Workouts gefunden`; });
+        prog.innerHTML = `<b>Fertig:</b> ${r.days} Tage (${F.dateDE ? F.dateDE(r.from) : r.from} – ${F.dateDE ? F.dateDE(r.to) : r.to})${r.workouts ? `, ${r.workouts} Workouts` : ""} · ${r.saved} neu, ${r.updated} aktualisiert.`;
+        toast("Apple-Health-Daten importiert", "ok");
+      } catch (err) { prog.innerHTML = ""; toast(err.message || "Import fehlgeschlagen", "err"); }
+    };
     card.querySelectorAll("[data-copy]").forEach((c) => c.onclick = () => copy(c.dataset.copy));
     $("#iosTok", card).onclick = async () => {
       if (info.token && !confirm("Neuer Link – der alte funktioniert dann nicht mehr. Fortfahren?")) return;

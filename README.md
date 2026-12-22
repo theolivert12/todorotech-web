@@ -493,3 +493,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - `figures.js`: animierte Strichfiguren (SVG, Seiten-/Frontansicht) für alle 23 Haltungsübungen; im Player groß, in der Ablaufliste klein.
 - `food.js`: Lebensmittel-Datenbank (~60 Einträge, Richtwerte/100 g), gezeichnete Teller/Schüsseln aus Zutaten, Erkennung von Zutaten in Ideen-Texten, Mengen an das Kalorienziel angepasst; Gerichte-Baukasten `#essen` (Speicher `recipes`), Einträge mit kcal/Makros.
 - Diagramme: Zeitachse mit Wochentagen (≤ 16 Tage), Montagen (≤ 9 Wochen) bzw. Monaten; Ablesewert mit Wochentag.
+
+### 12.θ Apple Health ohne Abo
+- Einstellungen → Apple Health → **Datei-Import**: den Export aus der Health-App (Profilbild → „Alle Gesundheitsdaten exportieren“, `Export.zip` oder `export.xml`) auswählen.
+- `healthimport.js` liest die Datei als Stream im Browser (ZIP über `vendor/fflate.min.js`, MIT-Lizenz), bildet Tageswerte (Schritte je Quelle, also iPhone/Uhr nicht doppelt, Ruhepuls, HRV, Schlaf ohne „im Bett“, Gewicht, Blutdruck) und Workouts. Nur diese gehen per `POST ingest` (`{"days":[…],"workouts":[…]}`, bis 400 Tage, angemeldet) an den Server. Ein erneuter Import aktualisiert die Tage, statt sie doppelt anzulegen.
+- Der Kurzbefehl (kostenlos, automatisch) und „Health Auto Export“ (Abo) gibt es weiterhin als eigene Reiter.

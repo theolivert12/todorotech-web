@@ -522,9 +522,9 @@ function ext_route(string $r): void {
 
     /* ---- Apple Health über iPhone-Kurzbefehle ---- */
     case 'POST ingest':
-        if (!device_ok()) fail('Zugangsschlüssel ungültig.', 401);
+        if (!logged_in() && !device_ok()) fail('Zugangsschlüssel ungültig.', 401);
         $b = body(); if (!$b) { parse_str((string)file_get_contents('php://input'), $b); }
-        $known = ['data', 'date', 'steps', 'restingHr', 'hrv', 'weight', 'sleepH', 'bpSys', 'bpDia', 'exerciseMin', 'activeKcal'];
+        $known = ['days', 'workouts', 'data', 'date', 'steps', 'restingHr', 'hrv', 'weight', 'sleepH', 'bpSys', 'bpDia', 'exerciseMin', 'activeKcal'];
         if (!$b || !is_array($b) || !array_intersect_key($b, array_flip($known))) fail('Keine gültigen Daten empfangen. Erwartet JSON, z. B. {"steps": 8123, "restingHr": 55}.');
         date_default_timezone_set('Europe/Berlin');
         $num = function ($v, bool $int = false) {   // „8.123“, „7,5“, „52 bpm“ … robust einlesen
@@ -536,8 +536,17 @@ function ext_route(string $r): void {
             return is_numeric($v) ? (float)$v : null;
         };
         // Eingang 1: App „Health Auto Export“ ({"data":{"metrics":[…],"workouts":[…]}}) – Eingang 2: einfacher Kurzbefehl (flaches JSON)
-        $days = []; $workouts = [];
-        if (isset($b['data']) && is_array($b['data'])) {
+        $days = []; $workouts = []; $maxDays = 90;
+        if (isset($b['days']) && is_array($b['days'])) {
+            $maxDays = 400;
+            foreach (array_slice($b['days'], 0, 400) as $d) if (is_array($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['date'] ?? ''))) $days[$d['date']] = $d;
+            if (!setting('strava_token')) foreach (array_slice($b['workouts'] ?? [], 0, 400) as $w) {
+                $st = strtotime((string)($w['start'] ?? '')); $min = (float)($w['min'] ?? 0); if (!$st || $min <= 0 || $min > 2000) continue;
+                $km = max(0, min(1000, (float)($w['km'] ?? 0))); $hr = (int)($w['hr'] ?? 0);
+                $workouts[] = ['type' => 'activity', 'ts' => date('Y-m-d\TH:i:sP', $st), 'v1' => round($km, 2), 'v2' => round($min), 'v3' => $hr > 30 && $hr < 250 ? $hr : null,
+                    'note' => mb_substr((string)($w['name'] ?? 'Workout'), 0, 60), 'meta' => ['sport' => preg_replace('/[^A-Za-z]/', '', (string)($w['sport'] ?? 'Workout')) ?: 'Workout', 'apple' => true], 'source' => 'apple', 'ext_id' => 'ios:wo:' . $st, 'upsert' => true];
+            }
+        } elseif (isset($b['data']) && is_array($b['data'])) {
             $acc = [];
             $dkey = fn($d) => substr((string)$d, 0, 10);
             foreach (($b['data']['metrics'] ?? []) as $m) {
@@ -580,7 +589,7 @@ function ext_route(string $r): void {
             $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($b['date'] ?? '')) ? $b['date'] : date('Y-m-d');
             $days[$date] = $b;
         }
-        ksort($days); $days = array_slice($days, -90, null, true);
+        ksort($days); $days = array_slice($days, -$maxDays, null, true);
         $items = $workouts; $got = [];
         foreach ($days as $date => $b) {
         $add = function ($k, $e) use (&$items, &$got, $date) { $items[] = $e + ['source' => 'apple', 'ext_id' => "ios:$k:$date", 'upsert' => true]; $got[] = $k; };

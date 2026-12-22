@@ -518,3 +518,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.μ Aufteilung der Einstellungen
 - Jede Funktion hat genau einen Platz, benannt wie im Seitenmenü: `#geraete` (Android-App, Apple Health, Strava, Blutdruckmessgerät, Datei-Import), `#benachrichtigungen` (Schalter, Ruhezeit, Wochenbericht per E-Mail, Server-Versand), `#freunde` (Admin) und `#einstellungen` (Name, Passwort, Fingerabdruck, Tagesziele & Coach, Export, Sicherung).
 - Module hängen ihre Karten über `F.hook` ein: `geraete`, `notify`, `freunde`, `konto`, `training`, `daten` (früher alles `mehr`).
+
+### 12.ν Vorlauf und Liegestütz-Erkennung
+- Vorlauf vor jeder Aufnahme (Sensor und Kamera): 5, 10, 15 oder 20 s, Standard 10 s, gespeichert im Browser (`fitPrefs.prep`). Zwischen zwei Sätzen zählen die letzten Sekunden der Pause als Vorlauf.
+- Kamera-Liegestütze (`pushTracker` in `pose.js`) erkennen die Handyposition selbst: `side` (Ellbogenwinkel und Körperlinie), `front` (Ellbogen und Abstand Schulter–Hand, relativ zur Startposition), `face` (Handy flach unter dem Gesicht, Größe des Gesichts). Winkel werden mit dem Seitenverhältnis des Bildes entzerrt.

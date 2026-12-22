@@ -411,6 +411,19 @@
   const prefs = () => JSON.parse(localStorage.getItem("fitPrefs") || '{"voice":true,"autoEnd":true,"rest":90}');
   const savePrefs = (p) => localStorage.setItem("fitPrefs", JSON.stringify(p));
 
+  // Vorlauf bis zum Start der Aufnahme (Sensor und Kamera), einstellbar, nie unter 5 s
+  const PREPS = [5, 10, 15, 20];
+  const prep = () => { const v = Number(prefs().prep); return PREPS.includes(v) ? v : 10; };
+  const nextPrep = () => { const p = prefs(); p.prep = PREPS[(PREPS.indexOf(prep()) + 1) % PREPS.length]; savePrefs(p); return p.prep; };
+  // zählt herunter; angesagt werden Beginn und die letzten 5 Sekunden. Rückgabe: Abbrechen
+  function runPrep(onTick, onDone) {
+    let c = prep(); const tick = () => { onTick(c); if (c <= 5) { beep(520, 60); say(c); } };
+    if (c > 5) say(`Start in ${c} Sekunden`);
+    tick();
+    const iv = setInterval(() => { c--; if (c > 0) tick(); else { clearInterval(iv); beep(1040, 200); onDone(); } }, 1000);
+    return () => clearInterval(iv);
+  }
+
   let wakeLock = null;
   async function keepAwake(on) {
     try { if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {}
@@ -436,17 +449,20 @@
     const el = document.createElement("div");
     el.className = "counter";
     const isRep = !ex.hold && !ex.test;
+    const goLabel = () => `Start in ${prep()} s`;
+    let stopPrep = null;
     el.innerHTML = `
       <div><div class="card-head"><h2>${esc(ex.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
         <div class="seg" data-modes>${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
         <p class="small muted" style="margin:8px 0 0">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
         ${["accel", "angle", "peak"].includes(mode) ? `<label style="margin-top:8px">Empfindlichkeit <input type="range" min="0.5" max="1.8" step="0.05" value="${sens}" data-sens></label><div class="meter"><i data-meter></i></div>` : ""}
-        <div class="seg" style="margin-top:8px"><button data-pref="voice" class="${P.voice ? "on" : ""}">Ansage</button>${isRep ? `<button data-pref="autoEnd" class="${P.autoEnd ? "on" : ""}">Satz automatisch beenden</button>` : ""}<button data-rest>Pause ${P.rest}s</button></div>
+        <div class="seg" style="margin-top:8px"><button data-pref="voice" class="${P.voice ? "on" : ""}">Ansage</button>${isRep ? `<button data-pref="autoEnd" class="${P.autoEnd ? "on" : ""}">Satz automatisch beenden</button>` : ""}<button data-prep>Vorlauf ${prep()} s</button><button data-rest>Pause ${P.rest} s</button></div>
+        ${window.FIT.camFor?.(key) ? `<button class="linkbtn" data-cam>Handy liegt vor dir? Mit Kamera zählen ›</button>` : ""}
       </div>
       <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="mono muted" data-sub></div><div class="mono muted" data-sets></div></div></div>
       <div>
         ${isRep ? `<label class="small" style="margin-bottom:8px">Zusatzgewicht (kg, optional)<input type="number" inputmode="decimal" step="0.5" min="0" data-kg></label>` : ""}
-        <div class="btns">${mode !== "tap" ? `<button class="btn block" data-go>${ex.test ? "Messung starten" : ex.hold ? "Start (3 s)" : "Start (3 s Countdown)"}</button>` : ""}
+        <div class="btns">${mode !== "tap" ? `<button class="btn block" data-go>${goLabel()}</button>` : ""}
         ${isRep ? `<button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button>` : ""}
         <button class="btn" style="flex:1" data-save>${ex.test ? "Besten Wert speichern" : "Satz speichern"}</button></div>
       </div>`;
@@ -523,15 +539,19 @@
         } else if (ff && t - ff > 1200) ff = 0;
       }
     }
-    async function startSensors() {
-      if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch (e) {} }
+    // iPhone: die Freigabe muss direkt beim Antippen kommen, nicht erst nach dem Vorlauf
+    async function askMotion() { if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch (e) {} } }
+    function startSensors() {
       stopSensors(); g = null; ref = null; calib = []; lp = 0; phase = 0; ff = 0; peakArmed = true; maxAngle = 0;
       window.addEventListener("devicemotion", onMotion); listening = true;
     }
     function stopSensors() { if (listening) { window.removeEventListener("devicemotion", onMotion); listening = false; } }
+    const cancelPrep = () => { if (stopPrep) { stopPrep(); stopPrep = null; const go = $("[data-go]", el); if (go) go.textContent = goLabel(); } };
     function countdown(fn) {
-      clearInterval(restTimer); let c = 3; num.textContent = c; beep(520, 60); say("3");
-      const iv = setInterval(() => { c--; if (c > 0) { num.textContent = c; beep(520, 60); say(c); } else { clearInterval(iv); show(); beep(1040, 200); fn(); } }, 1000);
+      cancelPrep(); clearInterval(restTimer); clearTimeout(idleTimer); stopSensors();
+      const go = $("[data-go]", el); if (go) go.textContent = "Abbrechen";
+      sub.textContent = "Handy platzieren und Startposition einnehmen";
+      stopPrep = runPrep((c) => { num.textContent = c; }, () => { cancelPrep(); sub.textContent = ""; show(); fn(); });
     }
     // ---- Halten (Plank & Co.) ----
     function startHold() {
@@ -582,9 +602,10 @@
       restTimer = setInterval(() => {
         r--; num.textContent = fmtTime(Math.max(0, r));
         if (r === 10) { say("Noch 10 Sekunden"); beep(660, 80); }
+        if (r <= 5 && r > 0) { beep(520, 60); say(r); }
         if (r <= 0) {
-          clearInterval(restTimer); beep(1040, 300); vibrate([100, 80, 100]); say("Nächster Satz"); show();
-          if (mode !== "tap" && !ex.hold) countdown(startSensors);
+          clearInterval(restTimer); sub.textContent = ""; beep(1040, 300); vibrate([100, 80, 100]); say("Nächster Satz"); show();
+          if (mode !== "tap" && !ex.hold) startSensors(); // die letzten Sekunden der Pause waren schon der Vorlauf
           else if (ex.hold) { num.textContent = "0:00"; }
         }
       }, 1000);
@@ -596,12 +617,18 @@
     $("[data-minus]", el) && ($("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); show(); });
     $("[data-plus]", el) && ($("[data-plus]", el).onclick = () => { count++; show(); });
     $("[data-sens]", el) && ($("[data-sens]", el).oninput = (e) => { sens = Number(e.target.value); localStorage.setItem(sensKey, sens); });
-    $("[data-go]", el) && ($("[data-go]", el).onclick = () => countdown(() => { startSensors(); if (mode === "jump") { num.textContent = "Spring!"; say("Springen"); } }));
-    $("[data-save]", el).onclick = () => { if (ex.hold && running) return stopHold(false); saveSet(false); };
+    $("[data-go]", el) && ($("[data-go]", el).onclick = () => {
+      if (stopPrep) { cancelPrep(); sub.textContent = ""; if (ex.hold) num.textContent = "0:00"; else if (ex.test) num.textContent = "–"; else show(); try { speechSynthesis.cancel(); } catch (e) {} return; }
+      askMotion();
+      countdown(() => { startSensors(); if (mode === "jump") { num.textContent = "Spring!"; say("Springen"); } });
+    });
+    $("[data-prep]", el).onclick = (e) => { e.target.textContent = `Vorlauf ${nextPrep()} s`; const go = $("[data-go]", el); if (go && !stopPrep) go.textContent = goLabel(); };
+    $("[data-cam]", el) && ($("[data-cam]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); window.FIT.openCam(key); });
+    $("[data-save]", el).onclick = () => { if (ex.hold && running) return stopHold(false); cancelPrep(); saveSet(false); };
     $$("[data-pref]", el).forEach((b) => b.onclick = () => { const p = prefs(); p[b.dataset.pref] = !p[b.dataset.pref]; savePrefs(p); b.classList.toggle("on"); });
-    $("[data-rest]", el).onclick = (e) => { const opts = [45, 60, 90, 120, 180]; const p = prefs(); p.rest = opts[(opts.indexOf(p.rest) + 1) % opts.length]; savePrefs(p); e.target.textContent = `Pause ${p.rest}s`; };
+    $("[data-rest]", el).onclick = (e) => { const opts = [45, 60, 90, 120, 180]; const p = prefs(); p.rest = opts[(opts.indexOf(p.rest) + 1) % opts.length]; savePrefs(p); e.target.textContent = `Pause ${p.rest} s`; };
     $$("[data-m]", el).forEach((b) => b.onclick = () => { cleanup(); openTrainer(key, b.dataset.m, opts); });
-    function cleanup() { stopSensors(); clearInterval(holdTimer); clearInterval(restTimer); clearTimeout(idleTimer); try { speechSynthesis.cancel(); } catch (e) {} el.remove(); }
+    function cleanup() { stopPrep?.(); stopPrep = null; stopSensors(); clearInterval(holdTimer); clearInterval(restTimer); clearTimeout(idleTimer); try { speechSynthesis.cancel(); } catch (e) {} el.remove(); }
     $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); keepAwake(false); render(); };
     show();
   }
@@ -978,7 +1005,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, keepAwake, openTrainer, VIEWS, ROUTES, shell,
+    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

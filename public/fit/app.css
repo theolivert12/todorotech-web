@@ -434,3 +434,11 @@ dialog.drawer[open] { animation: drIn .25s var(--ease); } @keyframes drIn { from
 #vSeg, #sSeg, #hrb, .seg.scroll { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; gap: 6px; }
 #vSeg::-webkit-scrollbar, #sSeg::-webkit-scrollbar { display: none; } #vSeg button, #sSeg button, #hrb button { flex: none; }
 .lvl .card-head h3 { font-size: .95rem; }
+
+/* ---- Freunde einladen & Apple Health ---- */
+.invcode{font-family:var(--mono);font-size:1.35rem;font-weight:700;letter-spacing:.08em;text-align:center;padding:14px 8px;margin:10px 0;border:1.5px dashed var(--accent,#2f6bff);border-radius:12px;cursor:copy;user-select:all}
+code.tap{cursor:copy;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:6px;font-family:var(--mono);font-size:.78em;word-break:break-all}
+.steps-ios p{margin:12px 0 6px}
+.ios-fields .li{padding:8px 0}
+details.sub{margin-top:10px}
+details.sub>summary{cursor:pointer;color:var(--muted,#888)}

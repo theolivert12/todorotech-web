@@ -432,8 +432,8 @@
           <label class="li"><span>Wochenbericht (So 19:00)</span><input type="checkbox" id="nWeekly" ${cfg.weekly !== false ? "checked" : ""} style="width:auto"></label>
           <label class="li"><span>Wiegen (Mo morgens)</span><input type="checkbox" id="nWeigh" ${cfg.weigh ? "checked" : ""} style="width:auto"></label>
         </div>
-        <p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
-        <input readonly id="cronUrl" value="${esc(cron.url || "")}" style="margin-top:6px;font-family:var(--mono);font-size:.72rem"><span class="small">Letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}. Der Aufruf sichert außerdem täglich die Datenbank.</span></p>
+        ${cron.shared ? `<p class="small muted">Erinnerungen werden zentral vom Server verschickt – du musst nichts einrichten.</p>` : `<p class="hint"><b>Einmalig in Plesk einrichten</b>, damit Erinnerungen pünktlich kommen: Websites & Domains → <b>Geplante Aufgaben</b> → Aufgabe hinzufügen → „URL abrufen“ → diese Adresse eintragen → Ausführen: <b>Cron-Stil */5 * * * *</b>.<br>
+        <input readonly id="cronUrl" value="${esc(cron.url || "")}" style="margin-top:6px;font-family:var(--mono);font-size:.72rem"><span class="small">Letzter Lauf: ${cron.last ? new Date(cron.last).toLocaleString("de-DE") : "noch nie"}. Der Aufruf sichert außerdem täglich die Datenbank (für alle Konten).</span></p>`}
       </details>
       <details class="card"><summary><span class="sum-l"><span class="ico">${F.icon("steps")}</span><span><h3>Android-App (Health Connect)</h3><span class="small muted">${dev.active ? `verbunden${dev.last_sync ? " · zuletzt " + new Date(dev.last_sync).toLocaleString("de-DE") : ""}` : "nicht verbunden"}</span></span></span></summary>
         <p class="small muted">Die Begleit-App überträgt automatisch Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Blutdruck aus Health Connect.</p>
@@ -451,7 +451,7 @@
     ["#nMorning", "#nMorningT", "#nPlans", "#nWeekly", "#nWeigh"].forEach((s) => $(s, el).onchange = saveCfg);
     $("#pushOn", el) && ($("#pushOn", el).onclick = async () => { try { await enablePush(); await syncReminders(); toast("Benachrichtigungen aktiv ✓"); await api("push_test", {}); F.render(); } catch (e) { toast(e.message); } });
     $("#pushTest", el) && ($("#pushTest", el).onclick = async () => { const r = await api("push_test", {}); toast(r.results.every((c) => c >= 200 && c < 300) ? "Test gesendet ✓" : "Fehler: " + r.results.join(", ")); });
-    $("#cronUrl", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Adresse kopiert")); };
+    $("#cronUrl", el) && ($("#cronUrl", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Adresse kopiert")); });
     $("#devTok", el).onclick = async () => { if (dev.active && !confirm("Neuer Schlüssel – der alte funktioniert dann nicht mehr. Fortfahren?")) return; const r = await api("device_token", {});
       $("#devOut", el).innerHTML = `<p class="hint">Dein Zugangsschlüssel (wird nur jetzt angezeigt):<br><input readonly value="${esc(r.token)}" style="font-family:var(--mono);font-size:.78rem;margin-top:6px" id="tokF"></p>`;
       $("#tokF", el).onclick = (e) => { e.target.select(); navigator.clipboard?.writeText(e.target.value).then(() => toast("Kopiert – jetzt in der App einfügen")); }; };

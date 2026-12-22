@@ -118,10 +118,11 @@ function run_backup(): bool {
     global $DIR;
     date_default_timezone_set('Europe/Berlin');
     $bdir = $DIR . '/backups'; if (!is_dir($bdir)) @mkdir($bdir, 0700, true);
-    $file = $bdir . '/fit-' . date('Y-m-d') . '.sqlite';
+    $pre = uid() === 1 ? 'fit-' : 'u' . uid() . '-';
+    $file = $bdir . '/' . $pre . date('Y-m-d') . '.sqlite';
     $backup = false;
     if (!file_exists($file)) { db()->exec('VACUUM INTO ' . db()->quote($file)); $backup = true;
-        $all = glob($bdir . '/fit-*.sqlite'); sort($all); foreach (array_slice($all, 0, max(0, count($all) - 14)) as $old) @unlink($old); }
+        $all = glob($bdir . '/' . $pre . '*.sqlite'); sort($all); foreach (array_slice($all, 0, max(0, count($all) - 14)) as $old) @unlink($old); }
     return $backup;
 }
 /** Strava stündlich abgleichen (falls verbunden) und montags den Wochenbericht verschicken. */
@@ -348,7 +349,7 @@ function report_html(array $r): string {
         . '<p style="margin:24px 0 0"><a href="https://todorotech.de/fit/#verlauf" style="background:#E11D48;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none">In der App ansehen</a></p></div>';
 }
 function send_weekly_report(array $r): array {
-    $cfg = kv_get('report', ['push' => true, 'email' => 'info@todorotech.de']);
+    $cfg = kv_get('report', ['push' => true, 'email' => uid() === 1 ? 'info@todorotech.de' : '']);
     $res = [];
     if (!empty($cfg['push'])) $res['push'] = push_all(['title' => 'Dein Wochenbericht', 'body' => $r['short'], 'url' => '/fit/#verlauf', 'tag' => 'weekly']);
     if (!empty($cfg['email']) && filter_var($cfg['email'], FILTER_VALIDATE_EMAIL)) {
@@ -403,7 +404,7 @@ function ext_route(string $r): void {
         out(fetch_run_streams(40) + ['recomputed' => !empty(body()['recompute']) ? recompute_run_metrics() : 0]);
     case 'GET report':
         require_login();
-        $r = build_weekly_report($_GET['monday'] ?? null); $r['config'] = kv_get('report', ['push' => true, 'email' => 'info@todorotech.de']);
+        $r = build_weekly_report($_GET['monday'] ?? null); $r['config'] = kv_get('report', ['push' => true, 'email' => uid() === 1 ? 'info@todorotech.de' : '']);
         out($r);
     case 'POST report_test':
         require_login();
@@ -425,7 +426,7 @@ function ext_route(string $r): void {
     /* ---- Gerät (Android-App) ---- */
     case 'POST device_token':
         require_login();
-        $tok = 'fitdev_' . b64u(random_bytes(24));
+        $tok = 'fitdev_' . uid() . '_' . b64u(random_bytes(24));
         setting('device_token_hash', hash('sha256', $tok));
         setting('device_token_created', now());
         out(['token' => $tok]);
@@ -438,6 +439,36 @@ function ext_route(string $r): void {
         require_login();
         db()->exec("DELETE FROM settings WHERE k IN ('device_token_hash','device_token_created','device_last_sync')");
         out(['ok' => true]);
+
+    /* ---- Apple Health über iPhone-Kurzbefehle ---- */
+    case 'POST ingest':
+        if (!device_ok()) fail('Zugangsschlüssel ungültig.', 401);
+        $b = body(); if (!$b) { parse_str((string)file_get_contents('php://input'), $b); }
+        date_default_timezone_set('Europe/Berlin');
+        $num = function ($v, bool $int = false) {   // „8.123“, „7,5“, „52 bpm“ … robust einlesen
+            if ($v === null || $v === '') return null; if (is_array($v)) $v = end($v); if (is_numeric($v)) return $int ? (int)round((float)$v) : (float)$v;
+            $v = trim((string)$v); if ($int) { $d = preg_replace('/[^0-9]/', '', explode(',', $v)[0]); return $d === '' ? null : (int)$d; }
+            if (str_contains($v, ',') && str_contains($v, '.')) $v = str_replace('.', '', $v); $v = str_replace(',', '.', $v); $v = preg_replace('/[^0-9.\-]/', '', $v);
+            return is_numeric($v) ? (float)$v : null;
+        };
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($b['date'] ?? '')) ? $b['date'] : date('Y-m-d');
+        $items = []; $got = [];
+        $add = function ($k, $e) use (&$items, &$got, $date) { $items[] = $e + ['source' => 'apple', 'ext_id' => "ios:$k:$date", 'upsert' => true]; $got[] = $k; };
+        $ex = $num($b['exerciseMin'] ?? null); $kcal = $num($b['activeKcal'] ?? null); // nur als Zusatzinfo, damit Strava-Workouts nicht doppelt zählen
+        if (($v = $num($b['steps'] ?? null, true)) !== null && $v > 0) $add('steps', ['type' => 'steps', 'ts' => "{$date}T12:00:00", 'v1' => $v, 'meta' => array_filter(['exerciseMin' => $ex ? (int)round($ex) : null, 'kcal' => $kcal ? (int)round($kcal) : null])]);
+        $rhr = $num($b['restingHr'] ?? null); $hrv = $num($b['hrv'] ?? null);
+        if (($rhr && $rhr > 25 && $rhr < 140) || ($hrv && $hrv > 3)) $add('rest', ['type' => 'hr', 'ts' => "{$date}T06:30:00", 'v1' => $rhr ? (int)round($rhr) : null, 'meta' => array_filter(['context' => 'ruhe', 'rmssd' => $hrv ? (int)round($hrv) : null])]);
+        if (($v = $num($b['weight'] ?? null)) && $v > 25 && $v < 300) $add('weight', ['type' => 'weight', 'ts' => "{$date}T07:00:00", 'v1' => round($v, 1)]);
+        if (($v = $num($b['sleepH'] ?? null)) && $v > 0 && $v < 20) $add('sleep', ['type' => 'sleep', 'ts' => "{$date}T07:00:00", 'v1' => round($v, 1)]);
+        $sys = $num($b['bpSys'] ?? null); $dia = $num($b['bpDia'] ?? null);
+        if ($sys && $dia && $sys > 60 && $dia > 30) $add('bp', ['type' => 'bp', 'ts' => "{$date}T07:15:00", 'v1' => (int)round($sys), 'v2' => (int)round($dia)]);
+        if (!$items) fail('Keine gültigen Werte erhalten. Erwartet z. B. {"steps": 8123, "restingHr": 55}');
+        $r = insert_entries($items); setting('device_last_sync', now()); setting('ios_last', json_encode(['at' => now(), 'got' => $got]));
+        out(['ok' => true, 'saved' => $got, 'added' => $r['added'], 'updated' => $r['updated'] ?? 0]);
+
+    case 'GET ios_info':
+        require_login();
+        out(['last' => json_decode(setting('ios_last') ?? 'null', true), 'token' => (bool)setting('device_token_hash')]);
 
     /* ---- Push ---- */
     case 'GET push_key':
@@ -460,18 +491,24 @@ function ext_route(string $r): void {
     case 'GET cron_info':
         require_login();
         global $CFG;
-        $key = setting('cron_key') ?? setting('cron_key', b64u(random_bytes(18)));
+        $cur = uid(); use_user(1); $key = setting('cron_key') ?? setting('cron_key', b64u(random_bytes(18))); $lastC = setting('cron_last'); use_user($cur);
+        if (!is_admin()) out(['url' => null, 'shared' => true, 'last' => $lastC ? date('c', (int)$lastC) : null]);
         out(['url' => $CFG['base_url'] . 'api/?r=cron&key=' . $key, 'last' => setting('cron_last') ? date('c', (int)setting('cron_last')) : null]);
 
     case 'GET cron':
-        $key = setting('cron_key');
+        use_user(1); $key = setting('cron_key');
         if (!$key || !hash_equals($key, (string)($_GET['key'] ?? ''))) fail('Nicht erlaubt.', 403);
-        out(run_cron());
+        $res = [];
+        foreach (adb()->query('SELECT id, name FROM accounts ORDER BY id')->fetchAll() as $a) {
+            use_user((int)$a['id']);
+            try { $res[$a['name']] = run_cron(); } catch (Throwable $e) { $res[$a['name']] = ['error' => $e->getMessage()]; }
+        }
+        out(['users' => $res, 'time' => date('c')]);
 
     case 'GET backups':
         require_login();
         global $DIR;
-        $l = array_map(fn($f) => ['name' => basename($f), 'size' => filesize($f)], glob($DIR . '/backups/fit-*.sqlite') ?: []);
+        $l = array_map(fn($f) => ['name' => basename($f), 'size' => filesize($f)], glob($DIR . '/backups/' . (uid() === 1 ? 'fit-' : 'u' . uid() . '-') . '*.sqlite') ?: []);
         out(['backups' => array_reverse($l)]);
 
     /* ---- WebAuthn / Passkey ---- */
@@ -482,7 +519,7 @@ function ext_route(string $r): void {
         require_login();
         $_SESSION['wa_chal'] = b64u(random_bytes(32));
         out(['challenge' => $_SESSION['wa_chal'], 'rp' => ['id' => rp_id(), 'name' => 'Todorotech Fit'],
-             'user' => ['id' => b64u('fit-user-1'), 'name' => 'fit', 'displayName' => 'Todorotech Fit'],
+             'user' => ['id' => b64u('fit-user-' . uid()), 'name' => account()['name'] ?? 'fit', 'displayName' => 'Todorotech Fit · ' . (account()['name'] ?? '')],
              'exclude' => array_map(fn($c) => $c['id'], kv_get('webauthn_creds', []))]);
 
     case 'POST webauthn_reg':
@@ -502,16 +539,18 @@ function ext_route(string $r): void {
         $creds = kv_get('webauthn_creds', []);
         $creds[] = ['id' => b64u($credId), 'pem' => $pem, 'count' => unpack('N', substr($ad, 33, 4))[1], 'created' => now(), 'name' => mb_substr((string)($b['name'] ?? 'Gerät'), 0, 40)];
         kv_set('webauthn_creds', $creds);
+        adb()->prepare('INSERT OR REPLACE INTO passkeys(cred_id, uid) VALUES(?, ?)')->execute([$creds[count($creds) - 1]['id'], uid()]);
         unset($_SESSION['wa_chal']);
         out(['ok' => true]);
 
     case 'GET webauthn_login_options':
         $_SESSION['wa_chal'] = b64u(random_bytes(32));
-        out(['challenge' => $_SESSION['wa_chal'], 'rpId' => rp_id(), 'allow' => array_map(fn($c) => $c['id'], kv_get('webauthn_creds', []))]);
+        out(['challenge' => $_SESSION['wa_chal'], 'rpId' => rp_id(), 'allow' => adb()->query('SELECT cred_id FROM passkeys')->fetchAll(PDO::FETCH_COLUMN)]);
 
     case 'POST webauthn_login':
         if (too_many_attempts()) fail('Zu viele Versuche. Bitte 15 Minuten warten.', 429);
         $b = body();
+        $pk = adb()->prepare('SELECT uid FROM passkeys WHERE cred_id = ?'); $pk->execute([(string)($b['id'] ?? '')]); use_user((int)($pk->fetchColumn() ?: 1));
         $creds = kv_get('webauthn_creds', []);
         $idx = null; foreach ($creds as $i => $c) if ($c['id'] === ($b['id'] ?? '')) $idx = $i;
         $cdRaw = b64u_dec((string)($b['clientDataJSON'] ?? ''));
@@ -525,7 +564,7 @@ function ext_route(string $r): void {
         $cnt = unpack('N', substr($ad, 33, 4))[1];
         if ($cnt !== 0 && $cnt <= (int)$creds[$idx]['count']) fail('Passkey-Zähler ungültig.', 403);
         $creds[$idx]['count'] = $cnt; kv_set('webauthn_creds', $creds);
-        login_ok();
+        login_ok(uid());
         out(['ok' => true]);
 
     case 'GET webauthn_list':
@@ -536,6 +575,7 @@ function ext_route(string $r): void {
         require_login();
         $id = body()['id'] ?? '';
         kv_set('webauthn_creds', array_values(array_filter(kv_get('webauthn_creds', []), fn($c) => $c['id'] !== $id)));
+        adb()->prepare('DELETE FROM passkeys WHERE cred_id = ? AND uid = ?')->execute([$id, uid()]);
         out(['ok' => true]);
 
     default:

@@ -222,30 +222,43 @@
   /* ================= Anmeldung ================= */
   function renderAuth() {
     const setup = state.setup;
+    const inv = new URLSearchParams(location.search).get("invite") || state.inviteCode || "";
+    const reg = !setup && (state.authMode === "register" || (inv && state.authMode !== "login"));
+    const mode = setup ? "setup" : reg ? "register" : "login";
+    const T = { setup: ["Einrichtung", "Einmalig: Einrichtungscode eingeben und ein eigenes Passwort festlegen (mind. 12 Zeichen).", "Einrichten"],
+      register: ["Konto erstellen", "Mit deinem Einladungscode bekommst du einen eigenen, privaten Bereich. Deine Daten sieht niemand sonst.", "Konto erstellen"],
+      login: ["Anmelden", "Privater Bereich. Bitte mit Name und Passwort anmelden.", "Anmelden"] }[mode];
     app.innerHTML = `<div class="auth"><div class="card">
       <span class="wm">Todo<b>rotech</b> Fit</span>
-      <h1>${setup ? "Einrichtung" : "Anmelden"}</h1>
-      <p class="muted small">${setup ? "Einmalig: Einrichtungscode eingeben und ein eigenes Passwort festlegen (mind. 12 Zeichen)." : "Privater Bereich. Bitte mit deinem Passwort anmelden."}</p>
+      <h1>${T[0]}</h1>
+      <p class="muted small">${T[1]}</p>
       <form id="authForm" autocomplete="on">
         ${setup ? `<label>Einrichtungscode<input name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FIT-XXXX-XXXX-XXXX"></label>` : ""}
-        <input type="text" name="username" value="fit" autocomplete="username" hidden>
-        <label>Passwort<input name="password" type="password" required minlength="${setup ? 12 : 1}" autocomplete="${setup ? "new-password" : "current-password"}"></label>
-        ${setup ? `<label>Passwort wiederholen<input name="password2" type="password" required minlength="12" autocomplete="new-password"></label>` : ""}
+        ${reg ? `<label>Einladungscode<input name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FIT-XXXX-XXXX-XXXX" value="${esc(inv)}"></label>` : ""}
+        ${setup ? `<input type="text" name="name" value="oliver" autocomplete="username" hidden>` : `<label>Name<input name="name" ${reg ? "required" : ""} autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${reg ? "z. B. max" : "Name"}" value="${esc(reg ? "" : (localStorage.getItem("fitName") || ""))}"></label>`}
+        <label>Passwort<input name="password" type="password" required minlength="${mode === "login" ? 1 : 12}" autocomplete="${mode === "login" ? "current-password" : "new-password"}"></label>
+        ${mode !== "login" ? `<label>Passwort wiederholen<input name="password2" type="password" required minlength="12" autocomplete="new-password"></label>` : ""}
         <p class="err" id="authErr" hidden></p>
-        <button class="btn block">${setup ? "Einrichten" : "Anmelden"}</button>
-      </form>${setup ? "" : `<div data-hook="auth"></div>`}</div></div>`;
+        <button class="btn block">${T[2]}</button>
+      </form>
+      ${setup ? "" : `<p class="small muted center" style="margin-top:14px">${reg ? `Schon ein Konto? <a href="#" data-auth="login">Anmelden</a>` : `Einladung bekommen? <a href="#" data-auth="register">Konto erstellen</a>`}</p>`}
+      ${mode === "login" ? `<div data-hook="auth"></div>` : ""}</div></div>`;
     fillHooks();
+    app.querySelectorAll("[data-auth]").forEach((a) => a.onclick = (ev) => { ev.preventDefault(); state.authMode = a.dataset.auth; renderAuth(); });
     $("#authForm").onsubmit = async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target), err = $("#authErr");
       err.hidden = true;
       try {
-        if (setup) {
-          if (f.get("password") !== f.get("password2")) throw new Error("Die Passwörter stimmen nicht überein.");
-          await api("setup", { code: f.get("code"), password: f.get("password") });
-        } else await api("login", { password: f.get("password") });
-        state.logged = true; state.setup = false;
+        if (mode !== "login" && f.get("password") !== f.get("password2")) throw new Error("Die Passwörter stimmen nicht überein.");
+        if (mode === "setup") await api("setup", { code: f.get("code"), password: f.get("password") });
+        else if (mode === "register") await api("register", { code: f.get("code"), name: f.get("name"), password: f.get("password") });
+        else await api("login", { name: f.get("name"), password: f.get("password") });
+        if (f.get("name")) { try { localStorage.setItem("fitName", f.get("name")); } catch (e) {} }
+        if (inv) history.replaceState(null, "", location.pathname + location.hash);
+        state.logged = true; state.setup = false; state.authMode = null;
         await start();
+        if (mode === "register") { toast("Willkommen! Dein Konto ist eingerichtet.", "ok"); if (/iPhone|iPad/.test(navigator.userAgent)) location.hash = "#einstellungen"; }
       } catch (e) { err.textContent = e.message; err.hidden = false; }
     };
   }
@@ -263,7 +276,7 @@
     const h = new Date().getHours();
     const hello = h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
     app.innerHTML = shell(`
-      <section class="hello"><h1>${hello}, Oliver</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
+      <section class="hello"><h1>${hello}${state.me ? ", " + esc(state.me.charAt(0).toUpperCase() + state.me.slice(1)) : ""}</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <div data-hook="heute-hero"></div>
       <div data-hook="heute-mid"></div>
@@ -944,6 +957,7 @@
   window.addEventListener("online", flushQueue);
 
   async function start() {
+    try { const s = await api("status"); state.me = s.name; state.admin = s.admin; } catch (e) {}
     await flushQueue();
     await loadData();
     render();
@@ -959,7 +973,7 @@
   const boot = async () => {
     try {
       const s = await api("status");
-      state.setup = s.setup_needed; state.logged = s.logged_in;
+      state.setup = s.setup_needed; state.logged = s.logged_in; state.me = s.name; state.admin = s.admin;
       if (state.logged) await start(); else render();
     } catch (e) {
       app.innerHTML = `<div class="auth"><div class="card"><h1>Keine Verbindung</h1><p class="muted">${esc(e.message)}</p><p class="small muted">Wenn der Server erreichbar ist, aber diese Meldung bleibt: In Plesk prüfen, ob PHP für die Domain aktiviert ist.</p><button class="btn" onclick="location.reload()">Erneut versuchen</button></div></div>`;

@@ -26,7 +26,8 @@
     ["Teilen", [
       ["📤", "Mein Tag teilen", "#heute", () => F.share?.day()], ["📤", "Meine Woche teilen", null, () => F.share?.week()],
       ["📤", "Letzten Lauf teilen", null, async () => { const r = E().find(F.isRun); if (!r) return F.toast("Noch kein Lauf"); const d = await F.api("run&ext=" + encodeURIComponent(r.ext_id || "")).catch(() => ({})); F.share?.run(r, d.m); }]]],
-    ["App", [["⚙️", "Einstellungen, Ziele & Coach", "#einstellungen"], ["🎯", "Ziele & Trainingspläne", "#ziele"]]],
+    ["App", [["⚙️", "Einstellungen, Ziele & Coach", "#einstellungen"], ["🎯", "Ziele & Trainingspläne", "#ziele"],
+      ["⌚", "Apple Health / iPhone", "#einstellungen", openCard("c-ios")], ["👥", "Freunde einladen", "#einstellungen", openCard("c-invite"), "admin"]]],
   ];
   function buildDrawer() {
     drawer = document.createElement("dialog"); drawer.className = "drawer";
@@ -39,8 +40,8 @@
     drawer.innerHTML = `<nav class="dr">
       <div class="dr-head"><span class="wm">Todo<b>rotech</b> Fit</span><button class="x" data-x aria-label="Menü schließen">✕</button></div>
       ${xp ? `<a class="dr-lvl" href="#erfolge" data-i="lvl"><span class="lvl-badge">${xp.n}</span><span><b>Level ${xp.n} · ${esc(xp.name)}</b><span class="bar"><i style="width:${(xp.cur / xp.need) * 100}%"></i></span><span class="s">${fmt(xp.cur)} / ${fmt(xp.need)} XP</span></span></a>` : ""}
-      ${MENU.map(([g, items], gi) => `<div class="dr-g"><span class="dr-gt">${g}</span>${items.map(([ic, l, h], ii) => `<button class="dr-i" data-i="${gi}:${ii}"><span class="ic">${ic}</span>${esc(l)}</button>`).join("")}</div>`).join("")}
-      <button class="dr-i muted" data-logout><span class="ic">↩</span>Abmelden</button>
+      ${MENU.map(([g, items], gi) => `<div class="dr-g"><span class="dr-gt">${g}</span>${items.map(([ic, l, h, fn, only], ii) => only === "admin" && !F.state.admin ? "" : `<button class="dr-i" data-i="${gi}:${ii}"><span class="ic">${ic}</span>${esc(l)}</button>`).join("")}</div>`).join("")}
+      <button class="dr-i muted" data-logout><span class="ic">↩</span>Abmelden${F.state.me ? ` <span class="s" style="margin-left:auto">${esc(F.state.me)}</span>` : ""}</button>
     </nav>`;
     $("[data-x]", drawer).onclick = () => drawer.close();
     $$("[data-i]", drawer).forEach((b) => b.onclick = (ev) => {

@@ -457,3 +457,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 * **Kopf & Erholung**: Abend-Check-in `#q/mood` (Typ `mood`), Atemübung `#atem`, Analyse → „Kopf“ mit Zusammenhängen.
 * **XP/Level, Monats-Challenges, Abzeichen** (`#erfolge`), **Jahresrückblick** (`#rueckblick/<Jahr>`).
 * **Laufplan** (`#lauf`): Wettkampfziel → Wochenplan (max. +8 %/Woche, jede 4. Woche Entlastung, Tapering), Tempi, Prognose.
+
+### 12.α Mehrere Nutzer, Einladungen, Apple Health
+- Jede Person hat eine eigene SQLite-Datei (`fit-data/fit.sqlite` = Oliver, `fit-data/users/u<ID>.sqlite` = weitere). Konten, Einladungen und Passkey-Zuordnung in `fit-data/accounts.sqlite`. Bestehende Daten wurden automatisch als Konto „oliver“ (Admin) übernommen.
+- Einladen: Einstellungen → „Freunde einladen“ → Code erzeugen (7 Tage gültig, einmalig). Link `https://todorotech.de/fit/?invite=CODE` öffnet direkt die Registrierung.
+- Apple Health: iPhone-Kurzbefehl schickt JSON an `POST /fit/api/?r=ingest` (Header `X-Fit: 1`, `X-Fit-Token`). Felder: steps, restingHr, hrv, sleepH, weight, bpSys, bpDia, exerciseMin, activeKcal, optional date. Werte pro Tag werden überschrieben. Anleitung in der App.
+- Geplante Aufgabe (Cron) läuft für alle Konten; die URL sieht nur der Admin.

@@ -1,6 +1,6 @@
 <?php
 /*
- * Todorotech Fit – private Fitness-API (ein Benutzer)
+ * Todorotech Fit – private Fitness-API (mehrere Nutzer, je eine eigene Datenbank)
  * PHP 8 + SQLite. Die Datenbank liegt AUSSERHALB des öffentlichen Webordners.
  *
  * Aufruf:  /fit/api/?r=<route>
@@ -32,12 +32,46 @@ function data_dir(array $CFG): string {
 
 $DIR = data_dir($CFG);
 
-/* ---------- Datenbank ---------- */
-function db(): PDO {
-    static $pdo = null;
+/* ---------- Datenbank ----------
+ * Jede Person hat eine eigene SQLite-Datei (Nutzer 1 = bisherige fit.sqlite, weitere unter users/u<ID>.sqlite).
+ * Konten, Einladungen und Passkey-Zuordnung liegen in accounts.sqlite. */
+$UID = 1;
+function use_user(int $uid): void { $GLOBALS['UID'] = $uid; }
+function uid(): int { return (int)($GLOBALS['UID'] ?? 1); }
+function user_db_file(int $uid): string {
     global $DIR;
-    if ($pdo) return $pdo;
-    $pdo = new PDO('sqlite:' . $DIR . '/fit.sqlite', null, null, [
+    if ($uid === 1) return $DIR . '/fit.sqlite';
+    if (!is_dir($DIR . '/users')) @mkdir($DIR . '/users', 0700, true);
+    return $DIR . "/users/u$uid.sqlite";
+}
+function adb(): PDO {
+    static $a = null; global $DIR;
+    if ($a) return $a;
+    $a = new PDO('sqlite:' . $DIR . '/accounts.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $a->exec("PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, pw_hash TEXT NOT NULL, admin INTEGER DEFAULT 0, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT NOT NULL UNIQUE, note TEXT, created TEXT NOT NULL, expires TEXT NOT NULL, used_by INTEGER, used_at TEXT);
+      CREATE TABLE IF NOT EXISTS passkeys (cred_id TEXT PRIMARY KEY, uid INTEGER NOT NULL);");
+    // Übernahme der bisherigen Einzelnutzer-Installation als Nutzer 1 (Admin)
+    if (!(int)$a->query('SELECT COUNT(*) FROM accounts')->fetchColumn()) {
+        $prev = uid(); use_user(1);
+        $old = db()->query('SELECT pw_hash, created FROM user WHERE id = 1')->fetch();
+        if ($old) {
+            $a->prepare('INSERT INTO accounts(id, name, pw_hash, admin, created) VALUES(1, ?, ?, 1, ?)')->execute(['oliver', $old['pw_hash'], $old['created']]);
+            $creds = json_decode(setting('kv:webauthn_creds') ?? '[]', true) ?: [];
+            foreach ($creds as $c) $a->prepare('INSERT OR IGNORE INTO passkeys(cred_id, uid) VALUES(?, 1)')->execute([$c['id']]);
+        }
+        use_user($prev);
+    }
+    return $a;
+}
+function account(?int $id = null): ?array { $s = adb()->prepare('SELECT id, name, admin, created FROM accounts WHERE id = ?'); $s->execute([$id ?? uid()]); return $s->fetch() ?: null; }
+function is_admin(): bool { return (bool)(account()['admin'] ?? false); }
+function db(): PDO {
+    static $pool = [];
+    $uid = uid();
+    if (isset($pool[$uid])) return $pool[$uid];
+    $pdo = new PDO('sqlite:' . user_db_file($uid), null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
@@ -58,6 +92,7 @@ function db(): PDO {
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS attempts (ip TEXT, ts INTEGER);
     ");
+    $pool[$uid] = $pdo;
     return $pdo;
 }
 function setting(string $k, ?string $v = null): ?string {
@@ -80,6 +115,7 @@ ini_set('session.use_strict_mode', '1');
 session_name('fitsid');
 session_set_cookie_params(['lifetime' => 60 * 60 * 24 * 30, 'path' => '/fit/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
 session_start();
+if (!empty($_SESSION['uid'])) use_user((int)$_SESSION['uid']);
 
 $route = $_GET['r'] ?? 'status';
 $method = $_SERVER['REQUEST_METHOD'];
@@ -93,26 +129,34 @@ function body(): array {
     $j = json_decode($raw, true);
     return is_array($j) ? $j : [];
 }
-function has_user(): bool { return (bool)db()->query('SELECT COUNT(*) FROM user')->fetchColumn(); }
+function has_user(): bool { return (bool)adb()->query('SELECT COUNT(*) FROM accounts')->fetchColumn(); }
 function logged_in(): bool { return !empty($_SESSION['uid']); }
 // Zugang für die Android-Begleit-App (nur zum Hochladen von Einträgen)
 function device_ok(): bool {
     $t = (string)($_SERVER['HTTP_X_FIT_TOKEN'] ?? '');
-    $h = setting('device_token_hash');
-    return $t !== '' && $h && hash_equals($h, hash('sha256', $t));
+    if ($t === '') return false;
+    $cands = [1]; // Schlüssel ohne Nutzer-ID (ältere Android-App) gehören Nutzer 1
+    if (preg_match('/^fitdev_(\d+)_/', $t, $m) && account((int)$m[1])) array_unshift($cands, (int)$m[1]);
+    foreach (array_unique($cands) as $u) {
+        use_user($u); $h = setting('device_token_hash');
+        if ($h && hash_equals($h, hash('sha256', $t))) return true;
+    }
+    return false;
 }
 function require_login(): void { if (!logged_in()) fail('Bitte anmelden.', 401); }
 function client_ip(): string { return $_SERVER['REMOTE_ADDR'] ?? '0'; }
 function too_many_attempts(): bool {
-    $s = db()->prepare('SELECT COUNT(*) FROM attempts WHERE ip = ? AND ts > ?');
+    $s = adb_attempts()->prepare('SELECT COUNT(*) FROM attempts WHERE ip = ? AND ts > ?');
     $s->execute([client_ip(), time() - 900]);
     return $s->fetchColumn() >= 8;
 }
+function adb_attempts(): PDO { adb()->exec('CREATE TABLE IF NOT EXISTS attempts (ip TEXT, ts INTEGER)'); return adb(); }
 function note_attempt(): void {
-    db()->prepare('INSERT INTO attempts(ip, ts) VALUES(?, ?)')->execute([client_ip(), time()]);
-    db()->prepare('DELETE FROM attempts WHERE ts < ?')->execute([time() - 86400]);
+    adb_attempts()->prepare('INSERT INTO attempts(ip, ts) VALUES(?, ?)')->execute([client_ip(), time()]);
+    adb()->prepare('DELETE FROM attempts WHERE ts < ?')->execute([time() - 86400]);
 }
-function login_ok(): void { session_regenerate_id(true); $_SESSION['uid'] = 1; }
+function login_ok(int $uid = 1): void { session_regenerate_id(true); $_SESSION['uid'] = $uid; use_user($uid); }
+function valid_name(string $n): bool { return (bool)preg_match('/^[\p{L}\p{N} ._-]{2,30}$/u', $n); }
 
 /* ---------- Einträge ---------- */
 const TYPES = ['pushups', 'strength', 'hold', 'test', 'bp', 'hr', 'weight', 'steps', 'activity', 'sleep', 'supp', 'mood', 'lab'];
@@ -214,7 +258,9 @@ function strava_token(): string {
 switch ("$method $route") {
 
 case 'GET status':
-    out(['setup_needed' => !has_user(), 'logged_in' => logged_in(), 'php' => PHP_VERSION]);
+    $acc = logged_in() ? account() : null;
+    if (logged_in() && !$acc) { $_SESSION = []; session_destroy(); }
+    out(['setup_needed' => !has_user(), 'logged_in' => (bool)$acc, 'name' => $acc['name'] ?? null, 'admin' => (bool)($acc['admin'] ?? false), 'php' => PHP_VERSION]);
 
 case 'POST setup':
     if (has_user()) fail('Die App ist bereits eingerichtet.', 409);
@@ -224,16 +270,20 @@ case 'POST setup':
     if (!password_verify(strtoupper(trim((string)($b['code'] ?? ''))), $CFG['setup_code_hash'])) { note_attempt(); fail('Einrichtungscode ist falsch.', 403); }
     $pw = (string)($b['password'] ?? '');
     if (mb_strlen($pw) < 12) fail('Das Passwort muss mindestens 12 Zeichen haben.');
-    db()->prepare('INSERT INTO user(id, pw_hash, created) VALUES(1, ?, ?)')->execute([password_hash($pw, PASSWORD_DEFAULT), now()]);
-    login_ok();
+    use_user(1); $h = password_hash($pw, PASSWORD_DEFAULT);
+    db()->prepare('INSERT OR REPLACE INTO user(id, pw_hash, created) VALUES(1, ?, ?)')->execute([$h, now()]);
+    adb()->prepare('INSERT OR REPLACE INTO accounts(id, name, pw_hash, admin, created) VALUES(1, ?, ?, 1, ?)')->execute([trim((string)($b['name'] ?? '')) ?: 'oliver', $h, now()]);
+    login_ok(1);
     out(['ok' => true]);
 
 case 'POST login':
     if (too_many_attempts()) fail('Zu viele Versuche. Bitte 15 Minuten warten.', 429);
-    $hash = db()->query('SELECT pw_hash FROM user WHERE id = 1')->fetchColumn();
-    if (!$hash || !password_verify((string)(body()['password'] ?? ''), $hash)) { note_attempt(); usleep(400000); fail('Passwort ist falsch.', 403); }
-    login_ok();
-    out(['ok' => true]);
+    $b = body(); $name = trim((string)($b['name'] ?? ''));
+    $st = $name !== '' ? adb()->prepare('SELECT id, pw_hash FROM accounts WHERE name = ?') : adb()->prepare('SELECT id, pw_hash FROM accounts WHERE id = 1');
+    $st->execute($name !== '' ? [$name] : []); $acc = $st->fetch();
+    if (!$acc || !password_verify((string)($b['password'] ?? ''), $acc['pw_hash'])) { note_attempt(); usleep(400000); fail('Name oder Passwort ist falsch.', 403); }
+    login_ok((int)$acc['id']);
+    out(['ok' => true, 'name' => account()['name']]);
 
 case 'POST logout':
     $_SESSION = []; session_destroy();
@@ -242,11 +292,55 @@ case 'POST logout':
 case 'POST password':
     require_login();
     $b = body();
-    $hash = db()->query('SELECT pw_hash FROM user WHERE id = 1')->fetchColumn();
+    $hash = adb()->query('SELECT pw_hash FROM accounts WHERE id = ' . uid())->fetchColumn();
     if (!password_verify((string)($b['old'] ?? ''), $hash)) fail('Altes Passwort ist falsch.', 403);
     if (mb_strlen((string)($b['new'] ?? '')) < 12) fail('Das neue Passwort muss mindestens 12 Zeichen haben.');
-    db()->prepare('UPDATE user SET pw_hash = ? WHERE id = 1')->execute([password_hash((string)$b['new'], PASSWORD_DEFAULT)]);
+    $h = password_hash((string)$b['new'], PASSWORD_DEFAULT);
+    adb()->prepare('UPDATE accounts SET pw_hash = ? WHERE id = ?')->execute([$h, uid()]);
+    if (uid() === 1) db()->prepare('UPDATE user SET pw_hash = ? WHERE id = 1')->execute([$h]);
     out(['ok' => true]);
+
+/* ---------- Einladungen & Registrierung ---------- */
+case 'POST invite':
+    require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
+    $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $code = 'FIT';
+    for ($g = 0; $g < 3; $g++) { $code .= '-'; for ($i = 0; $i < 4; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)]; }
+    $exp = gmdate('c', time() + 7 * 86400);
+    adb()->prepare('INSERT INTO invites(code_hash, note, created, expires) VALUES(?,?,?,?)')->execute([hash('sha256', $code), mb_substr(trim((string)(body()['note'] ?? '')), 0, 40), now(), $exp]);
+    out(['code' => $code, 'expires' => $exp, 'link' => $CFG['base_url'] . '?invite=' . $code]);
+
+case 'GET invites':
+    require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
+    out(['invites' => adb()->query('SELECT i.id, i.note, i.created, i.expires, i.used_at, a.name AS used_by FROM invites i LEFT JOIN accounts a ON a.id = i.used_by ORDER BY i.id DESC LIMIT 20')->fetchAll(),
+         'accounts' => adb()->query('SELECT id, name, admin, created FROM accounts ORDER BY id')->fetchAll()]);
+
+case 'POST invite_delete':
+    require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
+    adb()->prepare('DELETE FROM invites WHERE id = ? AND used_by IS NULL')->execute([(int)(body()['id'] ?? 0)]);
+    out(['ok' => true]);
+
+case 'POST account_delete':
+    require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
+    $id = (int)(body()['id'] ?? 0); if ($id <= 1 || $id === uid()) fail('Dieses Konto kann nicht gelöscht werden.');
+    adb()->prepare('DELETE FROM accounts WHERE id = ?')->execute([$id]); adb()->prepare('DELETE FROM passkeys WHERE uid = ?')->execute([$id]);
+    foreach ([user_db_file($id), user_db_file($id) . '-wal', user_db_file($id) . '-shm'] as $f) if (is_file($f)) @unlink($f);
+    out(['ok' => true]);
+
+case 'POST register':
+    if (too_many_attempts()) fail('Zu viele Versuche. Bitte 15 Minuten warten.', 429);
+    $b = body(); $code = strtoupper(preg_replace('/\s+/', '', (string)($b['code'] ?? ''))); $name = trim((string)($b['name'] ?? '')); $pw = (string)($b['password'] ?? '');
+    $st = adb()->prepare('SELECT id, expires, used_by FROM invites WHERE code_hash = ?'); $st->execute([hash('sha256', $code)]); $inv = $st->fetch();
+    if (!$inv) { note_attempt(); fail('Einladungscode ist ungültig.', 403); }
+    if ($inv['used_by']) fail('Dieser Einladungscode wurde schon benutzt.', 409);
+    if ($inv['expires'] < now()) fail('Der Einladungscode ist abgelaufen.', 410);
+    if (!valid_name($name)) fail('Name: 2–30 Zeichen (Buchstaben, Zahlen, Leerzeichen, . _ -).');
+    if (mb_strlen($pw) < 12) fail('Das Passwort muss mindestens 12 Zeichen haben.');
+    $ex = adb()->prepare('SELECT 1 FROM accounts WHERE name = ?'); $ex->execute([$name]); if ($ex->fetchColumn()) fail('Dieser Name ist schon vergeben.', 409);
+    adb()->prepare('INSERT INTO accounts(name, pw_hash, admin, created) VALUES(?,?,0,?)')->execute([$name, password_hash($pw, PASSWORD_DEFAULT), now()]);
+    $nid = (int)adb()->lastInsertId();
+    adb()->prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE id = ?')->execute([$nid, now(), $inv['id']]);
+    login_ok($nid); db(); // legt die eigene Datenbank an
+    out(['ok' => true, 'name' => $name]);
 
 case 'GET entries':
     require_login();

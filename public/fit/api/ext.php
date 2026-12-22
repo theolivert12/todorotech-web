@@ -504,13 +504,61 @@ function ext_route(string $r): void {
         $b = body(); if (!$b) { parse_str((string)file_get_contents('php://input'), $b); }
         date_default_timezone_set('Europe/Berlin');
         $num = function ($v, bool $int = false) {   // „8.123“, „7,5“, „52 bpm“ … robust einlesen
-            if ($v === null || $v === '') return null; if (is_array($v)) $v = end($v); if (is_numeric($v)) return $int ? (int)round((float)$v) : (float)$v;
+            if ($v === null || $v === '') return null; if (is_array($v)) $v = end($v);
+            if ($int && is_string($v) && preg_match('/^\s*\d{1,3}([.\s]\d{3})+\s*$/', $v)) return (int)preg_replace('/\D/', '', $v); // „5.432“ = 5432 Schritte
+            if (is_numeric($v)) return $int ? (int)round((float)$v) : (float)$v;
             $v = trim((string)$v); if ($int) { $d = preg_replace('/[^0-9]/', '', explode(',', $v)[0]); return $d === '' ? null : (int)$d; }
             if (str_contains($v, ',') && str_contains($v, '.')) $v = str_replace('.', '', $v); $v = str_replace(',', '.', $v); $v = preg_replace('/[^0-9.\-]/', '', $v);
             return is_numeric($v) ? (float)$v : null;
         };
-        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($b['date'] ?? '')) ? $b['date'] : date('Y-m-d');
-        $items = []; $got = [];
+        // Eingang 1: App „Health Auto Export“ ({"data":{"metrics":[…],"workouts":[…]}}) – Eingang 2: einfacher Kurzbefehl (flaches JSON)
+        $days = []; $workouts = [];
+        if (isset($b['data']) && is_array($b['data'])) {
+            $acc = [];
+            $dkey = fn($d) => substr((string)$d, 0, 10);
+            foreach (($b['data']['metrics'] ?? []) as $m) {
+                $n = strtolower((string)($m['name'] ?? '')); $u = strtolower((string)($m['units'] ?? ''));
+                foreach (($m['data'] ?? []) as $p) {
+                    $q = is_numeric($p['qty'] ?? null) ? (float)$p['qty'] : null; $d = $dkey($p['date'] ?? '');
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) continue;
+                    if ($n === 'step_count' && $q !== null) $acc[$d]['steps'][] = $q;
+                    elseif ($n === 'resting_heart_rate' && $q) $acc[$d]['rhr'][] = $q;
+                    elseif (str_starts_with($n, 'heart_rate_variability') && $q) $acc[$d]['hrv'][] = $q;
+                    elseif (in_array($n, ['weight_body_mass', 'body_mass', 'weight'], true) && $q) $acc[$d]['w'][] = str_contains($u, 'lb') ? $q * 0.45359 : $q;
+                    elseif ($n === 'active_energy' && $q !== null) $acc[$d]['kcal'][] = str_contains($u, 'kj') ? $q / 4.184 : $q;
+                    elseif ($n === 'apple_exercise_time' && $q !== null) $acc[$d]['ex'][] = $q;
+                    elseif ($n === 'blood_pressure' && !empty($p['systolic'])) { $acc[$d]['sys'][] = (float)$p['systolic']; $acc[$d]['dia'][] = (float)($p['diastolic'] ?? 0); }
+                    elseif ($n === 'sleep_analysis') {
+                        if (isset($p['totalSleep']) || isset($p['asleep'])) { // zusammengefasst: Nacht zählt zum Aufwach-Tag
+                            $h = (float)($p['totalSleep'] ?? 0) ?: ((float)($p['asleep'] ?? 0) + (float)($p['core'] ?? 0) + (float)($p['deep'] ?? 0) + (float)($p['rem'] ?? 0));
+                            $dd = $dkey($p['sleepEnd'] ?? $p['inBedEnd'] ?? $p['date'] ?? ''); if ($h > 0 && $dd) $acc[$dd]['sleep'][] = $h;
+                        } elseif ($q && in_array(strtolower((string)($p['value'] ?? '')), ['asleep', 'core', 'deep', 'rem'], true)) {
+                            $dd = $dkey($p['endDate'] ?? $p['end'] ?? $p['date'] ?? ''); if ($dd) $acc[$dd]['sleepSum'][] = $q;
+                        }
+                    }
+                }
+            }
+            $avg = fn($a) => $a ? array_sum($a) / count($a) : null;
+            foreach ($acc as $d => $v) $days[$d] = ['steps' => isset($v['steps']) ? array_sum($v['steps']) : null, 'restingHr' => $avg($v['rhr'] ?? []), 'hrv' => $avg($v['hrv'] ?? []),
+                'weight' => isset($v['w']) ? end($v['w']) : null, 'sleepH' => isset($v['sleep']) ? max($v['sleep']) : (isset($v['sleepSum']) ? array_sum($v['sleepSum']) : null),
+                'bpSys' => $avg($v['sys'] ?? []), 'bpDia' => $avg($v['dia'] ?? []), 'exerciseMin' => isset($v['ex']) ? array_sum($v['ex']) : null, 'activeKcal' => isset($v['kcal']) ? array_sum($v['kcal']) : null];
+            // Workouts nur, wenn kein Strava verbunden ist (sonst doppelt)
+            if (!setting('strava_token')) foreach (array_slice($b['data']['workouts'] ?? [], 0, 200) as $w) {
+                $st = strtotime((string)($w['start'] ?? '')); if (!$st) continue;
+                $dur = is_numeric($w['duration'] ?? null) ? (float)$w['duration'] : max(0, strtotime((string)($w['end'] ?? '')) - $st);
+                $dist = $w['distance'] ?? null; $km = is_array($dist) ? (float)($dist['qty'] ?? 0) * (str_contains(strtolower((string)($dist['units'] ?? 'km')), 'mi') ? 1.60934 : (str_contains(strtolower((string)($dist['units'] ?? '')), 'm') && !str_contains(strtolower((string)$dist['units']), 'km') ? 0.001 : 1)) : (float)$dist;
+                $hr = $w['avgHeartRate']['qty'] ?? $w['heartRate']['avg']['qty'] ?? null;
+                $nm = (string)($w['name'] ?? 'Workout'); $sport = preg_match('/lauf|run/i', $nm) ? 'Run' : (preg_match('/rad|cycl|bike/i', $nm) ? 'Ride' : (preg_match('/geh|walk|wander|hik/i', $nm) ? 'Walk' : 'Workout'));
+                $workouts[] = ['type' => 'activity', 'ts' => date('Y-m-d\TH:i:sP', $st), 'v1' => round($km, 2), 'v2' => round($dur / 60), 'v3' => $hr ? (int)round($hr) : null, 'note' => $nm,
+                    'meta' => ['sport' => $sport, 'apple' => true], 'source' => 'apple', 'ext_id' => 'ios:wo:' . $st, 'upsert' => true];
+            }
+        } else {
+            $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($b['date'] ?? '')) ? $b['date'] : date('Y-m-d');
+            $days[$date] = $b;
+        }
+        ksort($days); $days = array_slice($days, -90, null, true);
+        $items = $workouts; $got = [];
+        foreach ($days as $date => $b) {
         $add = function ($k, $e) use (&$items, &$got, $date) { $items[] = $e + ['source' => 'apple', 'ext_id' => "ios:$k:$date", 'upsert' => true]; $got[] = $k; };
         $ex = $num($b['exerciseMin'] ?? null); $kcal = $num($b['activeKcal'] ?? null); // nur als Zusatzinfo, damit Strava-Workouts nicht doppelt zählen
         if (($v = $num($b['steps'] ?? null, true)) !== null && $v > 0) $add('steps', ['type' => 'steps', 'ts' => "{$date}T12:00:00", 'v1' => $v, 'meta' => array_filter(['exerciseMin' => $ex ? (int)round($ex) : null, 'kcal' => $kcal ? (int)round($kcal) : null])]);
@@ -520,13 +568,21 @@ function ext_route(string $r): void {
         if (($v = $num($b['sleepH'] ?? null)) && $v > 0 && $v < 20) $add('sleep', ['type' => 'sleep', 'ts' => "{$date}T07:00:00", 'v1' => round($v, 1)]);
         $sys = $num($b['bpSys'] ?? null); $dia = $num($b['bpDia'] ?? null);
         if ($sys && $dia && $sys > 60 && $dia > 30) $add('bp', ['type' => 'bp', 'ts' => "{$date}T07:15:00", 'v1' => (int)round($sys), 'v2' => (int)round($dia)]);
-        if (!$items) fail('Keine gültigen Werte erhalten. Erwartet z. B. {"steps": 8123, "restingHr": 55}');
-        $r = insert_entries($items); setting('device_last_sync', now()); setting('ios_last', json_encode(['at' => now(), 'got' => $got]));
+        }
+        $got = array_values(array_unique($got)); if ($workouts) $got[] = count($workouts) . ' Workouts';
+        if (!$items) out(['ok' => true, 'saved' => [], 'added' => 0, 'note' => 'Keine neuen Werte (z. B. noch keine Daten für heute).']);
+        $r = insert_entries($items); setting('device_last_sync', now()); setting('ios_last', json_encode(['at' => now(), 'got' => $got, 'days' => count($days)]));
         out(['ok' => true, 'saved' => $got, 'added' => $r['added'], 'updated' => $r['updated'] ?? 0]);
 
     case 'GET ios_info':
         require_login();
-        out(['last' => json_decode(setting('ios_last') ?? 'null', true), 'token' => (bool)setting('device_token_hash')]);
+        out(['last' => json_decode(setting('ios_last') ?? 'null', true), 'token' => (bool)setting('ios_token_hash')]);
+
+    case 'POST ios_token': // eigener Schlüssel fürs iPhone, damit die Android-App ihren behält
+        require_login();
+        global $CFG; $tok = 'fitios_' . uid() . '_' . b64u(random_bytes(18));
+        setting('ios_token_hash', hash('sha256', $tok));
+        out(['token' => $tok, 'url' => $CFG['base_url'] . 'api/?r=ingest&t=' . $tok]);
 
     /* ---- Push ---- */
     case 'GET push_key':

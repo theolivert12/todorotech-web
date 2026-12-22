@@ -124,7 +124,9 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // Schutz gegen Cross-Site-Requests: Schreibende Aufrufe brauchen einen eigenen Header
 // (Ausnahme: Strava-Rückleitung, die per GET von Strava kommt).
-if ($method !== 'GET' && ($_SERVER['HTTP_X_FIT'] ?? '') !== '1') fail('Ungültige Anfrage.', 403);
+// (Ausnahme: Datenimport vom iPhone mit persönlichem Schlüssel – dort schützt der Schlüssel.)
+$ingestTok = $route === 'ingest' && (!empty($_GET['t']) || !empty($_SERVER['HTTP_X_FIT_TOKEN']) || !empty($_SERVER['HTTP_AUTHORIZATION']));
+if ($method !== 'GET' && ($_SERVER['HTTP_X_FIT'] ?? '') !== '1' && !$ingestTok) fail('Ungültige Anfrage.', 403);
 
 function body(): array {
     $raw = file_get_contents('php://input') ?: '';
@@ -136,12 +138,14 @@ function logged_in(): bool { return !empty($_SESSION['uid']); }
 // Zugang für die Android-Begleit-App (nur zum Hochladen von Einträgen)
 function device_ok(): bool {
     $t = (string)($_SERVER['HTTP_X_FIT_TOKEN'] ?? '');
+    if ($t === '' && !empty($_GET['t'])) $t = (string)$_GET['t'];
+    if ($t === '' && preg_match('/^Bearer\s+(\S+)/i', (string)($_SERVER['HTTP_AUTHORIZATION'] ?? ''), $m)) $t = $m[1];
     if ($t === '') return false;
     $cands = [1]; // Schlüssel ohne Nutzer-ID (ältere Android-App) gehören Nutzer 1
-    if (preg_match('/^fitdev_(\d+)_/', $t, $m) && account((int)$m[1])) array_unshift($cands, (int)$m[1]);
+    if (preg_match('/^fit(?:dev|ios)_(\d+)_/', $t, $m) && account((int)$m[1])) array_unshift($cands, (int)$m[1]);
     foreach (array_unique($cands) as $u) {
-        use_user($u); $h = setting('device_token_hash');
-        if ($h && hash_equals($h, hash('sha256', $t))) return true;
+        use_user($u);
+        foreach (['device_token_hash', 'ios_token_hash'] as $k) { $h = setting($k); if ($h && hash_equals($h, hash('sha256', $t))) return true; }
     }
     return false;
 }

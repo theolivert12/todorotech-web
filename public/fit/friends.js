@@ -2,11 +2,10 @@
 (() => {
   const F = window.FIT; if (!F) return;
   const { api, esc, toast } = F;
-  const $ = (s, r = document) => r.querySelector(s);
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const copy = (txt, msg = "Kopiert") => { navigator.clipboard?.writeText(txt).then(() => toast(msg, "ok")).catch(() => {}); };
   const dt = (s) => s ? new Date(s).toLocaleDateString("de-DE", { day: "numeric", month: "short" }) : "";
-  const API = location.origin + "/fit/api/?r=ingest";
 
   /* ---------- Freunde einladen ---------- */
   F.hook("mehr", async (el) => {
@@ -47,43 +46,44 @@
     let info = { last: null, token: false };
     try { info = await api("ios_info"); } catch (e) {}
     const last = info.last;
-    const sub = last ? `zuletzt ${new Date(last.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${last.got.length} Werte` : "noch nicht verbunden";
-    const fields = [["steps", "Schritte", "Schritte", "Summe, heute"], ["restingHr", "Ruhepuls", "Ruheherzfrequenz", "Durchschnitt, heute"], ["hrv", "HRV", "Herzfrequenzvariabilität", "Durchschnitt, heute"],
-      ["sleepH", "Schlaf (Stunden)", "Schlafanalyse", "Dauer, letzte Nacht – optional"], ["weight", "Gewicht", "Gewicht", "letzter Wert – optional"],
-      ["exerciseMin", "Trainingsminuten", "Trainingsminuten", "Summe, heute – optional"], ["activeKcal", "Aktive Kalorien", "Aktive Energie", "Summe, heute – optional"],
-      ["bpSys", "Blutdruck oben", "Blutdruck systolisch", "optional"], ["bpDia", "Blutdruck unten", "Blutdruck diastolisch", "optional"]];
+    const sub = last ? `✓ verbunden · zuletzt ${new Date(last.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "noch nicht verbunden";
+    let mode = "app";
     el.insertAdjacentHTML(isIOS ? "afterbegin" : "beforeend", `<details class="card" id="c-ios" ${isIOS && !last ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Apple Health / Apple Watch</h3><span class="small muted">${sub}</span></span></span></summary>
-      <p class="small muted">Apple erlaubt Web-Apps keinen direkten Zugriff auf Health. Die Lösung ist ein <b>Kurzbefehl</b> auf dem iPhone, der einmal am Tag die Werte deiner Apple Watch hierher schickt – automatisch, ohne zusätzliche App. Läufe und Workouts kommen am besten über <b>Strava</b> (Apple Watch → Strava → hier).</p>
-      <div class="steps-ios">
-        <p><b>1 · Zugangsschlüssel</b><br><span class="small muted">Erzeuge deinen persönlichen Schlüssel. Er ist wie ein Passwort – nicht weitergeben.</span></p>
-        <div class="btns"><button class="btn small" id="iosTok">${info.token ? "Neuen Schlüssel erzeugen" : "Schlüssel erzeugen"}</button></div><div id="iosTokOut"></div>
-        <p><b>2 · Kurzbefehl anlegen</b><br><span class="small muted">App <b>Kurzbefehle</b> öffnen → <b>+</b> → Name „Fit Sync“. Dann diese Aktionen hinzufügen:</span></p>
-        <ol class="small muted" style="padding-left:18px;margin:0 0 6px">
-          <li>Für jeden Wert die Aktion <b>„Health-Samples suchen“</b> (bzw. „Gesundheitsdaten suchen“): Typ wählen, <i>Startdatum ist heute</i>, gruppiert nach <i>Tag</i>, Ergebnis wie unten. Mindestens Schritte und Ruhepuls.</li>
-          <li>Aktion <b>„Inhalte von URL abrufen“</b>:<br>URL: <code class="tap" data-copy="${esc(API)}">${esc(API)}</code> (antippen = kopieren)<br>Methode: <b>POST</b> · Anfragetext: <b>JSON</b></li>
-          <li>Unter <b>Header</b> zwei Einträge: <code>X-Fit</code> = <code>1</code> und <code>X-Fit-Token</code> = dein Schlüssel aus Schritt 1.</li>
-          <li>Unter <b>JSON</b> für jeden gesuchten Wert ein Feld (Typ <i>Zahl</i>) mit genau diesem Namen anlegen und die passende Variable einsetzen:</li>
-        </ol>
-        <div class="list ios-fields">${fields.map(([k, l, h, how]) => `<div class="li"><span><code class="tap" data-copy="${k}">${k}</code> <span class="t">${l}</span><br><span class="s">Health: „${h}“ · ${how}</span></span></div>`).join("")}</div>
-        <p><b>3 · Testen</b><br><span class="small muted">Kurzbefehl einmal antippen. Beim ersten Mal fragt das iPhone nach Health-Zugriff → erlauben. Danach erscheint hier „zuletzt …“.</span></p>
-        <p><b>4 · Automatisch jeden Tag</b><br><span class="small muted">Kurzbefehle → <b>Automation</b> → <b>+</b> → <b>Tageszeit</b> (z. B. 21:30, täglich) → „Sofort ausführen“ → Kurzbefehl „Fit Sync“ wählen. Gern eine zweite um 8:00 für Schlaf und Ruhepuls.</span></p>
-        <p class="small muted">Tipp: Werte vom selben Tag werden überschrieben, nicht doppelt gezählt – der Kurzbefehl darf also beliebig oft laufen.</p>
+      <div class="ios-step"><span class="ios-n">1</span><div><b>Deinen persönlichen Link holen</b>
+        <div class="btns" style="margin-top:8px"><button class="btn small" id="iosTok">${info.token ? "Neuen Link erzeugen" : "Link erzeugen"}</button></div><div id="iosOut"></div>
+        <p class="small muted" style="margin:6px 0 0">Der Link ist wie ein Passwort – nicht weitergeben.</p></div></div>
+      <div class="seg" id="iosSeg" style="margin:14px 0 6px"><button data-mode="app" class="on">Einfach (App)</button><button data-mode="sc">Kostenlos (Kurzbefehl)</button></div>
+      <div id="iosApp">
+        <div class="ios-step"><span class="ios-n">2</span><div><b>App laden:</b> <a href="https://apps.apple.com/app/id1115567069" target="_blank" rel="noopener">„Health Auto Export“</a> installieren, öffnen, Health-Zugriff erlauben (alles an).</div></div>
+        <div class="ios-step"><span class="ios-n">3</span><div><b>Automations</b> (unten) → <b>+</b> → Typ <b>REST API</b> → bei <b>URL</b> deinen Link einfügen.</div></div>
+        <div class="ios-step"><span class="ios-n">4</span><div><b>Health Metrics</b> auswählen: Schritte, Ruhepuls, Herzfrequenzvariabilität, Schlafanalyse, Gewicht${"\u00A0"}– <b>Export Format: JSON</b>, <b>Summarize Data: an</b>, Zeitraum <b>Tag</b>.</div></div>
+        <div class="ios-step"><span class="ios-n">5</span><div>Automation <b>einschalten</b> und einmal <b>„Manual Export“</b> antippen. Fertig – hier steht dann „✓ verbunden“.</div></div>
+        <p class="small muted" style="margin:8px 0 0">Automatische Übertragung braucht dort das Premium-Abo (7 Tage gratis testbar). Läufe kommen weiter über Strava${"\u00A0"}– ohne Strava übernimmt die App auch Workouts.</p>
       </div>
-      <details class="sub"><summary class="small">Für Profis: so sieht die Übertragung aus</summary><pre class="small" style="white-space:pre-wrap;font-family:var(--mono);font-size:.72rem">POST ${esc(API)}
-X-Fit: 1
-X-Fit-Token: fitdev_…
-{"date":"2026-12-22","steps":9432,"restingHr":54,"hrv":61,"sleepH":7.4}</pre></details>
-      ${isIOS ? `<p class="small muted" style="margin-top:8px"><b>iPhone-Hinweise:</b> Bewegungssensoren fragen beim ersten Training nach Erlaubnis; Bluetooth-Brustgurte funktionieren in Safari nicht (Apple-Einschränkung) – nutze stattdessen die Apple Watch. Benachrichtigungen gibt es, wenn die App über „Zum Home-Bildschirm“ installiert ist (iOS 16.4+).</p>` : ""}
+      <div id="iosSc" hidden>
+        <div class="ios-step"><span class="ios-n">2</span><div>App <b>Kurzbefehle</b> → <b>+</b>. Aktion <b>„Health-Samples suchen“</b>: Typ <b>Schritte</b>, Startdatum <b>heute</b>, gruppieren nach <b>Tag</b>. Das Gleiche noch einmal mit <b>Ruheherzfrequenz</b>.</div></div>
+        <div class="ios-step"><span class="ios-n">3</span><div>Aktion <b>„Inhalte von URL abrufen“</b>: URL = dein Link · Methode <b>POST</b> · Anfragetext <b>JSON</b> · Felder <code class="tap" data-copy="steps">steps</code> und <code class="tap" data-copy="restingHr">restingHr</code> (Typ Zahl) mit den beiden Ergebnissen.</div></div>
+        <div class="ios-step"><span class="ios-n">4</span><div>Einmal <b>▶︎ ausführen</b> (Health erlauben). Dann <b>Automation</b> → <b>Tageszeit</b> 21:30 → <b>Sofort ausführen</b>.</div></div>
+        <p class="small muted" style="margin:8px 0 0">Optional weitere Felder: <code>hrv</code>, <code>sleepH</code>, <code>weight</code>.</p>
+      </div>
+      <div class="btns" style="margin-top:12px"><button class="btn ghost small" id="iosChk">Verbindung prüfen</button></div>
+      ${isIOS ? `<p class="small muted" style="margin-top:8px">iPhone-Hinweise: Bluetooth-Brustgurte gehen in Safari nicht (Apple-Einschränkung) – nimm die Apple Watch. Benachrichtigungen gibt es nur, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert ist.</p>` : ""}
     </details>`);
     const card = $("#c-ios", el);
+    $$("#iosSeg button", card).forEach((b) => b.onclick = () => { mode = b.dataset.mode; $$("#iosSeg button", card).forEach((x) => x.classList.toggle("on", x === b)); $("#iosApp", card).hidden = mode !== "app"; $("#iosSc", card).hidden = mode !== "sc"; });
     card.querySelectorAll("[data-copy]").forEach((c) => c.onclick = () => copy(c.dataset.copy));
     $("#iosTok", card).onclick = async () => {
-      if (info.token && !confirm("Neuer Schlüssel – ein bereits eingerichteter Kurzbefehl bzw. die Android-App braucht dann den neuen. Fortfahren?")) return;
+      if (info.token && !confirm("Neuer Link – der alte funktioniert dann nicht mehr. Fortfahren?")) return;
       try {
-        const r = await api("device_token", {}); info.token = true;
-        $("#iosTokOut", card).innerHTML = `<p class="hint">Dein Schlüssel (wird nur jetzt angezeigt – antippen zum Kopieren):<br><input readonly value="${esc(r.token)}" style="font-family:var(--mono);font-size:.74rem;margin-top:6px" id="iosTokF"></p>`;
-        $("#iosTokF", card).onclick = (e) => { e.target.select(); copy(e.target.value, "Schlüssel kopiert – jetzt im Kurzbefehl einfügen"); };
+        const r = await api("ios_token", {}); info.token = true;
+        $("#iosOut", card).innerHTML = `<div class="hint" style="margin-top:8px"><input readonly value="${esc(r.url)}" id="iosUrl" style="font-family:var(--mono);font-size:.7rem">
+          <div class="btns" style="margin-top:8px"><button class="btn small" id="iosCopy">Link kopieren</button>${navigator.share ? `<button class="btn ghost small" id="iosShare">Teilen…</button>` : ""}</div></div>`;
+        $("#iosCopy", card).onclick = () => copy(r.url, "Link kopiert – jetzt in der App einfügen");
+        $("#iosUrl", card).onclick = (e) => e.target.select();
+        $("#iosShare", card) && ($("#iosShare", card).onclick = () => navigator.share({ text: r.url }).catch(() => {}));
       } catch (e) { toast(e.message, "err"); }
     };
+    $("#iosChk", card).onclick = async () => { const i = await api("ios_info").catch(() => ({}));
+      toast(i.last ? `✓ Verbunden – zuletzt ${new Date(i.last.at).toLocaleString("de-DE")} (${(i.last.got || []).join(", ")})` : "Noch keine Daten angekommen. Schritt 5 (Manual Export) schon gemacht?", i.last ? "ok" : "err"); };
   });
 })();

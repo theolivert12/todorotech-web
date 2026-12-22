@@ -479,3 +479,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Bedarf: Mifflin-St Jeor × Aktivitätsfaktor (automatisch aus Trainingsminuten/Schritten der letzten 14 Tage oder manuell). Defizit max. 25 %, Untergrenze ≥ 1,1 × Grundumsatz bzw. 1500/1200 kcal. Makros nach Methode.
 - Tagesplan mit Uhrzeiten, kcal/Eiweiß je Mahlzeit, Zusammensetzungsregel und täglich wechselnden Ideen; passt sich einem aktiven Fastenfenster an. Abhaken = `meal`-Eintrag.
 - Push-Erinnerung je Mahlzeit (`nutrition_messages`), nur wenn noch nicht eingetragen; Karte „nächste Mahlzeit“ auf Heute.
+
+### 12.ε Apple Health einfacher
+- Eigener iPhone-Schlüssel (`ios_token`, getrennt vom Android-Schlüssel); persönlicher Link `api/?r=ingest&t=…` – keine Header nötig.
+- `ingest` versteht zusätzlich das JSON der App „Health Auto Export“ (data.metrics/workouts): Schritte, Ruhepuls, HRV, Gewicht, Schlaf, Blutdruck, aktive Energie, Trainingsminuten, bis 90 Tage pro Aufruf; Workouts nur ohne Strava.

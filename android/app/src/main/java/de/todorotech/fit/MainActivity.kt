@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                 append(if (p.getString("token", "").isNullOrBlank()) "○ Kein Zugangsschlüssel\n" else "● Zugangsschlüssel gespeichert\n")
                 append(if (sdk == HealthConnectClient.SDK_AVAILABLE) "● Health Connect verfügbar\n" else "○ Health Connect nicht verfügbar\n")
                 append("${if (read > 0) "●" else "○"} Berechtigungen: $read von ${HealthSync.READ.size} Datenarten\n")
+                if (read in 1 until HealthSync.READ.size) append("⚠ Neue Datenart verfügbar – bitte „1. Berechtigungen erteilen“ antippen\n")
                 append(if (HealthSync.BACKGROUND in granted) "● Automatischer Abgleich im Hintergrund (alle 4 h)\n" else "○ Hintergrund-Abgleich nicht erlaubt – Sync beim Öffnen\n")
                 append(if (last > 0) "Zuletzt: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}" else "Noch nicht synchronisiert")
             }

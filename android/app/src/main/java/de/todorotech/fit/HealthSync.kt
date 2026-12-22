@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
@@ -41,6 +42,7 @@ object HealthSync {
         HealthPermission.getReadPermission(StepsRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(BloodPressureRecord::class),
@@ -121,6 +123,17 @@ object HealthSync {
             if (ms != null) meta.put("rmssd", ms.roundToInt())
             add(o.put("meta", meta), if (ms != null) "Ruhepuls/HRV" else "Ruhepuls")
         }
+        // Einzelmessungen (z. B. Google Fit mit Kamera/Finger): kurze Puls-Aufzeichnungen bis 10 Min.
+        // Vor 11 Uhr gelten sie als Ruhepuls, später als normale Pulsmessung.
+        if (has(HeartRateRecord::class)) readAll(c, HeartRateRecord::class, range)
+            .filter { !it.startTime.isBefore(fromI) && it.samples.isNotEmpty() && Duration.between(it.startTime, it.endTime).toMinutes() <= 10 }
+            .forEach {
+                val bpm = it.samples.map { s -> s.beatsPerMinute }.average().roundToInt()
+                val local = it.startTime.atZone(z)
+                val ctx = if (local.hour < 11) "ruhe" else "messung"
+                add(JSONObject().put("type", "hr").put("ts", iso(it.startTime, z)).put("v1", bpm).put("ext_id", "hc:hr:${it.metadata.id}")
+                    .put("meta", JSONObject().put("context", ctx).put("app", it.metadata.dataOrigin.packageName)), "Pulsmessung")
+            }
         // Gewicht
         if (has(WeightRecord::class)) readAll(c, WeightRecord::class, range).filter { !it.time.isBefore(fromI) }.forEach {
             add(JSONObject().put("type", "weight").put("ts", iso(it.time, z)).put("v1", r1(it.weight.inKilograms)).put("ext_id", "hc:w:${it.metadata.id}"), "Gewicht")
@@ -152,7 +165,7 @@ object HealthSync {
         val pm = ctx.packageManager
         fun appName(pkg: String) = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
         val types: List<Pair<String, KClass<out Record>>> = listOf(
-            "Schritte" to StepsRecord::class, "Schlaf" to SleepSessionRecord::class, "Ruhepuls" to RestingHeartRateRecord::class,
+            "Schritte" to StepsRecord::class, "Schlaf" to SleepSessionRecord::class, "Ruhepuls" to RestingHeartRateRecord::class, "Puls (Messungen)" to HeartRateRecord::class,
             "HRV" to HeartRateVariabilityRmssdRecord::class, "Gewicht" to WeightRecord::class, "Blutdruck" to BloodPressureRecord::class)
         val sb = StringBuilder("Health Connect, letzte 30 Tage:\n")
         var total = 0

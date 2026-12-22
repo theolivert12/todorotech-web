@@ -473,3 +473,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.γ Verletzungen, Tagesspruch
 - `injury.js`, Route `#verletzung`: Beschwerden mit Körperregion, Seite, Beginn, Schmerzverlauf (0–10 pro Tag), „Wieder fit“. Speicher `injuries`. Pausierte Bereiche (Liegestütze, Oberkörper, Beine, Rumpf, Laufen, Komplettpause) blenden Ziele aus (Kraft-Ring gilt als erfüllt), stoppen Liegestütz-Erinnerungen des Coaches, pausieren den Laufplan auf „Heute“ und markieren betroffene Übungen im Kraft-Logger.
 - `quotes.js`: täglicher Spruch oben auf „Heute“ (antippen = nächster). Nutzer mit „seven“ im Namen bekommen eine eigene, freche Sammlung.
+
+### 12.δ Ernährungsplan (`nutrition.js`, Route `#ernaehrung`)
+- Methoden: Moderates Defizit, Low Carb, High Protein (Recomp), Mediterran, Ausdauer & Laufen, Muskelaufbau (Lean Bulk).
+- Bedarf: Mifflin-St Jeor × Aktivitätsfaktor (automatisch aus Trainingsminuten/Schritten der letzten 14 Tage oder manuell). Defizit max. 25 %, Untergrenze ≥ 1,1 × Grundumsatz bzw. 1500/1200 kcal. Makros nach Methode.
+- Tagesplan mit Uhrzeiten, kcal/Eiweiß je Mahlzeit, Zusammensetzungsregel und täglich wechselnden Ideen; passt sich einem aktiven Fastenfenster an. Abhaken = `meal`-Eintrag.
+- Push-Erinnerung je Mahlzeit (`nutrition_messages`), nur wenn noch nicht eingetragen; Karte „nächste Mahlzeit“ auf Heute.

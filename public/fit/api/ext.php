@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -111,6 +111,7 @@ function run_cron(): array {
     }
     $due2 = fn($hm) => ($at = strtotime(date('Y-m-d') . ' ' . $hm)) > $last && $at <= $now;
     foreach (fasting_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
+    foreach (nutrition_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -233,6 +234,23 @@ function recompute_run_metrics(): int {
 }
 
 /* ---------------- Coach ---------------- */
+/** Ernährungsplan: Erinnerung zu jeder geplanten Mahlzeit – nur, wenn sie noch nicht eingetragen ist. */
+function nutrition_messages(callable $due): array {
+    $n = kv_get('nutrition', []) ?: [];
+    if (empty($n['active']) || empty($n['remind'])) return [];
+    $out = []; $day = (int)date('z');
+    $q = db()->prepare("SELECT meta FROM entries WHERE type = 'meal' AND substr(ts,1,10) = ?"); $q->execute([date('Y-m-d')]);
+    $done = array_map(fn($r) => (json_decode($r['meta'] ?? 'null', true) ?: [])['kind'] ?? '', $q->fetchAll());
+    foreach (($n['meals'] ?? []) as $m) {
+        if (empty($m['time']) || !$due($m['time']) || in_array($m['kind'] ?? '', $done, true)) continue;
+        $ideas = $m['ideas'] ?? []; $idea = $ideas ? $ideas[$day % count($ideas)] : '';
+        $out[] = ['title' => '🍽️ ' . ($m['label'] ?? 'Mahlzeit') . (isset($m['kcal']) ? ' · ~' . (int)$m['kcal'] . ' kcal' : ''),
+            'body' => trim(($idea ? "Idee: $idea. " : '') . ($m['rule'] ?? '')), 'url' => '/fit/#ernaehrung', 'tag' => 'nutri-' . ($m['kind'] ?? 'x'),
+            'actions' => [['action' => 'meal:' . ($m['kind'] ?? 'snack'), 'title' => '✓ Gegessen'], ['action' => 'open', 'title' => 'Plan öffnen']]];
+    }
+    return $out;
+}
+
 /** Fasten: Erinnerungen zum Essensfenster (öffnet, schließt bald, Fastenzeit beginnt, 5:2-Fastentag). */
 function fasting_messages(callable $due): array {
     $f = kv_get('fasting', []) ?: [];

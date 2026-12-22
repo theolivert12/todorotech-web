@@ -112,7 +112,8 @@
     });
     E().filter((e) => e.type === "strength").forEach((e) => { const d = dayKey(e.ts); load.set(d, (load.get(d) || 0) + 3 * (e.v3 || 1)); });
     if (!load.size) return null;
-    const first = [...load.keys()].sort()[0], from = first > addDays(today(), -365) ? first : addDays(today(), -365);
+    const yearAgo = addDays(today(), -365), firstRecent = [...load.keys()].filter((d) => d >= yearAgo).sort()[0] || yearAgo, first = [...load.keys()].sort()[0];
+    const from = addDays(firstRecent, -7) > yearAgo ? addDays(firstRecent, -7) : yearAgo;
     let ctl = 0, atl = 0; const out = [];
     for (let d = addDays(from, -60) < first ? first : addDays(from, -60), i = 0; d <= today() && i < 900; d = addDays(d, 1), i++) {
       const l = load.get(d) || 0; ctl += (l - ctl) / 42; atl += (l - atl) / 7; if (d >= from) out.push([tsNum(d), ctl, atl, ctl - atl]);

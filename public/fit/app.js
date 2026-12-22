@@ -169,7 +169,7 @@
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]).concat(target != null ? [target] : []);
     let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
     let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * 0.12 || Math.abs(y1) * 0.1 || 1; y0 -= pad; y1 += pad;
-    if (series.every((s) => s.zero)) y0 = Math.min(0, y0);
+    if (series.some((s) => s.zero || s.bars)) y0 = Math.min(0, y0); // Balken immer ab 0
     if (y0 < 0 && Math.min(...ys) >= 0) y0 = 0; // keine negativen Achsenwerte bei nur positiven Daten
     if (yMin != null) y0 = yMin; if (yMax != null) y1 = yMax;
     const X = (x) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r), Y = (y) => H - P.b - ((y - y0) / (y1 - y0)) * (H - P.t - P.b);

@@ -46,8 +46,8 @@
     const el = document.createElement("div"); el.className = "counter cam";
     el.innerHTML = `<div><div class="card-head"><h2>${esc(X.name)} · Kamera</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
         <p class="small muted" data-tip>${esc(X.tip)}</p></div>
-      <div class="camwrap"><video playsinline muted></video><canvas></canvas><div class="camnum" data-num>0</div><div class="camfb" data-fb>Kamera wird gestartet …</div></div>
-      <div class="btns"><span class="mono muted" data-lbl style="flex:1"></span><button class="btn ghost" data-minus>−1</button><button class="btn" data-save>Satz speichern</button></div>`;
+      <div class="camwrap mirror"><video playsinline muted autoplay></video><canvas></canvas><div class="camnum" data-num>0</div><button class="camflip" data-flip aria-label="Kamera wechseln">🔄</button><div class="camfb" data-fb>Kamera wird gestartet …</div></div>
+      <div class="btns"><span class="mono muted" data-lbl style="flex:1"></span><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn" data-save>Satz speichern</button></div>`;
     document.body.appendChild(el); F.keepAwake(true);
     const video = $("video", el), canvas = $("canvas", el), ctx = canvas.getContext("2d"), num = $("[data-num]", el), fb = $("[data-fb]", el), lbl = $("[data-lbl]", el);
     let stream = null, pose = null, stop = false, count = 0, phase = X.upFirst ? "up" : "up", frames = [], issues = 0, lastFb = "", lastFbT = 0, lastRepT = 0, repTimes = [];
@@ -55,6 +55,9 @@
     const close = () => { stop = true; try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {} try { pose?.close(); } catch (e) {} F.keepAwake(false); el.remove(); F.render(); };
     $("[data-close]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
     $("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); num.textContent = count; };
+    const plus = () => { count++; num.textContent = count; beep(); vibrate(25); };
+    $("[data-plus]", el).onclick = plus;
+    let facing = localStorage.getItem("fit_cam") || "user", gotResult = false, manual = false;
     $("[data-save]", el).onclick = async () => {
       if (!count) return toast("Noch keine Wiederholung erkannt");
       const avg = repTimes.length ? Math.round((repTimes.reduce((a, b) => a + b, 0) / repTimes.length) * 10) / 10 : null;
@@ -62,22 +65,35 @@
         : { type: "strength", ts: isoLocal(), v1: count, v3: 1, note: F.EX[X.key].name, source: "camera", meta: { ex: X.key, mode: "camera", form_issues: issues, rep_s: avg } };
       try { await addEntries([e]); toast(`${count} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${count} gespeichert`); count = 0; issues = 0; repTimes = []; num.textContent = 0; } catch (err) { toast(err.message); }
     };
+    const wrap = $(".camwrap", el);
+    async function startStream() {
+      try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      video.srcObject = stream;
+      await new Promise((res) => { if (video.readyState >= 1) res(); else video.onloadedmetadata = res; });
+      await video.play().catch(() => {});
+      canvas.width = video.videoWidth || 640; canvas.height = video.videoHeight || 480;
+      wrap.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+      wrap.classList.toggle("mirror", facing === "user");
+    }
+    $("[data-flip]", el).onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { localStorage.setItem("fit_cam", facing); } catch (e) {} try { await startStream(); } catch (e) { feedback("Kamera konnte nicht gewechselt werden", false); } };
+    // Fallback: Antippen des Bildes zählt eine Wiederholung, falls die Erkennung nicht startet
+    wrap.onclick = (ev) => { if (manual && !ev.target.closest("button")) plus(); };
     try {
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error("Dieser Browser unterstützt keinen Kamerazugriff"), { name: "NoCam" });
+      await startStream();
+      fb.textContent = "Kamera läuft – Körpererkennung wird geladen …";
       await loadLib();
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-      video.srcObject = stream; await video.play();
-      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       pose = new window.Pose({ locateFile: (f) => `vendor/pose/${f}` });
-      pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: true });
+      pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: false });
       pose.onResults((r) => {
-        ctx.save(); ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(r.image, 0, 0, canvas.width, canvas.height);
+        if (!gotResult) { gotResult = true; feedback("Bereit – loslegen", false); }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         const lm = r.poseLandmarks;
-        if (!lm) { feedback("Ganzen Körper ins Bild bringen", false); ctx.restore(); return; }
-        ctx.strokeStyle = "#FB3B63"; ctx.lineWidth = 4; ctx.fillStyle = "#F1F5F9";
+        if (!lm) { feedback("Ganzen Körper ins Bild bringen", false); return; }
+        ctx.strokeStyle = "#FB3B63"; ctx.lineWidth = 5; ctx.fillStyle = "#F1F5F9";
         BONES.forEach(([a, b]) => { if (lm[a].visibility > 0.4 && lm[b].visibility > 0.4) { ctx.beginPath(); ctx.moveTo(lm[a].x * canvas.width, lm[a].y * canvas.height); ctx.lineTo(lm[b].x * canvas.width, lm[b].y * canvas.height); ctx.stroke(); } });
-        [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach((i) => { if (lm[i].visibility > 0.4) { ctx.beginPath(); ctx.arc(lm[i].x * canvas.width, lm[i].y * canvas.height, 5, 0, 7); ctx.fill(); } });
-        ctx.restore();
+        [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach((i) => { if (lm[i].visibility > 0.4) { ctx.beginPath(); ctx.arc(lm[i].x * canvas.width, lm[i].y * canvas.height, 6, 0, 7); ctx.fill(); } });
         const m = X.measure(lm); lbl.textContent = X.label(m);
         if (phase === "up") { if (X.down(m)) { phase = "down"; frames = [m]; feedback("", false); } }
         else {
@@ -93,11 +109,21 @@
           }
         }
       });
-      fb.textContent = "Bereit – loslegen";
-      const loop = async () => { if (stop) return; if (video.readyState >= 2) { try { await pose.send({ image: video }); } catch (e) {} } requestAnimationFrame(loop); };
+      await pose.initialize?.();
+      let busy = false, fails = 0;
+      const loop = async () => {
+        if (stop) return;
+        if (video.readyState >= 2 && !busy) { busy = true; try { await pose.send({ image: video }); fails = 0; } catch (e) { fails++; if (fails === 30) { manual = true; feedback("Körpererkennung läuft auf diesem Gerät nicht – tippe nach jeder Wiederholung aufs Bild oder auf +1", false); } } busy = false; }
+        requestAnimationFrame(loop);
+      };
       loop();
+      setTimeout(() => { if (!gotResult && !stop) { manual = true; feedback("Körpererkennung braucht länger … Du kannst schon per Antippen oder +1 zählen.", false); } }, 12000);
     } catch (e) {
-      fb.textContent = e.name === "NotAllowedError" ? "Kamerazugriff wurde nicht erlaubt" : "Kamera/Erkennung nicht verfügbar: " + e.message;
+      manual = true;
+      fb.textContent = e.name === "NotAllowedError" ? "Kamerazugriff wurde nicht erlaubt – in den Chrome-Einstellungen für todorotech.de die Kamera erlauben"
+        : e.name === "NotReadableError" ? "Kamera wird gerade von einer anderen App benutzt – diese schließen und erneut öffnen"
+        : e.name === "NotFoundError" || e.name === "OverconstrainedError" ? "Keine passende Kamera gefunden – 🔄 zum Wechseln antippen"
+        : (video.srcObject ? "Körpererkennung konnte nicht starten (" + e.message + ") – zählen per Antippen oder +1" : "Kamera nicht verfügbar: " + e.message);
     }
   }
 

@@ -46,7 +46,7 @@
     root.innerHTML = `<div class="small muted" style="padding:8px">Lade…</div>`;
     let d; try { d = await load(); } catch (e) { root.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
     const live = d.events.filter((e) => e.state !== "done"), done = d.events.filter((e) => e.state === "done");
-    root.innerHTML = `<p class="small muted" style="margin:0 0 12px">Miss dich mit den anderen. Gezählt wird automatisch${"\u00A0"}– Liegestütze nur, wenn sie mit dem Kamera-Zähler oder dem Bewegungssensor gemessen wurden.</p>
+    root.innerHTML = `<p class="small muted" style="margin:0 0 12px">Miss dich mit den anderen. Gezählt wird automatisch${"\u00A0"}– Liegestütze zählen, wenn sie mit dem Kamera- oder Sensor-Zähler aufgenommen wurden.</p>
       ${createForm()}
       ${live.length ? `<h3 class="sec">Laufend & geplant</h3>${live.map(card).join("")}` : `<div class="card muted small">Noch kein Wettbewerb. Leg oben den ersten an.</div>`}
       ${done.length ? `<h3 class="sec">Beendet</h3>${done.map(card).join("")}` : ""}`;
@@ -84,7 +84,7 @@
         ${navigator.share ? `<button class="btn ghost" id="evShare">Teilen</button>` : ""}
         ${e.mine || F.state.admin ? `<button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
       </div>
-      <p class="small muted">${e.metric === "pushups" ? "<b>Es zählen nur gemessene Liegestütze:</b> Kamera-Zähler oder Bewegungssensor. Von Hand eingetragene Sätze (Schnell-Erfassen, Kraft-Logger, Tippen) und nachträgliches +1 zählen hier nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
+      <p class="small muted">${e.metric === "pushups" ? "<b>Es zählen alle Liegestütze aus dem Kamera- oder Sensor-Zähler</b> – egal ob hier oder normal über Eintragen gestartet. Nur von Hand eingetippte Sätze (Schnell-Erfassen, Kraft-Logger) zählen nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
     $$("[data-go]", root).forEach((b) => b.onclick = () => { const id = b.dataset.go === "cam" ? "c-cam" : "c-train"; F.state.openCard = b.dataset.go === "train" ? "train" : null; location.hash = "#erfassen";
       let n = 0; const t = setInterval(() => { const d = document.getElementById(id); if (d || ++n > 20) { clearInterval(t); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); if (id === "c-train") F.openTrainer ? F.openTrainer("pushups", "accel") : d.querySelector('[data-ex="pushups"]')?.click(); } } }, 150); });
     const ch = $("#evChart", root);

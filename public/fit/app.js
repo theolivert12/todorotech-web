@@ -609,16 +609,16 @@
       let lastSaid = 0;
       holdTimer = setInterval(() => { const s = (Date.now() - holdStart) / 1000, sec = Math.floor(s); num.textContent = fmtTime(s); if (sec > 0 && sec % 15 === 0 && sec !== lastSaid) { lastSaid = sec; say(sec + " Sekunden"); } }, 200);
     }
-    function stopHold(auto) {
+    function stopHold(autoStop) {
       if (!running) return; running = false; clearInterval(holdTimer); stopSensors();
       const s = Math.round((Date.now() - holdStart) / 1000); num.textContent = fmtTime(s); count = s;
       beep(440, 300); vibrate([60, 60, 60]); say(`${s} Sekunden`);
-      sub.textContent = auto ? "Automatisch gestoppt" : "Gestoppt";
+      sub.textContent = autoStop ? "Automatisch gestoppt" : "Gestoppt";
       saveSet(true);
     }
     // ---- Speichern & Pause ----
     let saving = false;
-    async function saveSet(auto) {
+    async function saveSet(autoStop) {
       clearTimeout(idleTimer);
       if (saving) return;
       let entry;
@@ -642,7 +642,7 @@
         session.push(entry.v1);
         if (plan && plan.idx < plan.targets.length) { plan.idx++; if (plan.idx >= plan.targets.length) { say("Training abgeschlossen. Stark!"); plan.onDone && plan.onDone(session.slice()); } }
         toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(entry.v1) : entry.v1 + " Wdh."} gespeichert ✓`);
-        if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(auto ? `Satz gespeichert. ${ex.hold ? "" : entry.v1 + " Wiederholungen."}` : "Gespeichert");
+        if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(autoStop ? `Satz gespeichert. ${ex.hold ? "" : entry.v1 + " Wiederholungen."}` : "Gespeichert");
       } catch (e) { toast(e.message, "err"); return; }
       finally { saving = false; sv.textContent = svLabel; }
       if (!el.isConnected) return;

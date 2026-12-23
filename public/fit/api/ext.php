@@ -536,8 +536,8 @@ function ev_daily(int $u, string $metric, string $from, string $to): array {
     $prev = uid(); use_user($u);
     try {
         $sql = match ($metric) {
-            // nur gemessene Liegestütze zählen: Kamera-Zähler oder Bewegungssensor, und davon nur automatisch erkannte Wiederholungen (kein +1 von Hand)
-            'pushups' => "SELECT substr(ts,1,10) d, SUM(MIN(v1, COALESCE(json_extract(meta,'$.auto'), 0))) v FROM entries WHERE type='pushups' AND ((source='camera' AND json_extract(meta,'$.mode')='camera') OR (source='sensor' AND json_extract(meta,'$.mode')='motion')) AND v1 > 0 AND v1 <= 300 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            // Liegestütze: alles, was mit Kamera- oder Sensor-Zähler aufgenommen wurde (auch Tippen/+1 dort) – nur reine Handeingaben zählen nicht
+            'pushups' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='pushups' AND source IN ('camera','sensor','counter') AND v1 > 0 AND v1 <= 500 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'steps' => "SELECT substr(ts,1,10) d, MAX(v1) v FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'runkm' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='activity' AND json_extract(meta,'$.sport') IN ('Run','TrailRun','VirtualRun','Laufen') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             // aktive Minuten: max(Workouts, Trainingsminuten von Uhr/Handy) + Mobilität

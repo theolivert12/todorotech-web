@@ -46,7 +46,7 @@
     root.innerHTML = `<div class="small muted" style="padding:8px">Lade…</div>`;
     let d; try { d = await load(); } catch (e) { root.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
     const live = d.events.filter((e) => e.state !== "done"), done = d.events.filter((e) => e.state === "done");
-    root.innerHTML = `<p class="small muted" style="margin:0 0 12px">Miss dich mit den anderen. Gezählt wird automatisch${"\u00A0"}– Liegestütze zählen, wenn sie mit dem Kamera- oder Sensor-Zähler aufgenommen wurden.</p>
+    root.innerHTML = `<p class="small muted" style="margin:0 0 12px">Miss dich mit den anderen. Gezählt wird automatisch${"\u00A0"}– Liegestütze zählen nur, wenn sie mit Kamera oder Bewegungssensor aufgenommen wurden.</p>
       ${createForm()}
       ${live.length ? `<h3 class="sec">Laufend & geplant</h3>${live.map(card).join("")}` : `<div class="card muted small">Noch kein Wettbewerb. Leg oben den ersten an.</div>`}
       ${done.length ? `<h3 class="sec">Beendet</h3>${done.map(card).join("")}` : ""}`;
@@ -73,7 +73,7 @@
         <div class="small muted">${m[0]} · ${e.mode === "day" ? "bester einzelner Tag zählt" : "Summe zählt"} · ${dateDE(e.start).slice(0, 6)} – ${dateDE(e.end).slice(0, 6)} · ${stateTxt(e)} · von ${esc(e.by)}</div></div></section>
       ${e.state === "done" && lead ? `<section class="card ev-win">${ic("trophy")}<div><b>${esc(lead.name)} gewinnt</b><div class="small muted">${val(e.metric, lead.score)}${lead.bestDay && e.mode === "day" ? ` am ${dateDE(lead.bestDay).slice(0, 6)}` : ""}</div></div></section>` : ""}
       <section class="card"><h3 style="margin-top:0">Rangliste</h3>
-        ${e.board.length ? e.board.map((r) => `<div class="ev-row ${r.me ? "me" : ""}">${medal(r.rank)}<span class="ev-n">${esc(r.name)}${r.me ? " (du)" : ""}<span class="bar"><i style="width:${(r.score / max) * 100}%"></i></span></span>
+        ${e.board.length ? e.board.map((r) => `<div class="ev-row ${r.me ? "me" : ""}">${medal(r.rank)}<span class="ev-n">${esc(r.name)}${r.me ? " (du)" : ""}<span class="bar"><i style="width:${(r.score / max) * 100}%"></i></span>${r.credit ? `<span class="small muted">inkl. ${fmt(r.credit)} nachgezählt</span>` : ""}${r.open > 0 ? `<span class="small muted">${fmt(r.open)} von Hand eingetragen, zählen nicht</span>` : ""}${F.state.admin && r.credited ? `<button class="ev-cr" data-cr="${r.uid}" data-on="">Nachzählung zurücknehmen</button>` : F.state.admin && r.open > 0 ? `<button class="ev-cr" data-cr="${r.uid}" data-on="1">${fmt(r.open)} einmalig mitzählen</button>` : ""}</span>
           <span class="ev-s"><b>${val(e.metric, r.score)}</b>${e.state === "live" ? `<span class="small muted">heute ${val(e.metric, r.today)}</span>` : e.mode === "day" && r.bestDay ? `<span class="small muted">${dateDE(r.bestDay).slice(0, 6)}</span>` : ""}</span></div>`).join("") : `<p class="muted small">Noch niemand dabei.</p>`}
         ${me && lead && me.rank > 1 && e.state !== "done" ? `<p class="small" style="margin:10px 0 0">Bis Platz ${me.rank - 1}: <b>${val(e.metric, Math.max(0, e.board[e.board.indexOf(me) - 1].score - me.score) + (e.metric === "runkm" ? 0.1 : 1))}</b>.</p>` : me?.rank === 1 && e.board.length > 1 && e.state !== "done" ? `<p class="small" style="margin:10px 0 0">Du führst mit <b>${val(e.metric, me.score - e.board[1].score)}</b> Vorsprung.</p>` : ""}
       </section>
@@ -84,12 +84,17 @@
         ${navigator.share ? `<button class="btn ghost" id="evShare">Teilen</button>` : ""}
         ${e.mine || F.state.admin ? `<button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
       </div>
-      <p class="small muted">${e.metric === "pushups" ? "<b>Es zählen alle Liegestütze aus dem Kamera- oder Sensor-Zähler</b> – egal ob hier oder normal über Eintragen gestartet. Nur von Hand eingetippte Sätze (Schnell-Erfassen, Kraft-Logger) zählen nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
+      <p class="small muted">${e.metric === "pushups" ? "<b>Liegestütze zählen nur, wenn du sie mit Kamera oder Bewegungssensor aufnimmst</b> – egal ob hier oder über Eintragen gestartet. Von Hand eingetragene Sätze (Schnell-Erfassen, Kraft-Logger) zählen nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
     $$("[data-go]", root).forEach((b) => b.onclick = () => { const id = b.dataset.go === "cam" ? "c-cam" : "c-train"; F.state.openCard = b.dataset.go === "train" ? "train" : null; location.hash = "#erfassen";
       let n = 0; const t = setInterval(() => { const d = document.getElementById(id); if (d || ++n > 20) { clearInterval(t); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); if (id === "c-train") F.openTrainer ? F.openTrainer("pushups", "accel") : d.querySelector('[data-ex="pushups"]')?.click(); } } }, 150); });
     const ch = $("#evChart", root);
     if (ch) drawLines(ch, series, e);
     const act = (route, msg) => async () => { try { await api(route, { id }); toast(msg, "ok"); F.render(); } catch (err) { toast(err.message, "err"); } };
+    $$("[data-cr]", root).forEach((b) => b.onclick = async () => {
+      const r = e.board.find((x) => x.uid === +b.dataset.cr), on = !!b.dataset.on;
+      if (!confirm(on ? `${fmt(r.open)} von Hand eingetragene Liegestütze von ${r.name} einmalig mitzählen? Spätere Handeinträge zählen weiterhin nicht.` : `Nachgezählte Liegestütze von ${r.name} wieder abziehen?`)) return;
+      try { await api("event_credit", { id, uid: r.uid, on }); cache = null; toast(on ? `${fmt(r.open)} Liegestütze von ${r.name} mitgezählt ✓` : "Zurückgenommen", "ok"); F.render(); } catch (err) { toast(err.message, "err"); }
+    });
     $("#evJoin", root) && ($("#evJoin", root).onclick = act("event_join", "Du bist dabei – viel Erfolg!"));
     $("#evLeave", root) && ($("#evLeave", root).onclick = () => confirm("Aus dem Wettbewerb aussteigen?") && act("event_leave", "Ausgestiegen")());
     $("#evDel", root) && ($("#evDel", root).onclick = async () => { if (!confirm(`„${e.title}“ für alle löschen?`)) return; try { await api("event_delete", { id }); toast("Gelöscht", "ok"); location.hash = "#wettbewerbe"; } catch (err) { toast(err.message, "err"); } });
@@ -108,6 +113,34 @@
     const ln = series.map((s) => `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" points="${s.pts.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>${s.pts.length === 1 ? `<circle cx="${X(s.pts[0][0])}" cy="${Y(s.pts[0][1])}" r="3" fill="${s.color}"/>` : ""}`).join("");
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}${tk}${ln}</svg>`;
   }
+
+  /* ---------- Hinweis: von Hand eingetragene Liegestütze zählen im Wettbewerb nicht ---------- */
+  const COUNTED = ["camera", "sensor", "counter"];
+  const livePush = async () => {
+    if (!cache) await load().catch(() => {});
+    return (cache?.events || []).filter((e) => e.joined && e.metric === "pushups" && e.start <= today() && e.end >= today());
+  };
+  const measure = (how) => { if (how === "cam" && F.openCam) F.openCam("pushups"); else F.openTrainer("pushups", "accel"); };
+  const bindMeasure = (el, done) => $$("[data-ms]", el).forEach((b) => b.onclick = () => { done?.(); measure(b.dataset.ms); });
+  // vor dem Eintragen: Zeile direkt an der Eingabe
+  F.pushNote = async (after) => {
+    const L = await livePush(); if (!L.length || !after?.isConnected || after.nextElementSibling?.classList.contains("ev-note")) return;
+    const n = document.createElement("div"); n.className = "ev-note small";
+    n.innerHTML = `<span><b>${esc(L[0].title)}:</b> Liegestütze zählen nur mit Kamera oder Bewegungssensor.</span><span class="chips"><button type="button" class="chip" data-ms="cam">Kamera</button><button type="button" class="chip" data-ms="accel">Sensor</button></span>`;
+    after.after(n); bindMeasure(n);
+  };
+  F.hook("erfassen", () => { F.pushNote($('form[data-type="pushups"]')); });
+  // nach dem Eintragen: bleibt stehen, bis er weggetippt wird
+  F.onAdded(async (items) => {
+    const hand = items.filter((i) => (i.type === "pushups" && !COUNTED.includes(i.source)) || (i.type === "strength" && i.meta?.ex === "pushups"));
+    if (!hand.length) return;
+    const L = (await livePush()).filter((e) => hand.some((i) => F.dayKey(i.ts) >= e.start && F.dayKey(i.ts) <= e.end)); if (!L.length) return;
+    $("#evHint")?.remove();
+    const h = document.createElement("div"); h.id = "evHint"; h.setAttribute("role", "alert");
+    h.innerHTML = `<b>Zählt nicht für „${esc(L[0].title)}“</b><p class="small">Dein Satz ist gespeichert. Im Wettbewerb zählen Liegestütze aber nur, wenn du sie mit Kamera oder Bewegungssensor aufnimmst.</p>
+      <div class="btns"><button class="btn small" data-ms="cam">Kamera</button><button class="btn small" data-ms="accel">Sensor</button><button class="btn ghost small" data-x>Verstanden</button></div>`;
+    document.body.appendChild(h); h.querySelector("[data-x]").onclick = () => h.remove(); bindMeasure(h, () => h.remove());
+  });
 
   /* ---------- Heute: laufende Wettbewerbe, in denen ich dabei bin ---------- */
   F.hook("heute-mid", async (el) => {

@@ -723,3 +723,10 @@ header.top .back { min-width: 44px; min-height: 44px; }
 @keyframes busySpin { to { transform: rotate(360deg); } }
 .counter [hidden] { display: none !important; }
 .card.dupes { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+
+/* Wettbewerb: Hinweis bei Handeinträgen, einmaliges Nachzählen */
+.ev-note { display: grid; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); text-align: left; }
+.ev-note .chips { margin: 0; }
+#evHint { position: fixed; z-index: 70; left: 12px; right: 12px; top: calc(12px + var(--safe-t)); max-width: 520px; margin: 0 auto; padding: 14px 16px; border-radius: 16px; background: var(--card); color: var(--ink, inherit); border: 2px solid var(--warn); box-shadow: 0 16px 40px -10px rgba(0,0,0,.55); }
+#evHint p { margin: 4px 0 10px; }
+.ev-cr { justify-self: start; align-self: flex-start; min-height: 36px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--accent); font: inherit; font-size: .82rem; cursor: pointer; }

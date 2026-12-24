@@ -149,6 +149,7 @@
       try { await F.toggleSupp(g); } catch (e) { toast("Konnte nicht speichern: " + e.message, "err"); b.disabled = false; b.classList.remove("busy"); }
     });
     $$("[data-push]", el).forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); b.disabled = true; await F.addEntries([{ type: "pushups", ts: F.isoLocal(), v1: Number(b.dataset.push), source: "quick", meta: { ex: "pushups", mode: "quick" } }]); toast(`+${b.dataset.push} Liegestütze ✓`); F.render(); });
+    F.pushNote?.($("[data-push]", el)?.parentElement);
     $("[data-showdone]", el)?.addEventListener("click", () => { F.state.showDone = !F.state.showDone; F.render(); });
     $("[data-showall]", el)?.addEventListener("click", () => { F.state.showAllTodo = true; F.render(); });
     $$("[data-view]", el).forEach((a) => a.addEventListener("click", (ev) => { ev.stopPropagation(); F.state.aview = a.dataset.view; }));
@@ -257,6 +258,7 @@
       b.onpointerup = b.onpointerleave = () => clearTimeout(hold);
     });
     $$("[data-v]", root).forEach((b) => b.onclick = () => write(Number(b.dataset.v)));
+    if (key === "push") F.pushNote?.($("#qs", root));
     $("#qs", root).onclick = async () => { const x = read(); if (!x) return toast("Bitte einen Wert eingeben"); $("#qs", root).disabled = true; try { await F.addEntries(C.save(x)); } catch (e) { $("#qs", root).disabled = false; return toast(e.message, "err"); } try { navigator.vibrate?.([15, 40, 15]); } catch (e) {} toast(`${C.title}: ${fmt(x, C.dec)} ${C.unit} gespeichert ✓`); location.hash = "#heute"; };
   } };
 

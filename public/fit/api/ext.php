@@ -528,8 +528,22 @@ const EV_METRICS = ['pushups' => ['Liegestütze', ''], 'steps' => ['Schritte', '
 function edb(): PDO {
     static $ok = false; $a = adb();
     if (!$ok) { $a->exec("CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, metric TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sum', start TEXT NOT NULL, end TEXT NOT NULL, goal REAL, created_by INTEGER NOT NULL, created TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS event_members (event_id INTEGER NOT NULL, uid INTEGER NOT NULL, joined TEXT NOT NULL, PRIMARY KEY (event_id, uid));"); $ok = true; }
+      CREATE TABLE IF NOT EXISTS event_members (event_id INTEGER NOT NULL, uid INTEGER NOT NULL, joined TEXT NOT NULL, PRIMARY KEY (event_id, uid));
+      CREATE TABLE IF NOT EXISTS event_credits (event_id INTEGER NOT NULL, uid INTEGER NOT NULL, max_id INTEGER NOT NULL, created TEXT NOT NULL, PRIMARY KEY (event_id, uid));"); $ok = true; }
     return $a;
+}
+/** Von Hand eingetragene Liegestütze: zählen im Wettbewerb nur, wenn der Admin sie einmalig nachgezählt hat (event_credits). */
+const EV_HAND = "((type='pushups' AND source NOT IN ('camera','sensor','counter')) OR (type='strength' AND json_extract(meta,'$.ex')='pushups')) AND v1 > 0 AND v1 <= 500";
+const EV_HAND_V = "v1 * (CASE WHEN type='strength' THEN COALESCE(NULLIF(v3,0),1) ELSE 1 END)";
+/** Tageswerte der Handeinträge bis zur Eintrags-Nr. $maxId (null = alle). */
+function ev_hand(int $u, string $from, string $to, ?int $maxId = null): array {
+    $prev = uid(); use_user($u);
+    try {
+        $q = db()->prepare('SELECT substr(ts,1,10) d, SUM(' . EV_HAND_V . ') v FROM entries WHERE ' . EV_HAND . ' AND id <= ? AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d');
+        $q->execute([$maxId ?? PHP_INT_MAX, $from, $to]); $out = [];
+        foreach ($q->fetchAll() as $r) $out[$r['d']] = round((float)$r['v']);
+        return $out;
+    } catch (Throwable $e) { return []; } finally { use_user($prev); }
 }
 /** Tageswerte einer Person für eine Kennzahl im Zeitraum (Datum => Wert). */
 function ev_daily(int $u, string $metric, string $from, string $to): array {
@@ -556,13 +570,20 @@ function ev_state(array $ev): string { $t = date('Y-m-d'); return $t < $ev['star
 function ev_board(array $ev, bool $series = false): array {
     date_default_timezone_set('Europe/Berlin');
     $q = edb()->prepare('SELECT m.uid, a.name FROM event_members m JOIN accounts a ON a.id = m.uid WHERE m.event_id = ?'); $q->execute([$ev['id']]);
-    $to = min($ev['end'], date('Y-m-d')); $rows = [];
+    $to = min($ev['end'], date('Y-m-d')); $rows = []; $credit = [];
+    if ($ev['metric'] === 'pushups') { $c = edb()->prepare('SELECT uid, max_id FROM event_credits WHERE event_id = ?'); $c->execute([$ev['id']]); $credit = $c->fetchAll(PDO::FETCH_KEY_PAIR); }
     foreach ($q->fetchAll() as $m) {
         $d = $ev['start'] <= $to ? ev_daily((int)$m['uid'], $ev['metric'], $ev['start'], $to) : [];
+        $extra = 0; if (isset($credit[$m['uid']])) { foreach (ev_hand((int)$m['uid'], $ev['start'], $to, (int)$credit[$m['uid']]) as $k => $v) { $d[$k] = ($d[$k] ?? 0) + $v; $extra += $v; } ksort($d); }
         $score = $ev['mode'] === 'day' ? ($d ? max($d) : 0) : array_sum($d);
         $best = $d ? array_search(max($d), $d, true) : null;
         $r = ['uid' => (int)$m['uid'], 'name' => $m['name'], 'score' => round($score, 1), 'today' => $d[date('Y-m-d')] ?? 0, 'bestDay' => $best, 'me' => (int)$m['uid'] === uid()];
-        if ($series) $r['days'] = $d;
+        if ($extra) $r['credit'] = $extra;
+        if ($series) {
+            $r['days'] = $d;
+            // nicht gewertete Handeinträge sieht nur die Person selbst und der Admin (zum Nachzählen)
+            if ($ev['metric'] === 'pushups' && ($r['me'] || is_admin())) { $r['open'] = array_sum(ev_hand((int)$m['uid'], $ev['start'], $to)) - $extra; $r['credited'] = isset($credit[$m['uid']]); }
+        }
         $rows[] = $r;
     }
     usort($rows, fn($a, $b) => $b['score'] <=> $a['score'] ?: strcmp($a['name'], $b['name']));
@@ -914,11 +935,23 @@ function ext_route(string $r): void {
         } else edb()->prepare('DELETE FROM event_members WHERE event_id = ? AND uid = ?')->execute([$id, uid()]);
         out(['ok' => true]);
 
+    case 'POST event_credit': // Admin: bisherige Handeinträge einer Person einmalig mitzählen (oder zurücknehmen)
+        require_login(); if (!is_admin()) fail('Nachzählen kann nur der Admin.', 403);
+        $b = body(); $id = (int)($b['id'] ?? 0); $u = (int)($b['uid'] ?? 0);
+        $q = edb()->prepare("SELECT 1 FROM event_members m JOIN events e ON e.id = m.event_id WHERE m.event_id = ? AND m.uid = ? AND e.metric = 'pushups'"); $q->execute([$id, $u]);
+        if (!$q->fetchColumn()) fail('Diese Person ist in dem Wettbewerb nicht dabei.', 404);
+        if (empty($b['on'])) edb()->prepare('DELETE FROM event_credits WHERE event_id = ? AND uid = ?')->execute([$id, $u]);
+        else {
+            $prev = uid(); use_user($u); try { $max = (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM entries')->fetchColumn(); } finally { use_user($prev); }
+            edb()->prepare('INSERT OR IGNORE INTO event_credits(event_id, uid, max_id, created) VALUES(?,?,?,?)')->execute([$id, $u, $max, now()]);
+        }
+        out(['ok' => true]);
+
     case 'POST event_delete':
         require_login();
         $id = (int)(body()['id'] ?? 0); $q = edb()->prepare('SELECT * FROM events WHERE id = ?'); $q->execute([$id]); $ev = $q->fetch() ?: fail('Wettbewerb nicht gefunden.', 404);
         if ((int)$ev['created_by'] !== uid() && !is_admin()) fail('Nur wer den Wettbewerb angelegt hat, kann ihn löschen.', 403);
-        edb()->prepare('DELETE FROM event_members WHERE event_id = ?')->execute([$id]); edb()->prepare('DELETE FROM events WHERE id = ?')->execute([$id]);
+        edb()->prepare('DELETE FROM event_credits WHERE event_id = ?')->execute([$id]); edb()->prepare('DELETE FROM event_members WHERE event_id = ?')->execute([$id]); edb()->prepare('DELETE FROM events WHERE id = ?')->execute([$id]);
         out(['ok' => true]);
 
     default:

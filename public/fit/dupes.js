@@ -21,7 +21,7 @@
     return out.sort((a, b) => (a.keep.ts < b.keep.ts ? 1 : -1));
   };
   const seen = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) { return new Set(); } };
-  F.hook("heute-quote", (el) => {
+  F.hook("heute-alert", (el) => {
     const ok = seen(), D = F.findDupes().filter((d) => !ok.has(d.keep.id)); if (!D.length) return;
     const ids = D.flatMap((d) => d.drop.map((e) => e.id));
     el.innerHTML = `<section class="card dupes"><h2>Mehrfach gespeichert</h2>

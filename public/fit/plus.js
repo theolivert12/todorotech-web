@@ -125,16 +125,15 @@
     const openN = todo.filter((x) => !x[0]).length, showDone = !!F.state.showDone;
     const tiles = ["push", "run", "weight", "rhr", "hrv", "bp", "sleep", "steps"];
     el.innerHTML = `
-      <section class="card ringcard" data-go="#d/push">
-        ${ready ? `<div class="ring-top"><a class="readypill" href="#verlauf" data-view="tagesform" style="--c:${ready.col}"><b>${ready.score}</b> Tagesform · ${esc(ready.b)}</a>${st.current ? `<span class="pill ok" title="Tage in Folge">${F.ic("flame", "inl")} ${st.current}</span>` : ""}</div>` : ""}
-        <div class="ring-row">${rings(p)}
-          <div class="ring-legend">
-            <div><span class="l" style="color:${COL.push}">Kraft</span>${F.injuryBlock?.("pushups") ? `<b style="font-size:1rem">pausiert</b>` : `<b>${fmt(d.push)}<small>/${fmt(g.pushups)}</small></b>`}</div>
-            <div><span class="l" style="color:${COL.move}">Bewegung</span><b>${fmt(d.activeMin)}<small>/${fmt(g.activeMin)} min</small></b></div>
-            <div><span class="l" style="color:${COL.check}">Check-in</span><b>${d.checks}<small>/${d.checkMax}</small></b></div>
-          </div></div>
+      <section class="card hero ringcard" data-go="#d/push">
+        ${st.current ? `<span class="hero-streak">${st.current} Tag${st.current === 1 ? "" : "e"} Serie</span>` : ""}
+        <a class="gauge" href="#verlauf" data-view="tagesform" aria-label="Tagesform ${ready ? ready.score + " von 100, " + esc(ready.b) : "noch nicht berechnet"}">
+          <svg viewBox="0 0 280 212" aria-hidden="true"><path class="g-t" pathLength="100" d="M 27.4 195 A 130 130 0 1 1 252.6 195"/>${ready ? `<path class="g-v" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, ready.score))} 200" d="M 27.4 195 A 130 130 0 1 1 252.6 195"/>` : ""}</svg>
+          <span class="g-in"><span class="g-l">Tagesform</span><b>${ready ? ready.score : "–"}</b><span class="g-s">${ready ? esc(ready.b) : "Morgenmessung fehlt"}</span></span></a>
+        <div class="hero-stats">${[["Kraft", F.injuryBlock?.("pushups") ? "Pause" : fmt(d.push), F.injuryBlock?.("pushups") ? "" : fmt(g.pushups), p[0], "push"], ["Minuten aktiv", fmt(d.activeMin), fmt(g.activeMin), p[1], "move"], ["Check-in", d.checks, d.checkMax, p[2], "check"]].map(([l, v, of, q, k]) => `<div class="hs-${k}"><b>${v}${of !== "" ? `<small> / ${of}</small>` : ""}</b><span>${l}</span><i><i style="width:${Math.max(0, Math.min(1, q)) * 100}%"></i></i></div>`).join("")}</div>
+        ${restPush && !F.injuryBlock?.("pushups") ? `<button class="btn cta" data-count><span>${fmt(restPush)} Liegestütze offen</span><span>Start</span></button>` : F.injuryBlock?.("pushups") ? "" : `<button class="btn cta done" data-count><span>Tagesziel geschafft</span><span>Weiterer Satz</span></button>`}
         <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? [0, 0, 0] : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
-        ${perfect ? `<p class="small" style="margin:0">${F.ic("star", "inl")} ${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge – alle Ringe geschlossen.</p>` : `<p class="small muted" style="margin:0">Schließe alle drei Ringe für einen perfekten Tag.</p>`}
+        ${perfect ? `<p class="small" style="margin:0">${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge, alle Ringe geschlossen.</p>` : ""}
       </section>
       <section class="card">
         <div class="card-head"><h2>${openN ? "Heute zu tun" : "Alles erledigt 🎉"}</h2><span class="small muted">${done} von ${todo.length}</span></div>
@@ -153,6 +152,7 @@
     $("[data-showdone]", el)?.addEventListener("click", () => { F.state.showDone = !F.state.showDone; F.render(); });
     $("[data-showall]", el)?.addEventListener("click", () => { F.state.showAllTodo = true; F.render(); });
     $$("[data-view]", el).forEach((a) => a.addEventListener("click", (ev) => { ev.stopPropagation(); F.state.aview = a.dataset.view; }));
+    $("[data-count]", el)?.addEventListener("click", () => F.startCount("pushups"));
     const rc = $(".ringcard", el); rc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = rc.dataset.go; };
   });
 

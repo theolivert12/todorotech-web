@@ -527,3 +527,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Zentral in `app.js`: Der angetippte Knopf ist bis zur Antwort gesperrt (`data-busy`), gleiche laufende Anfragen werden zusammengefasst, und jeder Eintrag bekommt eine eindeutige `ext_id`. Beim Nachsenden aus dem Offline-Puffer legt der Server ihn deshalb nur einmal an.
 - Der Server gibt die PHP-Sitzung sofort frei (`session_write_close`), damit Speichern nicht auf den Strava-Abgleich im Hintergrund wartet.
 - `dupes.js`: findet mehrfach gespeicherte Einträge und bietet auf „Heute“ an, die überzähligen zu löschen (`POST entries_delete` mit `ids`).
+
+### 12.ο Erscheinungsbild „Dunkel & sportlich“
+- `sport.css` liegt über `app.css`: Farbvariablen für dunkel und hell, Schriften Barlow / Barlow Condensed (lokal, SIL OFL), Startseite mit Tagesform-Bogen, neuer Zähler.
+- Lesbarkeit: Text mindestens 4,5:1 Kontrast in beiden Modi (große Schrift 3:1). Schrift auf Flächen in `--accent2` immer in `--on`.
+- Zähler: Kamera, Tippen und Bewegung sind Reiter derselben Ansicht; der zuletzt genutzte Modus wird gemerkt (`fitPrefs.cmode`, `F.startCount`).

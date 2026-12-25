@@ -178,8 +178,8 @@
     return m;
   }
   function heatmap(m) {
-    const col = (v) => v >= 20 ? "#F97316" : v >= 10 ? "#34D399" : v >= 5 ? "rgba(52,211,153,.5)" : v > 0 ? "rgba(52,211,153,.22)" : "transparent";
-    return `<div class="heat">${M.map((x) => `<span style="--h:${col(m[x])}"><b>${fmt(m[x], m[x] % 1 ? 1 : 0)}</b>${x}</span>`).join("")}</div>
+    const col = (v) => v >= 20 ? "#F97316" : v >= 10 ? "#34D399" : v >= 5 ? "rgba(52,211,153,.4)" : v > 0 ? "rgba(52,211,153,.22)" : "transparent";
+    return `<div class="heat">${M.map((x) => `<span class="${m[x] >= 10 ? "hot" : ""}" style="--h:${col(m[x])}"><b>${fmt(m[x], m[x] % 1 ? 1 : 0)}</b>${x}</span>`).join("")}</div>
       <p class="small muted" style="margin:0">Sätze diese Woche (Hilfsmuskeln zählen halb). Faustregel für Muskelaufbau: ca. 10–20 Sätze pro Muskel und Woche. Orange = sehr viel.</p>`;
   }
   // Laufendes Training: auf „Heute“ immer sichtbar und mit einem Tipp fortsetzbar

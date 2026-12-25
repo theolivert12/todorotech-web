@@ -339,12 +339,13 @@
     const h = new Date().getHours();
     const hello = h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
     app.innerHTML = shell(`
-      <div data-hook="heute-quote"></div>
+      <div data-hook="heute-alert"></div>
       <section class="hello"><h1>${hello}${state.me ? ", " + esc(state.me.charAt(0).toUpperCase() + state.me.slice(1)) : ""}</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <div data-hook="heute-hero"></div>
       <div data-hook="heute-mid"></div>
       <div data-hook="heute-top"></div>
+      <div data-hook="heute-quote"></div>
       <div data-hook="heute-bottom"></div>
     `, "Heute");
     $$("[data-series]").forEach((a) => a.addEventListener("click", () => { state.hist.series = a.dataset.series; }));
@@ -501,29 +502,38 @@
     const goLabel = () => `Start in ${prep()} s`;
     let stopPrep = null;
     el.innerHTML = `
-      <div><div class="card-head"><h2>${esc(ex.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
-        <div class="seg" data-modes>${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
-        <p class="small muted" style="margin:8px 0 0">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
-        ${["accel", "angle", "peak"].includes(mode) ? `<label style="margin-top:8px">Empfindlichkeit <input type="range" min="0.5" max="1.8" step="0.05" value="${sens}" data-sens></label><div class="meter"><i data-meter></i></div>` : ""}
-        <div class="seg" style="margin-top:8px"><button data-pref="voice" class="${P.voice ? "on" : ""}">Ansage</button>${isRep ? `<button data-pref="autoEnd" class="${P.autoEnd ? "on" : ""}">Satz automatisch beenden</button>` : ""}<button data-prep>Vorlauf ${prep()} s</button><button data-rest>Pause ${P.rest} s</button></div>
-        ${window.FIT.camFor?.(key) ? `<button class="linkbtn" data-cam>Handy liegt vor dir? Mit Kamera zählen ›</button>` : ""}
+      <div class="ct-top"><div class="card-head"><h2>${esc(ex.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
+        <div class="seg modes" data-modes>${window.FIT.camFor?.(key) ? `<button data-cam>Kamera</button>` : ""}${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
+        <p class="small muted">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
       </div>
-      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="mono muted" data-sub></div><div class="mono muted" data-sets></div></div></div>
-      <div>
-        ${isRep ? `<label class="small" style="margin-bottom:8px">Zusatzgewicht (kg, optional)<input type="number" inputmode="decimal" step="0.5" min="0" data-kg></label>` : ""}
-        <div class="btns">${mode !== "tap" ? `<button class="btn block" data-go>${goLabel()}</button>` : ""}
-        ${isRep ? `<button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button>` : ""}
-        <button class="btn" style="flex:1" data-save>${ex.test ? "Besten Wert speichern" : "Satz speichern"}</button></div>
+      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="ct-sub" data-sub></div><div class="ct-sets" data-sets></div></div></div>
+      <div class="ct-foot">
+        ${isRep ? `<div class="ct-stats"><div><b data-day>0</b>heute gesamt</div><div><b data-avg>–</b>pro Wdh.</div><div><b data-setn>0</b>Sätze gerade</div></div>` : ""}
+        ${["accel", "angle", "peak"].includes(mode) ? `<div class="meter" aria-hidden="true"><i data-meter></i></div>` : ""}
+        <div class="ct-opts"><button data-prep>Vorlauf ${prep()} s</button><button data-rest>Pause ${P.rest} s</button></div>
+        <details class="ct-more"><summary>Weitere Einstellungen</summary><div>
+          <div class="seg"><button data-pref="voice" class="${P.voice ? "on" : ""}">Ansage</button>${isRep ? `<button data-pref="autoEnd" class="${P.autoEnd ? "on" : ""}">Satz automatisch beenden</button>` : ""}</div>
+          ${["accel", "angle", "peak"].includes(mode) ? `<label>Empfindlichkeit <input type="range" min="0.5" max="1.8" step="0.05" value="${sens}" data-sens></label>` : ""}
+          ${isRep ? `<label>Zusatzgewicht (kg, optional)<input type="number" inputmode="decimal" step="0.5" min="0" data-kg></label>` : ""}</div></details>
+        ${mode !== "tap" ? `<button class="btn block" data-go>${goLabel()}</button>` : ""}
+        <div class="btns">${isRep ? `<button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button>` : ""}<button class="btn" style="flex:1" data-save>${ex.test ? "Besten Wert speichern" : "Satz speichern"}</button></div>
       </div>`;
+    { const p = prefs(); if (window.FIT.camFor?.(key)) { p.cmode = mode; savePrefs(p); } }
     document.body.appendChild(el);
     keepAwake(true);
     const num = $("[data-num]", el), sub = $("[data-sub]", el), setsEl = $("[data-sets]", el), meter = () => $("[data-meter]", el);
+    new MutationObserver(() => num.classList.toggle("long", num.textContent.length > 3)).observe(num, { childList: true, characterData: true, subtree: true }); // Zeiten kleiner, damit sie ins Feld passen
+    num.classList.toggle("long", num.textContent.length > 3);
     const fmtTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
     const showSets = () => {
-      const done = session.length ? `Heute: ${session.map((x) => ex.hold ? fmtTime(x) : x).join(" · ")}` : "";
+      const done = session.length ? `Sätze: ${session.map((x) => ex.hold ? fmtTime(x) : x).join(" · ")}` : "";
       setsEl.innerHTML = esc(done) + (plan ? `<br><b style="color:var(--fg)">${plan.idx < plan.targets.length ? `Plan: Satz ${plan.idx + 1}/${plan.targets.length} · Ziel ${ex.hold ? fmtTime(plan.targets[plan.idx]) : plan.targets[plan.idx]}` : "Plan-Training abgeschlossen ✓"}</b>` : "");
     };
-    const show = () => { if (isRep) num.textContent = count; showSets(); };
+    const dayTotal = () => state.entries.filter((e) => exKey(e) === key && ["pushups", "strength"].includes(e.type) && dayKey(e.ts) === today()).reduce((n, e) => n + (Number(e.v1) || 0) * (e.type === "strength" ? e.v3 || 1 : 1), 0);
+    const show = () => {
+      if (isRep) { num.textContent = count; $("[data-day]", el).textContent = fmt(dayTotal() + count); $("[data-setn]", el).textContent = session.length; }
+      el.classList.toggle("has", !isRep || count > 0); showSets();
+    };
     const rep = () => {
       const t = Date.now(); if (saving || t - lastRep < 300) return;
       if (lastRep && t - lastRep < 15000) repTimes.push((t - lastRep) / 1000);
@@ -531,7 +541,7 @@
       if (plan && plan.targets[plan.idx] === count) { setTimeout(() => { beep(1320, 160); say("Ziel erreicht"); }, 350); }
       el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150);
       const avg = repTimes.length ? repTimes.reduce((a, b) => a + b, 0) / repTimes.length : null;
-      sub.textContent = avg ? `Ø ${avg.toFixed(1)} s pro Wiederholung` : "";
+      sub.textContent = ""; $("[data-avg]", el) && ($("[data-avg]", el).textContent = avg ? `${fmt(avg, 1)} s` : "–");
       clearTimeout(idleTimer);
       if (prefs().autoEnd && mode !== "tap") idleTimer = setTimeout(() => { if (count) saveSet(true); }, 9000);
     };
@@ -685,6 +695,13 @@
     function cleanup() { stopPrep?.(); stopPrep = null; stopSensors(); clearInterval(holdTimer); clearInterval(restTimer); clearTimeout(idleTimer); try { speechSynthesis.cancel(); } catch (e) {} el.remove(); }
     $("[data-close]", el).onclick = () => { if (count && !saving && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); keepAwake(false); render(); };
     show();
+  }
+
+  // Zähler im zuletzt genutzten Modus öffnen (Liegestütze starten mit der Kamera, wenn es eine gibt)
+  function startCount(key) {
+    const m = prefs().cmode, cam = window.FIT.camFor?.(key) && navigator.mediaDevices?.getUserMedia;
+    if (cam && (!m || m === "camera")) return window.FIT.openCam(key);
+    openTrainer(key, EX[key].modes.includes(m) ? m : undefined);
   }
 
   /* ---------- Bluetooth: Blutdruck (GATT 0x1810) & Puls (0x180D) ---------- */
@@ -1059,7 +1076,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, VIEWS, ROUTES, shell,
+    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

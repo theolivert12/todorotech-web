@@ -106,10 +106,15 @@
   async function openCam(k) {
     const X = CAM[k];
     const el = document.createElement("div"); el.className = "counter cam";
-    el.innerHTML = `<div><div class="card-head"><h2>${esc(X.name)} · Kamera</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
+    const modes = F.EX[k]?.modes || [];
+    el.innerHTML = `<div class="ct-top"><div class="card-head"><h2>${esc(X.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
+        <div class="seg modes"><button class="on">Kamera</button>${modes.map((m) => `<button data-m="${m}">${F.MODE_LABEL[m]}</button>`).join("")}</div>
         <p class="small muted" data-tip>${esc(X.tip)}</p></div>
-      <div class="camwrap mirror"><video playsinline muted autoplay></video><canvas></canvas><div class="camnum" data-num>0</div><button class="camflip" data-flip aria-label="Kamera wechseln">🔄</button><div class="camfb" data-fb>Kamera wird gestartet …</div></div>
-      <div class="camctl"><div class="btns"><span class="mono small muted" data-lbl style="flex:1"></span><button class="btn ghost small" data-prep>Vorlauf ${F.prep()} s</button></div><div class="btns"><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn ghost" style="flex:1" data-done hidden>Fertig</button><button class="btn" style="flex:1" data-save>Satz speichern</button></div></div>`;
+      <div class="camwrap mirror"><video playsinline muted autoplay></video><canvas></canvas><div class="camnum" data-num>0</div><button class="camflip" data-flip aria-label="Kamera wechseln"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4"/></svg></button><div class="camfb" data-fb>Kamera wird gestartet …</div></div>
+      <div class="camctl"><div class="ct-lbl" data-lbl></div><div class="ct-stats"><div><b data-day>0</b>heute gesamt</div><div><b data-avg>–</b>pro Wdh.</div><div><b data-setn>0</b>Sätze gerade</div></div>
+        <div class="ct-opts one"><button data-prep>Vorlauf ${F.prep()} s</button></div>
+        <div class="btns"><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn ghost" style="flex:1" data-done hidden>Fertig</button><button class="btn" style="flex:1" data-save>Satz speichern</button></div></div>`;
+    { const p = F.prefs(); p.cmode = "camera"; F.savePrefs(p); }
     document.body.appendChild(el); F.keepAwake(true);
     const video = $("video", el), canvas = $("canvas", el), ctx = canvas.getContext("2d"), num = $("[data-num]", el), fb = $("[data-fb]", el), lbl = $("[data-lbl]", el);
     let stream = null, pose = null, stop = false, count = 0, auto = 0, phase = X.upFirst ? "up" : "up", frames = [], issues = 0, lastFb = "", lastFbT = 0, lastRepT = 0, repTimes = [];
@@ -121,11 +126,16 @@
       stopPrep = F.runPrep((c) => { num.textContent = c; feedback("Startposition einnehmen", false); }, () => { stopPrep = null; armed = true; track?.arm(); num.classList.remove("wait"); num.textContent = count; say("Los"); feedback("Los geht’s", false); });
     };
     $("[data-prep]", el).onclick = (e) => { e.target.textContent = `Vorlauf ${F.nextPrep()} s`; if (stopPrep) startPrep(); };
-    const counted = (t) => { if (lastRepT && t - lastRepT < 15000) repTimes.push((t - lastRepT) / 1000); lastRepT = t; count++; auto++; num.textContent = count; beep(); vibrate(25); };
+    let setN = 0;
+    const dayTotal = () => F.state.entries.filter((x) => F.exKey(x) === X.key && ["pushups", "strength"].includes(x.type) && F.dayKey(x.ts) === F.today()).reduce((n, x) => n + (Number(x.v1) || 0) * (x.type === "strength" ? x.v3 || 1 : 1), 0);
+    const stats = () => { const a = repTimes.length ? repTimes.reduce((x, y) => x + y, 0) / repTimes.length : null; $("[data-day]", el).textContent = F.fmt(dayTotal() + count); $("[data-avg]", el).textContent = a ? `${F.fmt(a, 1)} s` : "–"; $("[data-setn]", el).textContent = setN; };
+    stats();
+    $$("[data-m]", el).forEach((b) => b.onclick = () => { if (saving || (count && !confirm("Aktuellen Satz verwerfen?"))) return; close(); F.openTrainer(k, b.dataset.m); });
+    const counted = (t) => { if (lastRepT && t - lastRepT < 15000) repTimes.push((t - lastRepT) / 1000); lastRepT = t; count++; auto++; num.textContent = count; stats(); beep(); vibrate(25); };
     const close = () => { stop = true; stopPrep?.(); stopPrep = null; try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {} try { pose?.close(); } catch (e) {} F.keepAwake(false); el.remove(); F.render(); };
     $("[data-close]", el).onclick = () => { if (count && !saving && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
-    $("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); if (!stopPrep) num.textContent = count; };
-    const plus = () => { if (saving || saved) return; if (stopPrep) { stopPrep(); stopPrep = null; armed = true; track?.arm(); num.classList.remove("wait"); } count++; num.textContent = count; beep(); vibrate(25); };
+    $("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); if (!stopPrep) num.textContent = count; stats(); };
+    const plus = () => { if (saving || saved) return; if (stopPrep) { stopPrep(); stopPrep = null; armed = true; track?.arm(); num.classList.remove("wait"); } count++; num.textContent = count; stats(); beep(); vibrate(25); };
     $("[data-plus]", el).onclick = plus;
     let saving = false, saved = false, facing = localStorage.getItem("fit_cam") || "user", gotResult = false, manual = false;
     const saveBtn = $("[data-save]", el), doneBtn = $("[data-done]", el), ctl = (hide) => $$("[data-minus],[data-plus]", el).forEach((x) => (x.hidden = hide));
@@ -140,9 +150,9 @@
       saving = true; armed = false; stopPrep?.(); stopPrep = null; saveBtn.textContent = "Speichert …"; feedback(`${e.v1} Wdh. werden gespeichert …`, false);
       try {
         const r = await addEntries([e]);
-        const day = F.state.entries.filter((x) => (X.key === "pushups" ? x.type === "pushups" : x.type === "strength" && x.meta?.ex === X.key) && F.dayKey(x.ts) === F.today()).reduce((n, x) => n + (Number(x.v1) || 0), 0);
+        const day = F.fmt(dayTotal()); setN++;
         toast(`${e.v1} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${e.v1} gespeichert`);
-        count = 0; auto = 0; issues = 0; repTimes = []; lastRepT = 0; saved = true;
+        count = 0; auto = 0; issues = 0; repTimes = []; lastRepT = 0; saved = true; stats();
         num.classList.remove("wait"); num.textContent = "✓"; feedback(`${e.v1} gespeichert${r.queued ? " (offline)" : ""} · heute ${day}`, false);
         saveBtn.textContent = "Nächster Satz"; doneBtn.hidden = false; ctl(true);
       } catch (err) { toast(err.message, "err"); feedback("Nicht gespeichert – bitte noch einmal versuchen", false); saveBtn.textContent = "Satz speichern"; armed = true; }

@@ -49,7 +49,7 @@
   function apply() {
     const p = pref(), light = p === "light" || (p === "auto" && mq.matches);
     document.documentElement.dataset.theme = light ? "light" : "dark";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#F5F6FA" : "#0B1120");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#F3F5F7" : "#090B0E");
   }
   F.theme = { get: pref, set: (v) => { try { localStorage.setItem("fitTheme", v); } catch (e) {} apply(); } };
   mq.addEventListener?.("change", apply); apply();

@@ -536,3 +536,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.π Krafttraining im Vollbild
 - `#w` zeigt ein laufendes Training als Vollbild (`.wfs`): eine Übung pro Seite, Gewicht/Wiederholungen/RPE, Pausen-Timer, Wischen zur nächsten Übung. „Übersicht“ führt zur bisherigen Liste (`ws.view = "list"`). Beide nutzen `toggleSet` zum Speichern und denselben Pausen-Zustand `rest`.
 - Bilder: eigene animierte Figuren in `figures.js` (`GYM`, `F.gymFig`), Schlüssel wie in der Übungsliste `LIB`. Keine fremden Fotos (die Bilder in free-exercise-db sind laut Projekt nicht gesichert gemeinfrei).
+
+### 12.ρ Jahresrückblick
+- `rueckblick.js`: `#rueckblick` (im Januar automatisch das Vorjahr) oder `#rueckblick/<Jahr>`. Bilderstrecke mit einer Kennzahl pro Seite, am Ende ein Bild (1080 × 1920) mit bis zu 6 wählbaren Werten.
+- Gewicht, Schlaf, Supplements und Laufstrecken werden nur in der App gezeigt und stehen nie im geteilten Bild (`shareItems`).
+- Auf „Heute“ erscheint vom 15. Dezember bis 10. Januar ein wegtippbarer Hinweis.

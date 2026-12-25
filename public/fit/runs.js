@@ -261,18 +261,18 @@
   /* =====================================================================
      Teilen als Bild (WhatsApp, Instagram …)
      ===================================================================== */
-  const C = { bg: "#0B1120", card: "#141E35", fg: "#F1F5F9", mut: "#94A3B8", red: "#FB3B63", org: "#F97316", grn: "#34D399", blu: "#38BDF8", yel: "#FBBF24" };
+  const C = { bg: "#090B0E", card: "#14181E", fg: "#F4F6F8", mut: "#A7B0BC", red: "#FF3D67", org: "#F97316", grn: "#34D399", blu: "#38BDF8", yel: "#FBBF24" };
   function canvas(w = 1080, h = 1350) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
   function bg(ctx, w, h, accent) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
     const g = ctx.createRadialGradient(w * 0.15, h * 0.05, 10, w * 0.15, h * 0.05, w * 1.1); g.addColorStop(0, accent + "55"); g.addColorStop(1, "transparent"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     const g2 = ctx.createRadialGradient(w, h, 10, w, h, w * 0.9); g2.addColorStop(0, C.blu + "22"); g2.addColorStop(1, "transparent"); ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
   }
-  const font = (wt, px, fam = "Space Grotesk") => `${wt} ${px}px "${fam}", system-ui, sans-serif`;
-  function brand(ctx, w, h) { ctx.fillStyle = C.mut; ctx.font = font(500, 30, "Inter"); ctx.textAlign = "left"; ctx.fillText("Todo", 80, h - 70); const a = ctx.measureText("Todo").width; ctx.fillStyle = C.red; ctx.fillText("rotech", 80 + a, h - 70); const b = ctx.measureText("rotech").width; ctx.fillStyle = C.mut; ctx.fillText(" Fit", 80 + a + b, h - 70); }
+  const font = (wt, px, fam = "Barlow Condensed") => `${wt} ${px}px "${fam}", system-ui, sans-serif`;
+  function brand(ctx, w, h) { ctx.fillStyle = C.mut; ctx.font = font(500, 30, "Barlow"); ctx.textAlign = "left"; ctx.fillText("Todo", 80, h - 70); const a = ctx.measureText("Todo").width; ctx.fillStyle = C.red; ctx.fillText("rotech", 80 + a, h - 70); const b = ctx.measureText("rotech").width; ctx.fillStyle = C.mut; ctx.fillText(" Fit", 80 + a + b, h - 70); }
   function statGrid(ctx, items, x, y, cols, cw, ch) {
     items.forEach(([l, v, u], i) => { const cx = x + (i % cols) * cw, cy = y + Math.floor(i / cols) * ch;
-      ctx.fillStyle = C.mut; ctx.font = font(600, 26, "Inter"); ctx.textAlign = "left"; ctx.fillText(l.toUpperCase(), cx, cy);
+      ctx.fillStyle = C.mut; ctx.font = font(600, 26, "Barlow"); ctx.textAlign = "left"; ctx.fillText(l.toUpperCase(), cx, cy);
       ctx.fillStyle = C.fg; ctx.font = font(600, 68); ctx.fillText(v, cx, cy + 74); const vw = ctx.measureText(v).width; if (u) { ctx.fillStyle = C.mut; ctx.font = font(500, 30); ctx.fillText(u, cx + vw + 8, cy + 74); } });
   }
   async function shareCanvas(c, name, text) {
@@ -288,7 +288,7 @@
   }
   async function shareRun(e, m) {
     await document.fonts?.ready; const c = canvas(), ctx = c.getContext("2d"), W = c.width, H = c.height; bg(ctx, W, H, C.org);
-    ctx.fillStyle = C.org; ctx.font = font(700, 30, "Inter"); ctx.textAlign = "left"; ctx.fillText(`LAUF · ${dateDE(e.ts)}`, 80, 120);
+    ctx.fillStyle = C.org; ctx.font = font(700, 30, "Barlow"); ctx.textAlign = "left"; ctx.fillText(`LAUF · ${dateDE(e.ts)}`, 80, 120);
     ctx.fillStyle = C.fg; ctx.font = font(600, 64); ctx.fillText((e.note || "Lauf").slice(0, 26), 80, 200);
     const rt = routeSvg(e.meta?.poly, 920, 520, C.org, 10);
     if (rt) { const p = new Path2D(rt.d); ctx.save(); ctx.translate(80, 240); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = C.org + "40"; ctx.lineWidth = 30; ctx.stroke(p); ctx.strokeStyle = C.org; ctx.lineWidth = 10; ctx.stroke(p); ctx.restore(); }
@@ -306,9 +306,9 @@
     const min = Math.round(L.filter((e) => e.type === "activity").reduce((s, e) => s + (e.v2 || 0), 0) + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2);
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0)), sets = L.filter((e) => e.type === "strength").length;
     const c = canvas(), ctx = c.getContext("2d"), W = c.width, H = c.height; bg(ctx, W, H, C.red);
-    ctx.fillStyle = C.red; ctx.font = font(700, 30, "Inter"); ctx.textAlign = "left"; ctx.fillText(`MEIN TAG · ${dateDE(t)}`, 80, 120);
+    ctx.fillStyle = C.red; ctx.font = font(700, 30, "Barlow"); ctx.textAlign = "left"; ctx.fillText(`MEIN TAG · ${dateDE(t)}`, 80, 120);
     ringsCanvas(ctx, 300, 420, [push / (g.pushups || 100), min / (g.activeMin || 30), 0.0001 + ($$(".todo-i.ok").length / Math.max(1, $$(".todo-i").length))]);
-    ctx.font = font(600, 34, "Inter"); [["KRAFT", `${fmt(push)}/${fmt(g.pushups)}`, C.red], ["BEWEGUNG", `${fmt(min)}/${fmt(g.activeMin)} min`, C.grn], ["CHECK-IN", `${$$(".todo-i.ok").length}/${$$(".todo-i").length || "–"}`, C.blu]].forEach(([l, v, col], i) => { ctx.fillStyle = col; ctx.font = font(700, 26, "Inter"); ctx.fillText(l, 580, 300 + i * 120); ctx.fillStyle = C.fg; ctx.font = font(600, 58); ctx.fillText(v, 580, 360 + i * 120); });
+    ctx.font = font(600, 34, "Barlow"); [["KRAFT", `${fmt(push)}/${fmt(g.pushups)}`, C.red], ["BEWEGUNG", `${fmt(min)}/${fmt(g.activeMin)} min`, C.grn], ["CHECK-IN", `${$$(".todo-i.ok").length}/${$$(".todo-i").length || "–"}`, C.blu]].forEach(([l, v, col], i) => { ctx.fillStyle = col; ctx.font = font(700, 26, "Barlow"); ctx.fillText(l, 580, 300 + i * 120); ctx.fillStyle = C.fg; ctx.font = font(600, 58); ctx.fillText(v, 580, 360 + i * 120); });
     statGrid(ctx, [["Liegestütze", fmt(push), ""], ["Laufen", fmt(km, 1), "km"], ["Schritte", steps ? fmt(steps) : "–", ""], ["Kraftsätze", fmt(sets), ""]], 80, 800, 2, 480, 190);
     brand(ctx, W, H); await previewAndShare(c, `tag-${t}.png`, `Mein Tag: ${fmt(push)} Liegestütze${km ? `, ${fmt(km, 1)} km gelaufen` : ""} 💪`);
   }
@@ -318,10 +318,10 @@
     const km = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0), runsN = L.filter(isRun).length, push = L.filter((e) => e.type === "pushups").reduce((s, e) => s + (e.v1 || 0), 0);
     const tdays = new Set(L.filter((e) => ["pushups", "strength", "activity", "hold"].includes(e.type)).map((e) => dayKey(e.ts))).size, sets = L.filter((e) => e.type === "strength").length;
     const c = canvas(), ctx = c.getContext("2d"), W = c.width, H = c.height; bg(ctx, W, H, C.blu);
-    ctx.fillStyle = C.blu; ctx.font = font(700, 30, "Inter"); ctx.textAlign = "left"; ctx.fillText(`MEINE WOCHE · ${dateDE(ws).slice(0, 6)} – ${dateDE(addDays(ws, 6))}`, 80, 120);
+    ctx.fillStyle = C.blu; ctx.font = font(700, 30, "Barlow"); ctx.textAlign = "left"; ctx.fillText(`MEINE WOCHE · ${dateDE(ws).slice(0, 6)} – ${dateDE(addDays(ws, 6))}`, 80, 120);
     ctx.fillStyle = C.fg; ctx.font = font(700, 200); ctx.fillText(fmt(km, 1), 80, 360); const kw = ctx.measureText(fmt(km, 1)).width; ctx.fillStyle = C.mut; ctx.font = font(500, 56); ctx.fillText("km gelaufen", 100 + kw, 360);
     const vals = days.map((d) => E().filter((e) => isRun(e) && dayKey(e.ts) === d).reduce((s, e) => s + e.v1, 0)), mx = Math.max(1, ...vals);
-    days.forEach((d, i) => { const h = (vals[i] / mx) * 260, x = 80 + i * 132; ctx.fillStyle = C.card; ctx.fillRect(x, 440, 100, 260); ctx.fillStyle = vals[i] ? C.blu : C.card; ctx.fillRect(x, 700 - h, 100, h); ctx.fillStyle = C.mut; ctx.font = font(600, 28, "Inter"); ctx.textAlign = "center"; ctx.fillText(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][i], x + 50, 745); });
+    days.forEach((d, i) => { const h = (vals[i] / mx) * 260, x = 80 + i * 132; ctx.fillStyle = C.card; ctx.fillRect(x, 440, 100, 260); ctx.fillStyle = vals[i] ? C.blu : C.card; ctx.fillRect(x, 700 - h, 100, h); ctx.fillStyle = C.mut; ctx.font = font(600, 28, "Barlow"); ctx.textAlign = "center"; ctx.fillText(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][i], x + 50, 745); });
     ctx.textAlign = "left"; statGrid(ctx, [["Läufe", fmt(runsN), ""], ["Trainingstage", `${tdays}/7`, ""], ["Liegestütze", fmt(push), ""], ["Kraftsätze", fmt(sets), ""]], 80, 840, 2, 480, 190);
     brand(ctx, W, H); await previewAndShare(c, `woche-${ws}.png`, `Meine Woche: ${fmt(km, 1)} km, ${fmt(push)} Liegestütze, ${tdays} Trainingstage 🔥`);
   }
@@ -330,21 +330,11 @@
     const lastRun = E().filter(isRun)[0];
     root.innerHTML = `<p class="small muted">Erstellt ein Bild deiner Stats – zum Teilen per WhatsApp, Instagram oder Signal.</p>
       <div class="tpls"><button class="tpl" data-s="day"><b>${F.ic("target", "inl")} Mein Tag</b><span class="s">Ringe, Liegestütze, Schritte</span></button><button class="tpl" data-s="week"><b>${F.ic("calendar", "inl")} Meine Woche</b><span class="s">Kilometer, Trainingstage</span></button>
-      ${lastRun ? `<button class="tpl" data-s="run"><b>${F.ic("run", "inl")} Letzter Lauf</b><span class="s">${dateDE(lastRun.ts)} · ${fmt(lastRun.v1, 1)} km</span></button>` : ""}<a class="tpl" href="#rueckblick/${today().slice(0, 4)}"><b>${F.ic("trophy", "inl")} Jahresrückblick</b><span class="s">öffnen und dort teilen</span></a></div>`;
+      ${lastRun ? `<button class="tpl" data-s="run"><b>${F.ic("run", "inl")} Letzter Lauf</b><span class="s">${dateDE(lastRun.ts)} · ${fmt(lastRun.v1, 1)} km</span></button>` : ""}<a class="tpl" href="#rueckblick"><b>${F.ic("trophy", "inl")} Jahresrückblick</b><span class="s">öffnen und dort teilen</span></a></div>`;
     $$("[data-s]", root).forEach((b) => b.onclick = async () => { const s = b.dataset.s; if (s === "day") { location.hash = "#heute"; setTimeout(shareDay, 900); } else if (s === "week") shareWeek(); else shareRun(lastRun, (await F.api("run&ext=" + encodeURIComponent(lastRun.ext_id || "")).catch(() => ({}))).m); });
   } };
-  // Rückblick teilbar machen
-  const origWr = F.ROUTES.rueckblick?.render;
-  if (origWr) F.ROUTES.rueckblick.render = async (root, y) => {
-    await origWr(root, y); const b = document.createElement("button"); b.className = "btn block"; b.innerHTML = F.ic("share", "inl") + " Rückblick teilen"; root.prepend(b);
-    b.onclick = async () => {
-      await document.fonts?.ready; const c = canvas(1080, 1920), ctx = c.getContext("2d"); bg(ctx, 1080, 1920, C.yel);
-      ctx.fillStyle = C.yel; ctx.font = font(700, 34, "Inter"); ctx.textAlign = "center"; ctx.fillText("MEIN JAHR", 540, 200); ctx.fillStyle = C.fg; ctx.font = font(700, 260); ctx.fillText(y || today().slice(0, 4), 540, 440);
-      const items = $$(".wr:not(.hero)", root).slice(0, 6).map((el) => [el.querySelector(".l")?.textContent || "", el.querySelector("b")?.childNodes[0]?.textContent || "", el.querySelector("b small")?.textContent || ""]);
-      ctx.textAlign = "left"; items.forEach(([l, v, u], i) => { const yy = 620 + i * 190; ctx.fillStyle = C.card; ctx.beginPath(); ctx.roundRect?.(80, yy - 90, 920, 160, 30); ctx.fill(); ctx.fillStyle = C.mut; ctx.font = font(600, 28, "Inter"); ctx.fillText(l.toUpperCase(), 130, yy - 30); ctx.fillStyle = C.fg; ctx.font = font(700, 76); ctx.fillText(v, 130, yy + 46); const vw = ctx.measureText(v).width; ctx.fillStyle = C.mut; ctx.font = font(500, 36); ctx.fillText(u, 140 + vw, yy + 46); });
-      brand(ctx, 1080, 1920); await previewAndShare(c, `rueckblick-${y}.png`, `Mein Fitness-Jahr ${y} 💪`);
-    };
-  };
+  // Der Jahresrückblick (rueckblick.js) nutzt dieselben Zeichen-Helfer
+  F.shareKit = { canvas, font, brand, C, shareCanvas }; F.routeSvg = routeSvg;
 
   /* Startseite: Teilen-Knopf an der Ring-Karte, Lauf-Kacheln öffnen den letzten Lauf, Bestzeiten prüfen */
   F.hook("heute-mid", async (el) => {

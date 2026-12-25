@@ -521,32 +521,7 @@
       <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
       <section class="card"><h2>Abzeichen</h2><div class="badges">${months.map((x, i) => { const done = all[i].filter(([, , v, t]) => v >= t); return done.map(([ic, n]) => `<span class="badge on">${F.ic(ic, "inl")} ${n} · ${new Date(x + "-15").toLocaleDateString("de-DE", { month: "short", year: "2-digit" })}</span>`).join(""); }).join("") || `<span class="small muted">Schließe eine Monats-Challenge ab, um dein erstes Abzeichen zu bekommen.</span>`}
         ${st.best >= 7 ? `<span class="badge on">${F.ic("flame", "inl")} ${st.best}-Tage-Serie</span>` : ""}${lv.n >= 5 ? `<span class="badge on">${F.ic("star", "inl")} Level 5</span>` : ""}${lv.n >= 10 ? `<span class="badge on">🌟 Level 10</span>` : ""}</div></section>
-      <a class="card wrappedlink" href="#rueckblick/${today().slice(0, 4)}"><b>${F.ic("calendar", "inl")} Dein Jahresrückblick ${today().slice(0, 4)}</b><span class="s">Kilometer, Liegestütze, Bestleistungen und mehr →</span></a>`;
-  } };
-  F.ROUTES.rueckblick = { tab: "ziele", title: (y) => `Rückblick ${y || today().slice(0, 4)}`, render: async (root, y = today().slice(0, 4)) => {
-    const In = (e) => String(e.ts).startsWith(y), L = E().filter(In);
-    const runs = L.filter(isRun), km = runs.reduce((s, e) => s + (e.v1 || 0), 0), runMin = runs.reduce((s, e) => s + (e.v2 || 0), 0);
-    const push = L.filter((e) => e.type === "pushups").reduce((s, e) => s + (e.v1 || 0), 0);
-    const pushDays = dailyAgg(L.filter((e) => e.type === "pushups")).sort((a, b) => b[1] - a[1]);
-    const sets = L.filter((e) => e.type === "strength"), vol = sets.reduce((s, e) => s + (e.v1 || 0) * (e.v2 || 0) * (e.v3 || 1), 0);
-    const days = new Set(L.filter((e) => ["pushups", "strength", "activity", "hold"].includes(e.type)).map((e) => dayKey(e.ts))).size;
-    const longest = runs.reduce((b, e) => (!b || e.v1 > b.v1 ? e : b), null);
-    const byMonth = {}; runs.forEach((e) => { const m = String(e.ts).slice(5, 7); byMonth[m] = (byMonth[m] || 0) + e.v1; });
-    const topM = Object.entries(byMonth).sort((a, b) => b[1] - a[1])[0];
-    const W = L.filter((e) => e.type === "weight").sort((a, b) => (a.ts < b.ts ? -1 : 1));
-    const sleep = avg(L.filter((e) => e.type === "sleep").map((e) => e.v1));
-    const supp = new Set(L.filter((e) => e.type === "supp").map((e) => dayKey(e.ts))).size;
-    let xp = 0; xpByDay().forEach((v, d) => { if (d.startsWith(y)) xp += v; });
-    const card = (big, unit, label, sub = "", c = "#FB3B63") => `<section class="wr" style="--c:${c}"><span class="l">${label}</span><b>${big}<small>${unit}</small></b>${sub ? `<span class="s">${sub}</span>` : ""}</section>`;
-    root.innerHTML = `<section class="wr hero"><span class="l">Dein Jahr</span><b>${y}</b><span class="s">${days} aktive Tage · ${fmt(Math.round(xp))} XP</span></section>
-      ${card(fmt(km, 0), "km", "gelaufen", `${runs.length} Läufe · ${Math.round(runMin / 60)} Stunden${topM ? ` · stärkster Monat: ${new Date(`${y}-${topM[0]}-15`).toLocaleDateString("de-DE", { month: "long" })}` : ""}`, "#F97316")}
-      ${longest ? card(fmt(longest.v1, 1), "km", "längster Lauf", dateDE(longest.ts), "#F97316") : ""}
-      ${card(fmt(push), "", "Liegestütze", pushDays[0] ? `bester Tag: ${fmt(pushDays[0][1])} am ${dateDE(F.isoLocal(new Date(pushDays[0][0])))}` : "", "#FB3B63")}
-      ${sets.length ? card(fmt(vol / 1000, 1), "t", "bewegt im Krafttraining", `${sets.length} Sätze`, "#34D399") : ""}
-      ${W.length > 1 ? card(`${W[W.length - 1].v1 - W[0].v1 > 0 ? "+" : ""}${fmt(W[W.length - 1].v1 - W[0].v1, 1)}`, "kg", "Gewicht", `${fmt(W[0].v1, 1)} → ${fmt(W[W.length - 1].v1, 1)} kg`, "#A78BFA") : ""}
-      ${sleep ? card(fmt(sleep, 1), "h", "Ø Schlaf", "", "#818CF8") : ""}
-      ${supp ? card(fmt(supp), "", "Tage Supplements", "", "#38BDF8") : ""}
-      <p class="small muted center">Weiter so – nächstes Jahr wird noch stärker.</p>`;
+      <a class="card wrappedlink" href="#rueckblick"><b>${F.ic("calendar", "inl")} Dein Jahresrückblick ${F.reviewYear?.() || ""}</b><span class="s">Kilometer, Liegestütze, Bestleistungen und mehr →</span></a>`;
   } };
 
   /* =====================================================================

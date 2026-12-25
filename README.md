@@ -560,3 +560,12 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Gerechnet wird beim Anzeigen (`F.moved(e)`), nicht gespeichert: `(Anteil × Körpergewicht zum Zeitpunkt + Zusatzgewicht) × Wdh.` Alte Sätze sind dadurch automatisch dabei.
 - Anzeige: Zähler (Sensor, Tippen, Kamera), Speichermeldung, Analyse, Liegestütz-Detailseite, Krafttraining (Volumen), Jahresrückblick, Ziel „Bewegtes Gewicht“. Langhantel- und Maschinenübungen zählen nur das aufgelegte Gewicht. Hampelmann, Seil und Kettlebell haben keinen Körpergewichtsanteil.
 - **Vergleiche:** `VGL` in `app.js` (Kasten Bier bis Eiffelturm, runde Richtwerte), `F.vergleich(kg, turn)` baut den Text, `F.nextVgl(kg)` die nächste Marke. Karte „Weggedrückt“ auf der Startseite (`movedCard` in `plus.js`, der Tagesvergleich wechselt täglich), dazu Analyse, Liegestütz-Detailseite und Jahresrückblick.
+
+### 12.φ Ansporn (#ansporn, `ansporn.js`)
+- **Startseite:** eine Karte mit höchstens vier Zeilen (`F.anspornCard`, von `plus.js` aufgerufen). Alles Weitere auf der Seite „Ansporn“ (Menü → Motivation).
+- **Verletzungen gehen vor:** Ist Liegestütze oder Oberkörper pausiert (`F.injuryBlock`), schweigen Rekord-Ansporn, Zielvorschlag und Liegestütz-Duell. Aufgaben mit betroffener Region werden übersprungen. Nacken pausiert neu auch Liegestütze.
+- **Serie mit Joker:** ein verpasster Tag je Woche (Mo–So) ist frei, Verletzungstage zählen nicht als verpasst. `streak()` in `pro.js` und `streak_until()` in `api/ext.php` müssen dasselbe ergeben.
+- **Überraschungsaufgabe:** `QUESTS`, je Woche eine, 50 XP über `F.questXP`. **Zielvorschlag:** ab 5 von 7 Tagen geschafft +10 %, bei höchstens einem −20 %, nie automatisch.
+- **Weltreise:** Luftlinie zwischen Etappen, Karte `karte.json` (Natural Earth, gemeinfrei). **Belohnungen, Reise, Aufgaben** liegen im kv-Schlüssel `motiv`.
+- **Kumpels:** Tabellen `crew` und `cheers` in der Konten-Datenbank, beides freiwillig je Person. Teamziel zeigt nur das bewegte Gesamtgewicht, Anfeuern nur Art und Tatsache des heutigen Trainings. Routen `crew`, `crew_set`, `crew_cheer`, `crew_invite`, Push über `crew_messages()` im Cron (Rubrik „Kumpels“).
+- **Rekord in Reichweite:** `F.recordHint(key, count)` ab 3 Wiederholungen vor dem Rekord, in allen Zählern.

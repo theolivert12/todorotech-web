@@ -1,7 +1,7 @@
 /* Service Worker – Todorotech Fit
    App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "fit-v51";
-const SHELL = ["./", "index.html", "app.css", "sport.css", "app.js", "pro.js", "plus.js", "next.js", "runs.js", "lean.js", "icons.js", "nav.js", "friends.js", "fasting.js", "injury.js", "food.js", "nutrition.js", "quotes.js", "figures.js", "posture.js", "pose.js", "healthimport.js", "events.js", "notify.js", "dupes.js", "rueckblick.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
+const CACHE = "fit-v52";
+const SHELL = ["./", "index.html", "app.css", "sport.css", "app.js", "pro.js", "plus.js", "next.js", "runs.js", "lean.js", "icons.js", "nav.js", "friends.js", "fasting.js", "injury.js", "food.js", "nutrition.js", "quotes.js", "figures.js", "posture.js", "pose.js", "healthimport.js", "events.js", "notify.js", "dupes.js", "rueckblick.js", "ansporn.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
   "/assets/fonts/space-grotesk-latin-wght-normal.woff2", "/assets/fonts/inter-latin-wght-normal.woff2", "/assets/fonts/jetbrains-mono-latin-wght-normal.woff2"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -51,6 +51,13 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(fetch("api/?r=entries", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-Fit": "1" },
       body: JSON.stringify({ items: [{ type: "meal", ts, v1: 1, source: "notification", meta: { kind: k } }] }) })
       .then((r) => self.registration.showNotification(r.ok ? `✓ ${L[k] || "Mahlzeit"} eingetragen` : "Konnte nicht speichern", { body: r.ok ? "Guten Appetit! Dein Fasten-Timer ist aktualisiert." : "Bitte in der App eintragen.", tag: "fit-done", badge: "icons/badge-96.png", data: { url: "/fit/#fasten" } }))
+      .catch(() => {}));
+    return;
+  }
+  if (e.action && e.action.startsWith("cheer:")) { // Kumpel direkt aus der Benachrichtigung anfeuern
+    const [, to, em] = e.action.split(":");
+    e.waitUntil(fetch("api/?r=crew_cheer", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-Fit": "1" }, body: JSON.stringify({ to: Number(to), e: Number(em) }) })
+      .then((r) => self.registration.showNotification(r.ok ? "Angefeuert ✓" : "Hat nicht geklappt", { body: r.ok ? "Dein Gruß ist unterwegs." : "Bitte in der App versuchen.", tag: "fit-done", badge: "icons/badge-96.png", data: { url: "/fit/#ansporn" } }))
       .catch(() => {}));
     return;
   }

@@ -32,6 +32,8 @@
       ["events", "flag", "Wettbewerbe", "", cat("events"), "#wettbewerbe", [
         ["ev-invite", "Einladungen zu neuen Wettbewerben", "", sub("ev-invite")], ["ev-join", "Jemand macht bei deinem mit", "", sub("ev-join")],
         ["ev-overtake", "Du wurdest überholt", "höchstens alle 2 Stunden", sub("ev-overtake")], ["ev-result", "Ergebnis am Ende", "", sub("ev-result")]]],
+      ["crew", "users", "Kumpels", "", cat("crew"), "#ansporn", [
+        ["crew-done", "Jemand hat heute trainiert", "je Person höchstens einmal am Tag", sub("crew-done")], ["crew-got", "Du wirst angefeuert", "", sub("crew-got")], ["crew-invite", "Einladungen", "", sub("crew-invite")]]],
       ["report", "chart", "Wochenbericht", "montags ab 7 Uhr", rep.push !== false, null],
       ["reminders", "calendar", "Erinnerungen", "Morgenmessung, Trainingsplan, Wiegen, Blutdruck-Protokoll", cat("reminders"), null, [
         ["p:morning", `Morgenmessung (Puls/HRV) <input type="time" id="nMt" value="${esc(prof.morningTime || "07:00")}">`, "", !!prof.morning], ["p:plans", "Trainingsplan-Tage", "", prof.plans !== false],
@@ -45,7 +47,7 @@
       </section>
       <div class="sgrp-b ngroups ${n.all === false ? "muted-all" : ""}">${groups.map(([k, i, t, s, on, link, subs, dis]) => `<section class="card ngrp" data-g="${k}">
         <div class="nrow head"><span class="ico">${ic(i)}</span><span><b>${t}</b>${s ? `<span class="small muted">${s}</span>` : ""}</span>${tg("c:" + k, on, dis)}</div>
-        ${subs || link ? `<div class="nfoot">${subs ? `<details><summary>Einzeln wählen</summary><div class="nsubs ${on ? "" : "off"}">${subs.map(([id, tt, ss, o]) => row(id, tt, ss, o)).join("")}</div></details>` : ""}${link ? `<a href="${link}">${dis ? "Einrichten" : k === "events" ? "Öffnen" : "Zeiten"} ›</a>` : ""}</div>` : ""}
+        ${subs || link ? `<div class="nfoot">${subs ? `<details><summary>Einzeln wählen</summary><div class="nsubs ${on ? "" : "off"}">${subs.map(([id, tt, ss, o]) => row(id, tt, ss, o)).join("")}</div></details>` : ""}${link ? `<a href="${link}">${dis ? "Einrichten" : ["events", "crew"].includes(k) ? "Öffnen" : "Zeiten"} ›</a>` : ""}</div>` : ""}
       </section>`).join("")}</div>
       <div data-hook="notify"></div>
       <p class="small muted">Gilt für dein Konto auf allen Geräten. Einzelne Benachrichtigungen lassen sich auch direkt am Handy über die App-Einstellungen stummschalten.</p>`;

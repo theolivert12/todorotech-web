@@ -459,6 +459,7 @@
         case "weight": case "hr": case "bp": case "sleep": case "lab": { const k = d + e.type; if (!once.has(k)) { once.add(k); add(d, 5); } break; }
       }
     });
+    (F.questXP?.() || []).forEach(([d, v]) => add(d, v));
     return m;
   }
   const LV_NAMES = [[1, "Starter"], [5, "Aktiv"], [10, "Athlet"], [15, "Ausdauer-Profi"], [20, "Eisern"], [30, "Elite"], [40, "Legende"]];
@@ -517,7 +518,7 @@
     root.innerHTML = `<section class="card lvl"><div class="lvl-row"><div class="lvl-badge big">${lv.n}</div><div style="flex:1;min-width:0"><span class="l">${lv.name}</span><b style="font-family:var(--display);font-size:1.4rem">${fmt(xp)} XP gesamt</b>
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">noch ${fmt(lv.need - lv.cur)} XP bis Level ${lv.n + 1}</span></div></div>
         ${chart([{ name: "XP", color: "#FBBF24", bars: true, zero: true, pts: last30 }])}
-        <p class="small muted" style="margin:0">XP gibt es für alles: ½ pro Liegestütz, 5 pro Kraftsatz, 10 pro Laufkilometer, 5 pro Messung/Supplement-Gruppe, 10 pro Check-in, 15 pro Atemübung.</p></section>
+        <p class="small muted" style="margin:0">XP gibt es für alles: ½ pro Liegestütz, 5 pro Kraftsatz, 10 pro Laufkilometer, 5 pro Messung/Supplement-Gruppe, 10 pro Check-in, 15 pro Atemübung, 50 pro Überraschungsaufgabe.</p></section>
       <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
       <section class="card"><h2>Abzeichen</h2><div class="badges">${months.map((x, i) => { const done = all[i].filter(([, , v, t]) => v >= t); return done.map(([ic, n]) => `<span class="badge on">${F.ic(ic, "inl")} ${n} · ${new Date(x + "-15").toLocaleDateString("de-DE", { month: "short", year: "2-digit" })}</span>`).join(""); }).join("") || `<span class="small muted">Schließe eine Monats-Challenge ab, um dein erstes Abzeichen zu bekommen.</span>`}
         ${st.best >= 7 ? `<span class="badge on">${F.ic("flame", "inl")} ${st.best}-Tage-Serie</span>` : ""}${lv.n >= 5 ? `<span class="badge on">${F.ic("star", "inl")} Level 5</span>` : ""}${lv.n >= 10 ? `<span class="badge on">🌟 Level 10</span>` : ""}</div></section>

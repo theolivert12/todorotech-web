@@ -9,7 +9,7 @@
   // Körperregion → Name, Symbol, betroffene Muskeln (Kraft-Logger), Vorschlag was pausiert wird
   const AREAS = {
     schulter: ["Schulter", ["Schultern", "Brust", "Trizeps"], ["pushups", "upper"]],
-    nacken: ["Nacken", ["Schultern", "Rücken"], ["upper"]],
+    nacken: ["Nacken", ["Schultern", "Rücken"], ["pushups", "upper"]],
     ellenbogen: ["Ellenbogen", ["Bizeps", "Trizeps", "Unterarme"], ["pushups", "upper"]],
     handgelenk: ["Handgelenk", ["Unterarme"], ["pushups", "upper"]],
     brust: ["Brust / Rippen", ["Brust"], ["pushups", "upper", "core"]],

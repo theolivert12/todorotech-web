@@ -140,9 +140,11 @@
         <div class="todo">${todo.filter((x) => !x[0] || showDone).filter((x, i) => x[0] || F.state.showAllTodo || i < 4).map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
           ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}<div class="todo-foot">${openN > 4 && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${openN - 4} weitere offen</button>` : ""}${done ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${done} erledigt`}</button>` : ""}</div></div>
       </section>
+      <div data-an hidden></div>
       ${movedCard()}
       <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
           <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;
+    F.anspornCard?.($("[data-an]", el)).catch((e) => console.error(e));
     $$("[data-supp]", el).forEach((b) => b.onclick = async () => {
       if (b.disabled) return; b.disabled = true; b.classList.add("busy");
       const g = (F.state._supps?.groups || []).find((x) => x.id === b.dataset.supp);

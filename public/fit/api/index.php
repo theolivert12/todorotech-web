@@ -363,6 +363,7 @@ case 'POST account_delete':
     require_login(); if (!is_admin()) fail('Nur für Admins.', 403);
     $id = (int)(body()['id'] ?? 0); if ($id <= 1 || $id === uid()) fail('Dieses Konto kann nicht gelöscht werden.');
     adb()->prepare('DELETE FROM accounts WHERE id = ?')->execute([$id]); adb()->prepare('DELETE FROM passkeys WHERE uid = ?')->execute([$id]);
+    crew_db()->prepare('DELETE FROM crew WHERE uid = ?')->execute([$id]); crew_db()->prepare('DELETE FROM cheers WHERE from_uid = ? OR to_uid = ?')->execute([$id, $id]);
     foreach ([user_db_file($id), user_db_file($id) . '-wal', user_db_file($id) . '-shm'] as $f) if (is_file($f)) @unlink($f);
     out(['ok' => true]);
 

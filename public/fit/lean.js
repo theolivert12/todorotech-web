@@ -21,7 +21,7 @@
   const MENU = [
     ["Training", [["dumbbell", "Krafttraining", "#w"], ["scan", "Zähler", "#erfassen", openCard("c-train")], ["route", "Laufplan", "#lauf"], ["posture", "Haltung", "#haltung"]]],
     ["Gesundheit", [["utensils", "Ernährung", "#ernaehrung"], ["timer", "Fasten", "#fasten"], ["pill", "Supplements", "#supps"], ["wind", "Atemübung", "#atem"], ["cross", "Verletzungen", "#verletzung"]]],
-    ["Mit Freunden", [["flag", "Wettbewerbe", "#wettbewerbe"], ["share", "Teilen", "#teilen"]]],
+    ["Motivation", [["flame", "Ansporn", "#ansporn"], ["flag", "Wettbewerbe", "#wettbewerbe"], ["share", "Teilen", "#teilen"]]],
   ];
   function openMenu() {
     if (!menu) menu = mkSheet("menusheet");

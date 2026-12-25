@@ -13,7 +13,7 @@ function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '
 function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
 function kv_get(string $k, $default = null) { $v = setting('kv:' . $k); return $v === null ? $default : json_decode($v, true); }
 function kv_set(string $k, $v): void { setting('kv:' . $k, json_encode($v, JSON_UNESCAPED_UNICODE)); }
-const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition', 'posture', 'recipes', 'notify'];
+const KV_KEYS = ['plans', 'reminders', 'profile', 'bp_protocol', 'badges_seen', 'run_settings', 'report', 'daily', 'coach', 'supps', 'templates', 'race', 'challenges', 'fasting', 'injuries', 'nutrition', 'posture', 'recipes', 'notify', 'motiv'];
 
 /* ---------------- EC-Hilfen ---------------- */
 function ec_pub_pem_from_raw(string $raw65): string {
@@ -81,7 +81,7 @@ function webpush_send(array $sub, array $msg): int {
 /** Zu welcher Rubrik gehört eine Benachrichtigung? (für die Schalter unter „Benachrichtigungen“) */
 function notify_cat(array $msg): string {
     $t = (string)($msg['tag'] ?? '');
-    foreach (['coach-' => 'coach', 'supp-' => 'supps', 'fast-' => 'fasting', 'nutri-' => 'nutrition', 'posture' => 'posture', 'ev-' => 'events', 'weekly' => 'report'] as $p => $c) if (str_starts_with($t, $p)) return $c;
+    foreach (['coach-' => 'coach', 'supp-' => 'supps', 'fast-' => 'fasting', 'nutri-' => 'nutrition', 'posture' => 'posture', 'ev-' => 'events', 'crew-' => 'crew', 'weekly' => 'report'] as $p => $c) if (str_starts_with($t, $p)) return $c;
     return 'reminders';
 }
 function notify_allowed(array $msg): bool {
@@ -137,6 +137,7 @@ function run_cron(): array {
     foreach (nutrition_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     foreach (posture_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     try { foreach (event_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) {}
+    try { foreach (crew_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) {}
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -377,9 +378,7 @@ function coach_messages(array $c, callable $due): array {
         if ($e['type'] === 'weight') $weight = true;
     }
     // Serie bis gestern
-    $streak = 0; $d = date('Y-m-d', strtotime('-1 day'));
-    $st = db()->prepare("SELECT 1 FROM entries WHERE type IN ('pushups','strength','hold','activity') AND substr(ts,1,10) = ? LIMIT 1");
-    while (true) { $st->execute([$d]); if (!$st->fetchColumn()) break; $streak++; $d = date('Y-m-d', strtotime("$d -1 day")); if ($streak > 999) break; }
+    [$streak, $joker] = streak_until(date('Y-m-d', strtotime('-1 day')));
     // Verletzung: keine Liegestütz-Erinnerungen, solange eine aktive Verletzung sie pausiert
     $pausePush = false; foreach ((kv_get('injuries', []) ?: []) as $inj) if (empty($inj['end']) && array_intersect(['pushups', 'all'], $inj['pauses'] ?? [])) $pausePush = true;
     if ($pausePush) $g['pushups'] = 0;
@@ -389,7 +388,7 @@ function coach_messages(array $c, callable $due): array {
         $out[] = ['title' => 'Guten Morgen 👋', 'body' => 'Kurz aufs Gewicht – dauert 10 Sekunden und hält deinen Trend genau.', 'url' => '/fit/#q/weight', 'tag' => 'coach-morning'];
     if ($due($c['evening'])) {
         if ($rest > 0) $out[] = ['title' => "Noch $rest Liegestütze bis {$g['pushups']}", 'body' => $push > 0 ? "Schon " . (int)$push . " geschafft – z. B. $sets Sätze à $per und der Ring ist zu." : "Heute noch keine – $sets Sätze à $per reichen. Los geht's! 💪", 'url' => '/fit/#q/push', 'tag' => 'coach-evening', 'actions' => [['action' => "push:$per", 'title' => "+$per eingetragen"], ['action' => 'open', 'title' => 'Öffnen']]];
-        elseif (!$trained && $streak >= 2) $out[] = ['title' => "🔥 $streak Tage in Folge", 'body' => 'Heute fehlt noch eine Einheit, damit die Serie hält.', 'url' => '/fit/#heute', 'tag' => 'coach-evening'];
+        elseif (!$trained && $streak >= 2) $out[] = ['title' => "🔥 $streak Tage in Folge", 'body' => $joker ? 'Heute noch keine Einheit. Pause ist auch okay: Dein Joker für diese Woche ist noch frei.' : 'Heute fehlt noch eine Einheit, damit die Serie hält.', 'url' => '/fit/#heute', 'tag' => 'coach-evening'];
     }
     // Supplements: Erinnerung nur, wenn die Gruppe heute noch nicht abgehakt ist
     foreach ((kv_get('supps', [])['groups'] ?? []) as $grp) {
@@ -403,7 +402,7 @@ function coach_messages(array $c, callable $due): array {
     if (!$mood && !empty($c['moodTime']) && $due($c['moodTime'])) $out[] = ['title' => 'Wie war dein Tag?', 'body' => '10 Sekunden: Stimmung, Energie, Stress – daraus lernst du, was dir guttut.', 'url' => '/fit/#q/mood', 'tag' => 'coach-mood'];
     if ($due($c['late']) && $rest > 0 && $rest < (int)$g['pushups'])
         $out[] = ['title' => 'Letzter Aufruf für heute', 'body' => "Nur noch $rest Liegestütze – das schaffst du vor dem Schlafen.", 'url' => '/fit/#q/push', 'tag' => 'coach-late', 'actions' => [['action' => "push:" . min($rest, 30), 'title' => '+' . min($rest, 30) . ' eingetragen'], ['action' => 'open', 'title' => 'Öffnen']]];
-    elseif ($due($c['late']) && $rest > 0 && $streak >= 3)
+    elseif ($due($c['late']) && $rest > 0 && $streak >= 3 && !$joker && !$trained)
         $out[] = ['title' => "Serie retten: $streak Tage", 'body' => "Ein schneller Satz $per Liegestütze reicht, damit die Serie weiterläuft.", 'url' => '/fit/#q/push', 'tag' => 'coach-late'];
     return $out;
 }
@@ -604,6 +603,67 @@ function push_others(array $msg, array $only = []): void {
         use_user($u); try { push_all($msg); } catch (Throwable $e) {}
     }
     use_user($prev);
+}
+/** Serie bis zu einem Tag. Ein verpasster Tag je Woche (Mo–So) ist frei (Joker), Tage mit eingetragener Verletzung zählen nicht als verpasst.
+    Muss zu streak() in pro.js passen. Gibt [Länge, Joker diese Woche noch frei] zurück. */
+function streak_until(string $d): array {
+    $days = array_flip(db()->query("SELECT DISTINCT substr(ts,1,10) FROM entries WHERE type IN ('pushups','strength','hold','activity')")->fetchAll(PDO::FETCH_COLUMN));
+    $inj = kv_get('injuries', []) ?: []; $hurt = function ($k) use ($inj) { foreach ($inj as $i) if (($i['start'] ?? '9') <= $k && (empty($i['end']) || $i['end'] >= $k)) return true; return false; };
+    $first = $days ? min(array_keys($days)) : '9999'; $n = 0; $used = []; $wk = fn($k) => date('o-W', strtotime($k)); $gap = [];
+    for (; $d >= $first; $d = date('Y-m-d', strtotime("$d -1 day"))) {
+        if (isset($days[$d])) { $n++; foreach ($gap as $w) $used[$w] = 1; $gap = []; continue; }
+        if ($hurt($d)) continue;
+        if (isset($used[$wk($d)]) || in_array($wk($d), $gap, true)) break;
+        $gap[] = $wk($d);
+    }
+    return [$n, !isset($used[date('o-W')])];
+}
+
+/* ---------------- Kumpels: Teamziel und Anfeuern (freiwillig, je Person einschaltbar) ----------------
+   Teamziel: sichtbar ist nur das insgesamt bewegte Gewicht. Anfeuern: sichtbar ist nur, OB und welche Art heute trainiert wurde. */
+const CREW_EMOJI = ['💪', '🔥', '👏'];
+function crew_db(): PDO {
+    static $ok = false; $a = adb();
+    if (!$ok) { $a->exec("CREATE TABLE IF NOT EXISTS crew (uid INTEGER PRIMARY KEY, team INTEGER NOT NULL DEFAULT 0, cheer INTEGER NOT NULL DEFAULT 0, kg REAL NOT NULL DEFAULT 0, updated TEXT);
+      CREATE TABLE IF NOT EXISTS cheers (from_uid INTEGER NOT NULL, to_uid INTEGER NOT NULL, day TEXT NOT NULL, emoji TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (from_uid, to_uid, day));"); $ok = true; }
+    return $a;
+}
+function crew_row(int $u): array { $q = crew_db()->prepare('SELECT * FROM crew WHERE uid = ?'); $q->execute([$u]); return $q->fetch() ?: ['uid' => $u, 'team' => 0, 'cheer' => 0, 'kg' => 0]; }
+/** Was hat eine Person heute trainiert? Nur die Art, keine Zahlen. */
+function crew_today(int $u): array {
+    $prev = uid(); use_user($u);
+    try {
+        $q = db()->prepare("SELECT DISTINCT CASE WHEN type='pushups' THEN 'Liegestütze' WHEN type='strength' THEN 'Krafttraining' WHEN type='hold' THEN 'Halteübung' WHEN json_extract(meta,'$.sport') IN ('Run','TrailRun','VirtualRun','Laufen') THEN 'Lauf' ELSE 'Sport' END FROM entries WHERE type IN ('pushups','strength','hold','activity') AND substr(ts,1,10) = ?");
+        $q->execute([date('Y-m-d')]); return $q->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) { return []; } finally { use_user($prev); }
+}
+function crew_people(string $col): array { // $col: 'team' oder 'cheer'
+    return crew_db()->query("SELECT c.uid, a.name, c.kg FROM crew c JOIN accounts a ON a.id = c.uid WHERE c.$col = 1 ORDER BY c.kg DESC, a.name")->fetchAll();
+}
+function crew_state(): array {
+    date_default_timezone_set('Europe/Berlin'); $me = crew_row(uid()); $t = date('Y-m-d');
+    $out = ['team' => (bool)$me['team'], 'cheer' => (bool)$me['cheer'], 'others' => (int)adb()->query('SELECT COUNT(*) FROM accounts')->fetchColumn() - 1, 'members' => [], 'feed' => [], 'got' => []];
+    $out['teamN'] = count(crew_people('team')); $out['cheerN'] = count(crew_people('cheer'));
+    if ($me['team']) $out['members'] = array_map(fn($p) => ['name' => $p['name'], 'kg' => round((float)$p['kg']), 'me' => (int)$p['uid'] === uid()], crew_people('team'));
+    if ($me['cheer']) {
+        $q = crew_db()->prepare('SELECT to_uid, emoji FROM cheers WHERE from_uid = ? AND day = ?'); $q->execute([uid(), $t]); $sent = $q->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach (crew_people('cheer') as $p) if ((int)$p['uid'] !== uid()) $out['feed'][] = ['uid' => (int)$p['uid'], 'name' => $p['name'], 'did' => crew_today((int)$p['uid']), 'sent' => $sent[$p['uid']] ?? null];
+        $q = crew_db()->prepare('SELECT a.name, c.emoji FROM cheers c JOIN accounts a ON a.id = c.from_uid WHERE c.to_uid = ? AND c.day = ?'); $q->execute([uid(), $t]); $out['got'] = $q->fetchAll();
+    }
+    return $out;
+}
+/** Cron: ein Kumpel hat heute trainiert (je Person einmal am Tag). */
+function crew_messages(): array {
+    date_default_timezone_set('Europe/Berlin'); $h = (int)date('G'); if ($h < 8 || $h >= 22 || !crew_row(uid())['cheer']) return [];
+    $t = date('Y-m-d'); $seen = kv_get('crew_seen', []) ?: []; if (($seen['d'] ?? '') !== $t) $seen = ['d' => $t, 'u' => []]; $out = [];
+    foreach (crew_people('cheer') as $p) {
+        $u = (int)$p['uid']; if ($u === uid() || in_array($u, $seen['u'], true)) continue;
+        $did = crew_today($u); if (!$did) continue; $seen['u'][] = $u;
+        $q = crew_db()->prepare('SELECT 1 FROM cheers WHERE from_uid = ? AND to_uid = ? AND day = ?'); $q->execute([uid(), $u, $t]); if ($q->fetchColumn()) continue;
+        $out[] = ['title' => "{$p['name']} hat heute trainiert", 'body' => implode(', ', $did) . '. Feuerst du an?', 'url' => '/fit/#ansporn', 'tag' => "crew-$u", 'kind' => 'crew-done',
+            'actions' => [['action' => "cheer:$u:0", 'title' => '💪'], ['action' => "cheer:$u:1", 'title' => '🔥']]];
+    }
+    kv_set('crew_seen', $seen); return $out;
 }
 /** Cron: überholt worden? Wettbewerb vorbei? (je Person) */
 function event_messages(): array {
@@ -893,6 +953,31 @@ function ext_route(string $r): void {
         kv_set('webauthn_creds', array_values(array_filter(kv_get('webauthn_creds', []), fn($c) => $c['id'] !== $id)));
         adb()->prepare('DELETE FROM passkeys WHERE cred_id = ? AND uid = ?')->execute([$id, uid()]);
         out(['ok' => true]);
+
+    case 'POST crew': // Stand abholen, eigenes bewegtes Gewicht mitgeben
+        require_login(); $kg = body()['kg'] ?? null;
+        if (is_numeric($kg) && (float)$kg >= 0 && (float)$kg < 1e8) crew_db()->prepare('UPDATE crew SET kg = ?, updated = ? WHERE uid = ? AND team = 1')->execute([round((float)$kg), now(), uid()]);
+        out(crew_state());
+    case 'POST crew_set':
+        require_login(); $b = body(); $r0 = crew_row(uid());
+        $team = array_key_exists('team', $b) ? (int)!empty($b['team']) : (int)$r0['team']; $cheer = array_key_exists('cheer', $b) ? (int)!empty($b['cheer']) : (int)$r0['cheer'];
+        $kg = $team ? (is_numeric($b['kg'] ?? null) ? max(0, min(1e8, (float)$b['kg'])) : (float)$r0['kg']) : 0; // beim Aussteigen wird der eigene Wert gelöscht
+        crew_db()->prepare('INSERT INTO crew(uid, team, cheer, kg, updated) VALUES(?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET team = excluded.team, cheer = excluded.cheer, kg = excluded.kg, updated = excluded.updated')->execute([uid(), $team, $cheer, $kg, now()]);
+        out(crew_state());
+    case 'POST crew_cheer':
+        require_login(); date_default_timezone_set('Europe/Berlin'); $b = body(); $to = (int)($b['to'] ?? 0); $em = CREW_EMOJI[(int)($b['e'] ?? 0)] ?? CREW_EMOJI[0];
+        if (!crew_row(uid())['cheer']) fail('Schalte zuerst das Anfeuern ein.');
+        if ($to === uid() || !account($to) || !crew_row($to)['cheer']) fail('Diese Person macht beim Anfeuern nicht mit.', 404);
+        if (!crew_today($to)) fail('Heute gibt es noch kein Training zum Anfeuern.');
+        $q = crew_db()->prepare('INSERT OR IGNORE INTO cheers(from_uid, to_uid, day, emoji, created) VALUES(?,?,?,?,?)'); $q->execute([uid(), $to, date('Y-m-d'), $em, now()]);
+        if ($q->rowCount()) { $me = account()['name'] ?? 'Jemand'; push_others(['title' => "$em $me feuert dich an", 'body' => 'Dein Training heute kam gut an.', 'url' => '/fit/#ansporn', 'tag' => 'crew-got-' . uid(), 'kind' => 'crew-got'], [$to]); }
+        out(crew_state());
+    case 'POST crew_invite':
+        require_login(); date_default_timezone_set('Europe/Berlin'); $r0 = crew_row(uid()); if (!$r0['team'] && !$r0['cheer']) fail('Mach zuerst selbst mit.');
+        if (setting('crew_invited') === date('Y-m-d')) fail('Heute hast du schon eingeladen.'); setting('crew_invited', date('Y-m-d'));
+        $me = account()['name'] ?? 'Jemand'; $not = []; foreach (adb()->query('SELECT id FROM accounts')->fetchAll(PDO::FETCH_COLUMN) as $u) { $c = crew_row((int)$u); if ((int)$u !== uid() && (!$c['team'] || !$c['cheer'])) $not[] = (int)$u; }
+        if ($not) push_others(['title' => "$me lädt dich ein", 'body' => 'Gemeinsam Gewicht wegdrücken und euch anfeuern. Machst du mit?', 'url' => '/fit/#ansporn', 'tag' => 'crew-invite', 'kind' => 'crew-invite'], $not);
+        out(['ok' => true, 'n' => count($not)]);
 
     case 'GET events':
         require_login();

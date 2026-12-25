@@ -12,7 +12,7 @@
   let KVP = null; // gleichzeitige Aufrufe teilen sich eine Anfrage
   async function kv() { if (KV) return KV; if (!KVP) KVP = api("kv").then((r) => (KV = r)).finally(() => { KVP = null; }); return KVP; }
   async function kvSet(k, v) { (await kv())[k] = v; await api("kv", { k, v }); }
-  F.kv = kv; F.kvSet = kvSet;
+  F.kv = kv; F.kvSet = kvSet; F.kvNow = () => KV; // schon geladener Stand oder null
 
   /* ============ Profil & Herzfrequenz-Grundlagen ============ */
   const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -174,11 +174,19 @@
   /* ============ Rekorde, Serien, Abzeichen ============ */
   function streak() {
     const days = new Set(E().filter((e) => ["pushups", "strength", "hold", "activity"].includes(e.type)).map((e) => dayKey(e.ts)));
-    let cur = 0, d = today(); if (!days.has(d)) d = addDays(d, -1);
-    while (days.has(d)) { cur++; d = addDays(d, -1); }
-    const sorted = [...days].sort(); let best = 0, run = 0, prev = null;
-    sorted.forEach((k) => { run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; });
-    return { current: cur, best };
+    // Joker: ein verpasster Tag je Woche (Mo–So) lässt die Serie leben. Tage mit eingetragener Verletzung gelten nicht als verpasst. Gleiche Regel: streak_until() in api/ext.php
+    const inj = KV?.injuries || [], hurt = (k) => inj.some((i) => i.start <= k && (!i.end || i.end >= k)), first = [...days].sort()[0];
+    if (!first) return { current: 0, best: 0, joker: true, saved: null };
+    // längstes Fenster bis zu jedem Tag, in dem je Woche höchstens ein Tag fehlt
+    const L = [], miss = new Map(), t = today(); let l = 0, n = 0, best = 0;
+    for (let k = first; k <= t; k = addDays(k, 1)) {
+      const on = days.has(k), m = !on && k !== t && !hurt(k), w = weekStart(k); L.push([k, on, m, w]);
+      if (on) n++; if (m) miss.set(w, (miss.get(w) || 0) + 1);
+      while (m && miss.get(w) > 1) { const x = L[l++]; if (x[1]) n--; if (x[2]) miss.set(x[3], miss.get(x[3]) - 1); }
+      best = Math.max(best, n);
+    }
+    const win = L.slice(l), a = win.findIndex((x) => x[1]), out = a < 0 ? [] : win.slice(a).filter((x) => x[2]);
+    return { current: n, best, joker: !out.some((x) => x[3] === weekStart(t)), saved: out.length ? out[out.length - 1][0] : null };
   }
   function records() {
     const R = [];

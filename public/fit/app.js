@@ -562,7 +562,7 @@
         <div class="seg modes" data-modes>${window.FIT.camFor?.(key) ? `<button data-cam>Kamera</button>` : ""}${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
         <p class="small muted">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
       </div>
-      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="ct-sub" data-sub></div><div class="ct-kg" data-kgl></div><div class="ct-sets" data-sets></div></div></div>
+      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="ct-sub" data-sub></div><div class="ct-kg" data-kgl></div><div class="ct-rec" data-rec aria-live="polite"></div><div class="ct-sets" data-sets></div></div></div>
       <div class="ct-foot">
         ${isRep ? `<div class="ct-stats"><div><b data-day>0</b>heute gesamt</div><div><b data-avg>–</b>pro Wdh.</div><div><b data-setn>0</b>Sätze gerade</div></div>` : ""}
         ${["accel", "angle", "peak"].includes(mode) ? `<div class="meter" aria-hidden="true"><i data-meter></i></div>` : ""}
@@ -587,13 +587,13 @@
     };
     const dayTotal = () => state.entries.filter((e) => exKey(e) === key && ["pushups", "strength"].includes(e.type) && dayKey(e.ts) === today()).reduce((n, e) => n + (Number(e.v1) || 0) * (e.type === "strength" ? e.v3 || 1 : 1), 0);
     const show = () => {
-      if (isRep) { num.textContent = count; $("[data-day]", el).textContent = fmt(dayTotal() + count); $("[data-setn]", el).textContent = session.length; $("[data-kgl]", el).innerHTML = kgLine(key, count, $("[data-kg]", el)?.value); }
+      if (isRep) { num.textContent = count; $("[data-day]", el).textContent = fmt(dayTotal() + count); $("[data-setn]", el).textContent = session.length; $("[data-kgl]", el).innerHTML = kgLine(key, count, $("[data-kg]", el)?.value); window.FIT.showRecord?.(el, key, count); }
       el.classList.toggle("has", !isRep || count > 0); showSets();
     };
     const rep = () => {
       const t = Date.now(); if (saving || t - lastRep < 300) return;
       if (lastRep && t - lastRep < 15000) repTimes.push((t - lastRep) / 1000);
-      lastRep = t; count++; auto++; show(); vibrate(25); beep(); say(count);
+      lastRep = t; count++; auto++; show(); vibrate(25); beep(); say(count); window.FIT.showRecord?.(el, key, count, true);
       if (plan && plan.targets[plan.idx] === count) { setTimeout(() => { beep(1320, 160); say("Ziel erreicht"); }, 350); }
       el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150);
       const avg = repTimes.length ? repTimes.reduce((a, b) => a + b, 0) / repTimes.length : null;

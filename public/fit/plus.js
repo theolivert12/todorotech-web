@@ -184,6 +184,7 @@
     const ins = [];
     if (key === "push") {
       const sets = K.list().filter((e) => inRange(e, from)), best = sets.length ? Math.max(...sets.map((e) => e.v1 || 0)) : 0, allBest = Math.max(0, ...K.list().map((e) => e.v1 || 0));
+      const mv = sets.reduce((n, e) => n + F.moved(e), 0); if (mv) stat.push(["Bewegt", F.kgT(mv)]);
       stat.push(["Bester Satz", fmt(best)], ["Rekord (immer)", fmt(allBest)]);
       const hit = pts.filter((p) => p[1] >= g.pushups).length; ins.push(`Tagesziel ${fmt(g.pushups)} an ${hit} von ${days} Tagen erreicht.`);
       if (sets.length) { const hrs = {}; sets.forEach((e) => { const h = Number(String(e.ts).slice(11, 13)); const b = h < 12 ? "morgens" : h < 17 ? "mittags" : "abends"; hrs[b] = (hrs[b] || 0) + (e.v1 || 0); }); const top = Object.entries(hrs).sort((a, b) => b[1] - a[1])[0]; ins.push(`Am meisten trainierst du ${top[0]}.`); }

@@ -30,7 +30,7 @@
     return { y, L, runs, act, streak: best, days, km: sum(runs, (e) => e.v1), runMin: sum(runs, (e) => e.v2), kmM: byM(runs, (e) => e.v1),
       long: runs.reduce((b, e) => (!b || (e.v1 || 0) > (b.v1 || 0) ? e : b), null),
       push: sum(push, reps), pushM: byM(push, reps), pushDay: [...pd].sort((a, b) => b[1] - a[1])[0], pushSet: Math.max(0, ...push.map((e) => e.v1 || 0)),
-      sets: sum(lift, (e) => e.v3 || 1), vol: sum(lift, (e) => (e.v1 || 0) * (e.v2 || 0) * (e.v3 || 1)), orm: [...orm].sort((a, b) => b[1] - a[1]).slice(0, 4),
+      sets: sum(lift, (e) => e.v3 || 1), vol: sum([...lift, ...push], F.moved), orm: [...orm].sort((a, b) => b[1] - a[1]).slice(0, 4),
       W, sleep: sl.length >= 14 ? sum(sl, (e) => e.v1) / sl.length : null, supp: new Set(L.filter((e) => e.type === "supp").map((e) => dayKey(e.ts))).size };
   }
   const lvl = (v) => (!v ? 0 : v < 0.8 ? 1 : v < 2 ? 2 : 3);
@@ -48,7 +48,7 @@
       add("Längster Lauf", `${big(fmt(d.long.v1, 1), "km")}${rt ? `<svg class="rb-route" viewBox="0 0 320 210" role="img" aria-label="Streckenverlauf"><path d="${rt.d}"/></svg>` : ""}<p class="rb-p">${day(dayKey(d.long.ts))}${d.long.v2 ? `, ${hms(d.long.v2 * 60)} Stunden`.replace(/^(, \d+:\d\d) Stunden$/, "$1 Minuten") : ""}${d.long.note ? `<br>${esc(d.long.note)}` : ""}</p>`); }
     if (best.length) add("Schnellste Zeiten", `<div class="rb-list">${best.map(([l, t, k]) => `<div><span>${l}<small>${day(k)}</small></span><b>${hms(t)}</b></div>`).join("")}</div>`);
     if (d.push) add("Liegestütze", `${big(fmt(d.push))}${bars(d.pushM, "")}<p class="rb-p">${d.pushDay ? `Bester Tag: ${fmt(d.pushDay[1])} am ${day(d.pushDay[0])}.` : ""}${d.pushSet ? ` Bester Satz: ${fmt(d.pushSet)}.` : ""}</p>`);
-    if (d.sets) add(d.vol ? "Gewicht bewegt" : "Kraftsätze", `${d.vol >= 1000 ? big(fmt(d.vol / 1000, 1), "t") : d.vol ? big(fmt(d.vol), "kg") : big(fmt(d.sets))}${d.orm.length ? `<div class="rb-list"><p>Stärkste Übungen, geschätztes Maximum</p>${d.orm.map(([n, v]) => `<div><span>${esc(n)}</span><b>${fmt(v)} kg</b></div>`).join("")}</div>` : ""}<p class="rb-p">${pl(d.sets, "Satz", "Sätze")} im Krafttraining.</p>`);
+    if (d.sets || d.vol) add(d.vol ? "Gewicht bewegt" : "Kraftsätze", `${d.vol >= 1000 ? big(fmt(d.vol / 1000, 1), "t") : d.vol ? big(fmt(d.vol), "kg") : big(fmt(d.sets))}${d.orm.length ? `<div class="rb-list"><p>Stärkste Übungen, geschätztes Maximum</p>${d.orm.map(([n, v]) => `<div><span>${esc(n)}</span><b>${fmt(v)} kg</b></div>`).join("")}</div>` : ""}<p class="rb-p">${d.push && d.vol ? "Mit Liegestützen, Körpergewicht anteilig mitgerechnet. " : ""}${d.sets ? `${pl(d.sets, "Satz", "Sätze")} im Krafttraining.` : ""}</p>`);
     if (d.act.size >= 10) { const t = top(d.days); add("Stärkster Monat", `<b class="rb-m">${MON[t]}</b><div class="rb-list"><div><span>Trainingstage</span><b>${d.days[t]}</b></div>${d.kmM[t] >= 1 ? `<div><span>Gelaufen</span><b>${fmt(d.kmM[t])} km</b></div>` : ""}${d.pushM[t] ? `<div><span>Liegestütze</span><b>${fmt(d.pushM[t])}</b></div>` : ""}</div>`); }
     const own = [d.W.length > 1 ? ["Gewicht", `${fmt(d.W[0].v1, 1)} → ${fmt(d.W[d.W.length - 1].v1, 1)} kg`] : null, d.sleep ? ["Schlaf im Schnitt", `${fmt(d.sleep, 1)} Std.`] : null, d.supp ? ["Supplements genommen", pl(d.supp, "Tag", "Tage")] : null].filter(Boolean);
     if (own.length) add("Nur für dich", `<div class="rb-list">${own.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div><p class="rb-p">Diese Seite kommt nicht ins Bild zum Teilen.</p>`);

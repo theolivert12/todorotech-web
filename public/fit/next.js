@@ -199,7 +199,7 @@
     if (arg && !ws) { const tp = tpls.find((x) => x.id === arg); if (tp) { ws = { id: uid(), start: Date.now(), name: tp.name, ex: tp.ex.map((k) => ({ k, sets: suggest(k).sets.map((s) => ({ ...s, rpe: 8, done: false })) })) }; setWS(ws); location.replace("#w"); return; } }
     if (!ws) {
       const ws0 = addDays(today(), -((new Date().getDay() + 6) % 7));
-      const sess = {}; E().filter((e) => e.type === "strength" && e.source === "workout").forEach((e) => { const s = e.meta?.session; if (!s) return; (sess[s] = sess[s] || { day: dayKey(e.ts), name: e.meta?.wname, sets: 0, vol: 0, ex: new Set() }); sess[s].sets++; sess[s].vol += (e.v1 || 0) * (e.v2 || 0); sess[s].ex.add(e.note); });
+      const sess = {}; E().filter((e) => e.type === "strength" && e.source === "workout").forEach((e) => { const s = e.meta?.session; if (!s) return; (sess[s] = sess[s] || { day: dayKey(e.ts), name: e.meta?.wname, sets: 0, vol: 0, ex: new Set() }); sess[s].sets++; sess[s].vol += F.moved(e); sess[s].ex.add(e.note); });
       const recent = Object.values(sess).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 6);
       const prs = LIB.map((x) => [x, best1rm(x.k)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
       root.innerHTML = `
@@ -241,7 +241,7 @@
     async function endW() {
         const sets = ws.ex.flatMap((x) => x.sets.filter((s) => s.done).map((s) => ({ ...s, k: x.k })));
         if (!sets.length && !confirm("Noch kein Satz abgehakt – trotzdem beenden?")) return;
-        const vol = sets.reduce((s, x) => s + x.kg * x.reps, 0), dur = (Date.now() - ws.start) / 1000;
+        const vol = sets.reduce((s, x) => s + F.repKg(x.k, x.kg) * x.reps, 0), dur = (Date.now() - ws.start) / 1000;
         const startIso = F.isoLocal(new Date(ws.start));
         const prs = ws.ex.filter((x) => { const before = best1rm(x.k, startIso), now = Math.max(0, ...x.sets.filter((s) => s.done).map((s) => e1rm(s.kg, s.reps))); return before > 0 && now > before; });
         if (sets.length && confirm(`Stark! ${sets.length} Sätze · ${fmt(vol)} kg · ${hms(dur)}.\n\nAls Vorlage „${ws.name}“ speichern, um sie nächstes Mal mit einem Tipp zu starten?`)) {
@@ -275,7 +275,7 @@
             <div><span id="lkg">Gewicht (kg)</span><div class="stp"><button data-st="kg:-1" aria-label="weniger Gewicht">−</button><input id="fkg" inputmode="decimal" aria-labelledby="lkg" value="${fmt(s.kg, 2).replace(/\./g, "")}"><button data-st="kg:1" aria-label="mehr Gewicht">+</button></div></div>
             <div><span id="lrp">Wiederholungen</span><div class="stp"><button data-st="reps:-1" aria-label="weniger Wiederholungen">−</button><input id="freps" inputmode="numeric" aria-labelledby="lrp" value="${s.reps}"><button data-st="reps:1" aria-label="mehr Wiederholungen">+</button></div></div></div>
             <div class="wfs-rpe"><span>Wie schwer?</span><div role="group" aria-label="Anstrengung">${[[6, "leicht"], [7, "gut"], [8, "fordernd"], [9, "hart"], [10, "alles"]].map(([r, l]) => `<button data-rpe="${r}" class="${s.rpe == r ? "on" : ""}"><b>${r}</b>${l}</button>`).join("")}</div></div>
-            <p class="wfs-note">${prevSets ? `Zuletzt: ${prevSets.sets.map((z) => `${z.v2 ? fmt(z.v2, 1) + " × " : ""}${z.v1}`).join(", ")}. ` : ""}${prevSets || !ls ? esc(sg.note) : ""}${b1 ? `${prevSets || !ls ? " · " : ""}1RM ≈ ${fmt(b1, 1)} kg` : ""}</p>`
+            <p class="wfs-note">${prevSets ? `Zuletzt: ${prevSets.sets.map((z) => `${z.v2 ? fmt(z.v2, 1) + " × " : ""}${z.v1}`).join(", ")}. ` : ""}${prevSets || !ls ? esc(sg.note) : ""}${b1 ? `${prevSets || !ls ? " · " : ""}1RM ≈ ${fmt(b1, 1)} kg` : ""}${F.bwPart(x.k) ? `<span class="ct-kg">Dazu ≈ ${fmt(Math.round(F.bwPart(x.k)))} kg Körpergewicht pro Wdh.</span>` : ""}</p>`
           : `<div class="wfs-done"><b>${allDone ? "Alle Übungen geschafft" : "Übung geschafft"}</b><span>${allDone ? `${ws.ex.reduce((n, y) => n + y.sets.filter((z) => z.done).length, 0)} Sätze in ${hms((Date.now() - ws.start) / 1000)}` : `Weiter mit ${esc(L0(ws.ex[nx]).n)}`}</span></div>`}
         </div>
         <footer>${resting ? `<div class="wfs-rb"><button class="btn ghost" data-ra="-15">−15 s</button><button class="btn ghost" data-ra="15">+15 s</button><button class="btn" data-ra="x">${s ? `Satz ${si + 1} starten` : allDone ? "Pause beenden" : "Nächste Übung"}</button></div>`
@@ -319,7 +319,7 @@
     const drawList = () => {
       const dur = (Date.now() - ws.start) / 1000, done = ws.ex.flatMap((x) => x.sets).filter((s) => s.done);
       root.innerHTML = `
-        <section class="w-head"><div><span class="l">${esc(ws.name)}</span><b id="wTime">${hms(dur)}</b></div><div><span class="l">Sätze</span><b>${done.length}</b></div><div><span class="l">Volumen</span><b>${fmt(done.reduce((s, x) => s + x.kg * x.reps, 0))}<small>kg</small></b></div></section>
+        <section class="w-head"><div><span class="l">${esc(ws.name)}</span><b id="wTime">${hms(dur)}</b></div><div><span class="l">Sätze</span><b>${done.length}</b></div><div><span class="l">Volumen</span><b>${fmt(ws.ex.reduce((n, x) => n + x.sets.reduce((s, z) => s + (z.done ? F.repKg(x.k, z.kg) * z.reps : 0), 0), 0))}<small>kg</small></b></div></section>
         ${ws.ex.length ? `<button class="btn block" id="wFull">Im Vollbild trainieren</button>` : `<p class="muted center" style="margin:8px 0">Füge deine erste Übung hinzu.</p>`}
         ${ws.ex.map((x, xi) => { const L = LIBK[x.k] || { n: x.k, m: "" }, ls = lastSession(x.k), sg = suggest(x.k), b1 = best1rm(x.k);
           const inj = F.injuryFor ? F.injuryFor([L.m, ...(L.s || [])]) : null;
@@ -369,11 +369,11 @@
   F.VIEWS.kraft = { label: "Kraft", render: async (root) => {
     const t = today(), ws0 = addDays(t, -((new Date().getDay() + 6) % 7));
     const W = E().filter((e) => e.type === "strength");
-    const weeks = [...Array(12)].map((_, i) => { const a = addDays(ws0, -7 * (11 - i)); return [tsNum(a), W.filter((e) => dayKey(e.ts) >= a && dayKey(e.ts) <= addDays(a, 6)).reduce((s, e) => s + (e.v1 || 0) * (e.v2 || 0) * (e.v3 || 1), 0)]; });
+    const weeks = [...Array(12)].map((_, i) => { const a = addDays(ws0, -7 * (11 - i)); return [tsNum(a), W.filter((e) => dayKey(e.ts) >= a && dayKey(e.ts) <= addDays(a, 6)).reduce((s, e) => s + F.moved(e), 0)]; });
     const main = ["bench", "squat", "deadlift", "ohp", "pullup", "bb_row"].filter((k) => lifts(k).length);
     const cols = ["#FB3B63", "#34D399", "#38BDF8", "#FBBF24", "#A78BFA", "#F97316"];
     root.innerHTML = `<section class="card"><div class="card-head"><h2>Muskel-Heatmap</h2><a class="small" href="#w">Training →</a></div>${heatmap(muscleSets(ws0))}</section>
-      <section class="card"><h2>Volumen pro Woche</h2>${chart([{ name: "kg", color: "#FB3B63", bars: true, zero: true, pts: weeks }])}</section>
+      <section class="card"><div><h2>Volumen pro Woche</h2><p class="small muted">Körpergewicht anteilig mitgerechnet</p></div>${chart([{ name: "kg", color: "#FB3B63", bars: true, zero: true, pts: weeks }])}</section>
       ${main.length ? `<section class="card"><h2>1RM-Verlauf</h2>${chart(main.map((k, i) => ({ name: LIBK[k].n, color: cols[i], pts: dailyAgg(lifts(k), "max", (e) => e.meta?.e1rm || e1rm(e.v2 || 0, e.v1 || 0)).sort((a, b) => a[0] - b[0]) })), { dec: 0 })}</section>` : `<section class="card"><p class="empty">Logge Trainings mit Gewicht über „Krafttraining“, dann siehst du hier deinen 1RM-Verlauf.</p></section>`}`;
   } };
 

@@ -146,7 +146,7 @@
         <div class="seg modes"><button class="on">Kamera</button>${modes.map((m) => `<button data-m="${m}">${F.MODE_LABEL[m]}</button>`).join("")}</div>
         <p class="small muted" data-tip>${esc(X.tip)}</p></div>
       <div class="camwrap mirror"><video playsinline muted autoplay></video><canvas></canvas><div class="camnum" data-num>0</div><button class="camflip" data-flip aria-label="Kamera wechseln"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4"/></svg></button><div class="camfb" data-fb>Kamera wird gestartet …</div></div>
-      <div class="camctl"><div class="ct-lbl" data-lbl></div><div class="ct-stats"><div><b data-day>0</b>heute gesamt</div><div><b data-avg>–</b>pro Wdh.</div><div><b data-setn>0</b>Sätze gerade</div></div>
+      <div class="camctl"><div class="ct-lbl" data-lbl></div><div class="ct-kg" data-kgl></div><div class="ct-stats"><div><b data-day>0</b>heute gesamt</div><div><b data-avg>–</b>pro Wdh.</div><div><b data-setn>0</b>Sätze gerade</div></div>
         <div class="ct-opts one"><button data-prep>Vorlauf ${F.prep()} s</button></div>
         <div class="btns"><button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button><button class="btn ghost" style="flex:1" data-done hidden>Fertig</button><button class="btn" style="flex:1" data-save>Satz speichern</button></div></div>`;
     { const p = F.prefs(); p.cmode = "camera"; F.savePrefs(p); }
@@ -163,7 +163,7 @@
     $("[data-prep]", el).onclick = (e) => { e.target.textContent = `Vorlauf ${F.nextPrep()} s`; if (stopPrep) startPrep(); };
     let setN = 0;
     const dayTotal = () => F.state.entries.filter((x) => F.exKey(x) === X.key && ["pushups", "strength"].includes(x.type) && F.dayKey(x.ts) === F.today()).reduce((n, x) => n + (Number(x.v1) || 0) * (x.type === "strength" ? x.v3 || 1 : 1), 0);
-    const stats = () => { const a = repTimes.length ? repTimes.reduce((x, y) => x + y, 0) / repTimes.length : null; $("[data-day]", el).textContent = F.fmt(dayTotal() + count); $("[data-avg]", el).textContent = a ? `${F.fmt(a, 1)} s` : "–"; $("[data-setn]", el).textContent = setN; };
+    const stats = () => { const a = repTimes.length ? repTimes.reduce((x, y) => x + y, 0) / repTimes.length : null; $("[data-day]", el).textContent = F.fmt(dayTotal() + count); $("[data-avg]", el).textContent = a ? `${F.fmt(a, 1)} s` : "–"; $("[data-setn]", el).textContent = setN; $("[data-kgl]", el).innerHTML = F.kgLine(X.key, count); };
     stats();
     $$("[data-m]", el).forEach((b) => b.onclick = () => { if (saving || (count && !confirm("Aktuellen Satz verwerfen?"))) return; close(); F.openTrainer(k, b.dataset.m); });
     const counted = (t) => { if (lastRepT && t - lastRepT < 15000) repTimes.push((t - lastRepT) / 1000); lastRepT = t; count++; auto++; num.textContent = count; stats(); beep(); vibrate(25); };
@@ -186,7 +186,7 @@
       try {
         const r = await addEntries([e]);
         const day = F.fmt(dayTotal()); setN++;
-        toast(`${e.v1} Wdh. gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${e.v1} gespeichert`);
+        toast(`${e.v1} Wdh.${F.moved(e) ? ` · ≈ ${F.kgT(F.moved(e))}` : ""} gespeichert${issues ? ` · ${issues} Haltungshinweise` : ""} ✓`); say(`${e.v1} gespeichert`);
         count = 0; auto = 0; issues = 0; repTimes = []; lastRepT = 0; saved = true; stats();
         num.classList.remove("wait"); num.textContent = "✓"; feedback(`${e.v1} gespeichert${r.queued ? " (offline)" : ""} · heute ${day}`, false);
         saveBtn.textContent = "Nächster Satz"; doneBtn.hidden = false; ctl(true);

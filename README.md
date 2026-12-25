@@ -554,3 +554,8 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Weitwinkel (iPhone 17):** Oben sind Schultern und Arme im Bild, unten nur noch das Gesicht. In der Ansicht `front` läuft deshalb die Nähe (Ohren- und Schulterabstand) als zweites Signal mit. Runter: eines der Signale. Hoch: alle messbaren zurück. Kopfdrehen allein zählt nicht.
 - **Eine Erkennungs-Instanz** für alle Sätze (`getPose`), bei Absturz oder 8 s Stillstand einmal neu (`rebuild`). Nach Anruf oder App-Wechsel startet die Kamera neu (`revive`).
 - **Ton:** `F.unlockAudio()` läuft direkt beim Antippen, sonst bleiben Piepen und Ansagen auf iPhones stumm.
+
+### 12.υ Bewegtes Gewicht (Körpergewicht anteilig)
+- `BW` in `app.js`: Anteil des Körpergewichts je Wiederholung. Liegestütze 72 % (Mittel aus oben 69 % und unten 75 %, Suprak 2011), Kniebeugen/Ausfallschritte/Burpees 75 %, Dips/Klimmzüge 95 %, Sit-ups 30 %. Außer bei Liegestützen sind das Richtwerte.
+- Gerechnet wird beim Anzeigen (`F.moved(e)`), nicht gespeichert: `(Anteil × Körpergewicht zum Zeitpunkt + Zusatzgewicht) × Wdh.` Alte Sätze sind dadurch automatisch dabei.
+- Anzeige: Zähler (Sensor, Tippen, Kamera), Speichermeldung, Analyse, Liegestütz-Detailseite, Krafttraining (Volumen), Jahresrückblick, Ziel „Bewegtes Gewicht“. Langhantel- und Maschinenübungen zählen nur das aufgelegte Gewicht. Hampelmann, Seil und Kettlebell haben keinen Körpergewichtsanteil.

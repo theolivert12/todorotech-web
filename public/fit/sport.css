@@ -182,3 +182,5 @@ details.card > summary h3 { font-family: var(--font); font-size: 1rem; line-heig
 @media (max-width: 370px) { .mn-i { padding-inline: 6px; gap: 6px; font-size: .92rem; } .mn-set .s { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mn-i, .mn-lvl, .add-i, details.card > summary::after { transition: none; } }
 details[open].card::details-content, .nfoot details[open]::details-content { display: grid; gap: 10px; } .nfoot details[open]::details-content { gap: 0; }
+/* Bewegtes Gewicht */
+.ct-kg { min-height: 1.4em; padding: 0 12px; font-size: .95rem; color: var(--muted); text-align: center; } .ct-kg b { color: var(--fg); font-variant-numeric: tabular-nums; } .ct-kg:empty { display: none; } .wfs-note .ct-kg { display: block; padding: 0; min-height: 0; font-size: inherit; text-align: inherit; } .kgsum { color: var(--fg); }

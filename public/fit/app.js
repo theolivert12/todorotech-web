@@ -463,6 +463,31 @@
   });
   METRICS.hrv = { label: "HRV / RMSSD (Ø 7 Tage, höher = erholter)", unit: "ms", kind: "avg7", type: "hr", filter: (e) => e.meta?.rmssd != null, val: (e) => e.meta?.rmssd };
   METRICS.volume = { label: "Trainingsvolumen Kraft (kg × Wdh.) im Zeitraum", unit: "kg", kind: "sum", type: "strength", val: (e) => (e.v1 || 0) * (e.v3 || 1) * (e.v2 || 0) };
+  METRICS.moved = { label: "Bewegtes Gewicht inkl. Körpergewicht im Zeitraum", unit: "kg", kind: "sum", filter: (e) => ["pushups", "strength"].includes(e.type), val: (e) => moved(e) };
+
+  /* ---------- Bewegtes Gewicht ---------- */
+  // Anteil des Körpergewichts, der je Wiederholung bewegt wird. Liegestütze: Mittel aus oben 69 % und unten 75 % (Suprak 2011).
+  // Rest: Richtwerte aus den Anteilen der Körperteile (de Leva 1996), z. B. Kniebeuge = Körper ohne Unterschenkel/Füße und halbe Oberschenkel.
+  // Sprung- und Schwungübungen (Hampelmann, Seil, Kettlebell) haben bewusst keinen Anteil: dort wird nichts weggedrückt.
+  const BW = { pushups: 0.72, pushup_w: 0.72, squats: 0.75, lunges: 0.75, lunge: 0.75, bulgarian: 0.75, step_up: 0.75, burpees: 0.75, dips: 0.95, pullups: 0.95, pullup: 0.95, chinup: 0.95, muscle_up: 0.95,
+    situps: 0.3, crunch: 0.2, hyper: 0.5, nordic: 0.6, glute_bridge: 0.5, hanging_raise: 0.35, ab_wheel: 0.5 };
+  let bwRef = null, bwL = [];
+  // Körpergewicht zum Zeitpunkt des Satzes: letzter Wert davor, sonst der erste danach
+  function bodyKg(ts) {
+    if (bwRef !== state.entries) { bwRef = state.entries; bwL = state.entries.filter((e) => e.type === "weight" && e.v1 >= 25 && e.v1 <= 300).sort((a, b) => (a.ts < b.ts ? -1 : 1)); }
+    if (!bwL.length) return null; if (!ts) return bwL[bwL.length - 1].v1;
+    let r = bwL[0]; for (const e of bwL) { if (e.ts <= ts) r = e; else break; } return r.v1;
+  }
+  const bwPart = (key, ts) => (BW[key] || 0) * (bodyKg(ts) || 0);
+  const repKg = (key, extra, ts) => bwPart(key, ts) + (Number(extra) || 0);
+  const moved = (e) => (["pushups", "strength"].includes(e.type) ? repKg(e.meta?.ex || e.type === "pushups" || e.note ? exKey(e) : null, e.v2, e.ts) * (e.v1 || 0) * (e.type === "strength" ? e.v3 || 1 : 1) : 0);
+  const kgT = (v) => (v >= 1e4 ? `${fmt(v / 1000, 1)} t` : `${fmt(Math.round(v))} kg`);
+  // Zeile im Zähler: laufender Satz und Gewicht je Wiederholung
+  const kgLine = (key, reps, extra) => {
+    if (BW[key] && !bodyKg()) return "Mit eingetragenem Körpergewicht siehst du hier die bewegten Kilo";
+    const r = repKg(key, extra); if (!r) return "";
+    return `${reps ? `<b>≈ ${kgT(r * reps)}</b> bewegt · ` : ""}${fmt(Math.round(r))} kg pro Wdh.`;
+  };
   const MODE_LABEL = { tap: "Tippen", accel: "Bewegung", angle: "Winkel", peak: "Sprünge", hold: "Zeit", jump: "Flugzeit" };
   const exKey = (e) => e.meta?.ex || (e.type === "pushups" ? "pushups" : Object.keys(EX).find((k) => EX[k].name.toLowerCase().startsWith(String(e.note || "").toLowerCase().split(" ")[0])) || null);
   const prefs = () => JSON.parse(localStorage.getItem("fitPrefs") || '{"voice":true,"autoEnd":true,"rest":90}');
@@ -520,7 +545,7 @@
         <div class="seg modes" data-modes>${window.FIT.camFor?.(key) ? `<button data-cam>Kamera</button>` : ""}${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
         <p class="small muted">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
       </div>
-      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="ct-sub" data-sub></div><div class="ct-sets" data-sets></div></div></div>
+      <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="ct-sub" data-sub></div><div class="ct-kg" data-kgl></div><div class="ct-sets" data-sets></div></div></div>
       <div class="ct-foot">
         ${isRep ? `<div class="ct-stats"><div><b data-day>0</b>heute gesamt</div><div><b data-avg>–</b>pro Wdh.</div><div><b data-setn>0</b>Sätze gerade</div></div>` : ""}
         ${["accel", "angle", "peak"].includes(mode) ? `<div class="meter" aria-hidden="true"><i data-meter></i></div>` : ""}
@@ -545,7 +570,7 @@
     };
     const dayTotal = () => state.entries.filter((e) => exKey(e) === key && ["pushups", "strength"].includes(e.type) && dayKey(e.ts) === today()).reduce((n, e) => n + (Number(e.v1) || 0) * (e.type === "strength" ? e.v3 || 1 : 1), 0);
     const show = () => {
-      if (isRep) { num.textContent = count; $("[data-day]", el).textContent = fmt(dayTotal() + count); $("[data-setn]", el).textContent = session.length; }
+      if (isRep) { num.textContent = count; $("[data-day]", el).textContent = fmt(dayTotal() + count); $("[data-setn]", el).textContent = session.length; $("[data-kgl]", el).innerHTML = kgLine(key, count, $("[data-kg]", el)?.value); }
       el.classList.toggle("has", !isRep || count > 0); showSets();
     };
     const rep = () => {
@@ -665,7 +690,7 @@
         await addEntries([entry]);
         session.push(entry.v1);
         if (plan && plan.idx < plan.targets.length) { plan.idx++; if (plan.idx >= plan.targets.length) { say("Training abgeschlossen. Stark!"); plan.onDone && plan.onDone(session.slice()); } }
-        toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(entry.v1) : entry.v1 + " Wdh."} gespeichert ✓`);
+        toast(ex.test ? `Bester Sprung ${fmt(entry.v1, 1)} cm gespeichert ✓` : `${ex.hold ? fmtTime(entry.v1) : `${entry.v1} Wdh.${moved(entry) ? ` · ≈ ${kgT(moved(entry))}` : ""}`} gespeichert ✓`);
         if (!ex.test && !(plan && plan.idx >= plan.targets.length)) say(autoStop ? `Satz gespeichert. ${ex.hold ? "" : entry.v1 + " Wiederholungen."}` : "Gespeichert");
       } catch (e) { toast(e.message, "err"); return; }
       finally { saving = false; sv.textContent = svLabel; }
@@ -694,6 +719,7 @@
     if (ex.hold) $("[data-area]", el).addEventListener("pointerdown", () => { if (running) stopHold(false); });
     $("[data-minus]", el) && ($("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); show(); });
     $("[data-plus]", el) && ($("[data-plus]", el).onclick = () => { count++; show(); });
+    $("[data-kg]", el) && ($("[data-kg]", el).oninput = (e) => { $("[data-kgl]", el).innerHTML = kgLine(key, count, e.target.value); });
     $("[data-sens]", el) && ($("[data-sens]", el).oninput = (e) => { sens = Number(e.target.value); localStorage.setItem(sensKey, sens); });
     $("[data-go]", el) && ($("[data-go]", el).onclick = () => {
       if (stopPrep) { cancelPrep(); sub.textContent = ""; if (ex.hold) num.textContent = "0:00"; else if (ex.test) num.textContent = "–"; else show(); try { speechSynthesis.cancel(); } catch (e) {} return; }
@@ -897,13 +923,13 @@
   };
   function describe(e) {
     switch (e.type) {
-      case "pushups": return [`${fmt(e.v1)} Liegestütze`, e.meta?.mode === "motion" ? "Sensor" : e.meta?.mode === "tap" ? "Tipp-Zähler" : ""];
+      case "pushups": return [`${fmt(e.v1)} Liegestütze${e.v2 ? ` · +${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode === "motion" ? "Sensor" : e.meta?.mode === "tap" ? "Tipp-Zähler" : "", moved(e) ? `≈ ${kgT(moved(e))} bewegt` : ""].filter(Boolean).join(" · ")];
       case "bp": return [`${fmt(e.v1)}/${fmt(e.v2)} mmHg${e.v3 ? ` · Puls ${fmt(e.v3)}` : ""}`, e.source === "bluetooth" ? "Bluetooth" : ""];
       case "hr": return [`${e.v1 != null ? fmt(e.v1) + " bpm" : "HRV-Messung"}${e.meta?.rmssd != null ? ` · HRV ${fmt(e.meta.rmssd)} ms` : ""}`, { ruhe: "Ruhepuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
       case "weight": return [`${fmt(e.v1, 1)} kg`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "sleep": return [`${fmt(e.v1, 1)} h Schlaf`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "steps": return [`${fmt(e.v1)} Schritte`, e.source === "import" ? "Import" : ""];
-      case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : ""].filter(Boolean).join(" · ")];
+      case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : "", moved(e) ? `≈ ${kgT(moved(e))} bewegt` : ""].filter(Boolean).join(" · ")];
       case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, "Sensor"];
       case "test": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, e.meta?.tries ? `${e.meta.tries.length} Versuche` : ""];
       case "supp": return [`${esc(e.meta?.groupName || "Supplements")} genommen`, esc((e.meta?.items || []).join(", "))];
@@ -936,7 +962,7 @@
       ${h.series === "exercise" ? `<label>Übung<select id="exSel">${Object.entries(EX).filter(([k, x]) => !x.test).map(([k, x]) => `<option value="${k}" ${k === h.ex ? "selected" : ""}>${esc(x.name)}${used.includes(k) ? "" : " (noch keine Daten)"}</option>`).join("")}</select></label>` : ""}
       <section class="card"><div class="card-head"><h2>${h.series === "exercise" ? esc(EX[h.ex]?.name || "") : label}</h2><div class="seg" id="rSeg">${[[30, "30 T"], [90, "90 T"], [365, "1 J"], [0, "Alle"]].map(([r, l]) => `<button data-r="${r}" class="${r === h.range ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${chart(series)}</section>
-      <section class="card"><h2>Einträge</h2><div class="list">${list.length ? (state.allHist ? list : list.slice(0, 8)).map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div>${list.length > 8 && !state.allHist ? `<button class="btn ghost" id="moreHist">${list.length >= 60 ? "Letzte 60" : `Alle ${list.length}`} anzeigen</button>` : ""}</section>
+      <section class="card"><h2>Einträge</h2>${(() => { const s = ["pushups", "strength", "exercise"].includes(type) ? list.reduce((n, e) => n + moved(e), 0) : 0; return s ? `<p class="small muted">Zusammen ≈ <b class="kgsum">${kgT(s)}</b> bewegt, Körpergewicht anteilig mitgerechnet</p>` : ""; })()}<div class="list">${list.length ? (state.allHist ? list : list.slice(0, 8)).map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div>${list.length > 8 && !state.allHist ? `<button class="btn ghost" id="moreHist">${list.length >= 60 ? "Letzte 60" : `Alle ${list.length}`} anzeigen</button>` : ""}</section>
     `, "Analyse");
     bindViewSeg();
     $("#moreHist") && ($("#moreHist").onclick = () => { const y = scrollY; state.allHist = true; renderVerlauf(); scrollTo(0, y); });
@@ -1093,7 +1119,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
+    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

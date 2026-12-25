@@ -36,17 +36,19 @@
   /* Liegestütze: erkennt selbst, wie das Handy steht, und misst passend dazu.
      side  – seitlich: Ellbogenwinkel, dazu Körperlinie (Haltungs-Check)
      front – Handy vor dir angelehnt: Ellbogenwinkel und Abstand Schulter–Hand, relativ zur eigenen Startposition
-     face  – Handy liegt unter dem Gesicht: das Gesicht wird beim Runtergehen größer */
+     face  – Handy liegt unter dem Gesicht: das Gesicht wird beim Runtergehen größer
+     Weitwinkel-Kameras (iPhone 17) sehen oben Schultern und Arme, unten nur noch das Gesicht. Deshalb läuft in „front“ die Nähe
+     (Ohren- und Schulterabstand) als zweites Signal mit: runter zählt, sobald eines anschlägt, hoch erst, wenn alle messbaren zurück sind. */
   function pushTracker() {
     const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-    let view = null, cand = null, candN = 0, phase = "up", since = 0, lastRep = 0, ref = null, sm = null, frames = [];
+    let view = null, cand = null, candN = 0, phase = "up", since = 0, lastRep = 0, ref = null, sm = null, frames = [], nRef = null, nSm = null;
     const vis = (lm, ...i) => i.every((k) => lm[k].visibility > 0.5);
     function classify(lm) {
       const s = side(lm), arm = s === 0 ? [11, 13, 15] : [12, 14, 16], sw = d(lm[11], lm[12]);
       const torso = d(mid(lm[11], lm[12]), mid(lm[23], lm[24]));
       if (vis(lm, ...arm, s === 0 ? 23 : 24) && sw < 0.55 * torso) return "side";
       if (vis(lm, 11, 12, 13, 14, 15, 16)) return "front";
-      if (vis(lm, 7, 8) && d(lm[7], lm[8]) > 0.12) return "face"; // nur aus der Nähe verlässlich
+      if (vis(lm, 7, 8) && d(lm[7], lm[8]) > 0.08) return "face"; // nur aus der Nähe verlässlich
       return null;
     }
     function measure(lm) {
@@ -58,6 +60,18 @@
       return null;
     }
     const setRef = (m) => { ref = { ...m }; };
+    // Nähe zur Kamera: Ohrenabstand e, Schulterbreite w (nur was gerade sichtbar ist)
+    function near(lm) {
+      const n = { e: vis(lm, 7, 8) ? d(lm[7], lm[8]) : null, w: vis(lm, 11, 12) ? d(lm[11], lm[12]) : null };
+      if (!nSm) nSm = n; else ["e", "w"].forEach((k) => { nSm[k] = n[k] == null ? null : nSm[k] == null ? n[k] : nSm[k] + (n[k] - nSm[k]) * 0.6; });
+      if (!nRef) nRef = { ...nSm };
+      return nSm;
+    }
+    const grow = (n, k) => (n[k] != null && nRef?.[k] ? n[k] / nRef[k] : null);
+    // Kopfdrehen ändert nur den Ohrenabstand: sind die Schultern sichtbar, müssen sie mitwachsen
+    const nearDown = (n) => { const e = grow(n, "e"), w = grow(n, "w"); return e != null && e > 1.3 && (w == null || w > 1.15); };
+    const nearUp = (n) => { const e = grow(n, "e"), w = grow(n, "w"); return (w == null || w < 1.13) && (e == null || e < 1.15 || w != null); };
+    const nearFollow = (n) => ["e", "w"].forEach((k) => { if (n[k] == null) return; if (nRef[k] == null) nRef[k] = n[k]; else nRef[k] += (n[k] - nRef[k]) * (n[k] < nRef[k] && k === "w" ? 0.3 : 0.01); });
     // Startposition langsam nachführen: schnell Richtung „oben“, sehr träge Richtung „unten“
     function follow(m) {
       if (view === "front") ["v", "r"].forEach((k) => { ref[k] += (m[k] - ref[k]) * (m[k] > ref[k] ? 0.3 : 0.01); });
@@ -69,26 +83,35 @@
     return {
       get view() { return view; },
       // Beginn der Aufnahme: aktuelle Haltung gilt als Startposition
-      arm() { phase = "up"; frames = []; if (sm) setRef(sm); },
+      arm() { phase = "up"; frames = []; if (sm) setRef(sm); if (nSm) nRef = { ...nSm }; },
+      // Kamerabild hat Format oder Ausrichtung gewechselt: alte Maße gelten nicht mehr
+      rebase() { phase = "up"; frames = []; view = cand = ref = sm = nRef = nSm = null; candN = 0; },
       feed(lm, t, armed) {
         // Ansicht nur zwischen zwei Wiederholungen wechseln und erst, wenn sie stabil ist
         if (phase === "up") {
           const c = classify(lm);
           if (c && c !== view) { candN = c === cand ? candN + 1 : 1; cand = c; if (!view || candN >= 8) { view = c; ref = sm = null; candN = 0; } } else candN = 0;
         }
-        const raw = measure(lm); if (!raw) { if (phase === "down" && t - since > 6000) { phase = "up"; } return { missing: true }; }
+        const n = near(lm), front = view === "front"; if (!armed) nRef = { e: n.e ?? nRef.e, w: n.w ?? nRef.w };
+        const raw = measure(lm);
+        if (!raw && front && n.e != null && armed) { // Arme nicht mehr im Bild, Gesicht schon: über die Nähe weiterzählen
+          if (phase === "up") { if (nearDown(n)) { phase = "down"; since = t; frames = []; return { label: "Von vorn · nah", down: true }; } }
+          else if (t - since > 6000) phase = "up";
+          return { label: "Von vorn · nah" };
+        }
+        if (!raw) { if (phase === "down" && t - since > 6000) { phase = "up"; } return { missing: true }; }
         if (!sm) sm = { ...raw }; else Object.keys(raw).forEach((k) => { sm[k] = typeof raw[k] === "number" && typeof sm[k] === "number" ? sm[k] + (raw[k] - sm[k]) * 0.6 : raw[k]; }); // Zittern glätten
         const m = { ...sm }; if (!ref) setRef(m);
         const out = { label: label(m) };
         if (!armed) { setRef(m); return out; }
-        if (phase === "up") { if (isDown(m)) { phase = "down"; since = t; frames = [m]; out.down = true; } else follow(m); }
+        if (phase === "up") { if (isDown(m) || (front && nearDown(n))) { phase = "down"; since = t; frames = [m]; out.down = true; } else { follow(m); nearFollow(n); } }
         else {
           frames.push(m);
-          if (isUp(m) && t - since > 150) {
+          if (isUp(m) && (!front || nearUp(n)) && t - since > 150) {
             phase = "up"; if (t - lastRep < 600) return out;
             lastRep = t; out.rep = true;
             if (view === "side") { const ok = frames.filter((x) => x.lineOk); out.checked = true; out.issue = CAM.pushups.form(frames.reduce((a, b) => (b.v < a.v ? b : a)), ok); }
-          } else if (t - since > 6000) { phase = "up"; setRef(m); } // hängen geblieben: neu ansetzen
+          } else if (t - since > 6000) { phase = "up"; setRef(m); nRef = { ...n }; } // hängen geblieben: neu ansetzen
         }
         return out;
       },
@@ -103,8 +126,20 @@
     return poseLib;
   }
 
+  // Eine Instanz für alle Sätze: jedes neue Laden belegt rund 100 MB, iPhones brechen sonst nach ein paar Wechseln ab
+  let shared = null;
+  async function getPose() {
+    await loadLib();
+    if (!shared) { shared = new window.Pose({ locateFile: (f) => `vendor/pose/${f}` }); shared.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.35, minTrackingConfidence: 0.5, selfieMode: false }); }
+    else try { shared.reset(); } catch (e) { dropPose(); return getPose(); }
+    return shared;
+  }
+  function dropPose() { const p = shared; shared = null; try { p?.close(); } catch (e) {} }
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Mac") && "ontouchend" in document);
+
   async function openCam(k) {
     const X = CAM[k];
+    F.unlockAudio?.(); // iPhones geben Ton und Ansagen nur frei, wenn sie direkt beim Antippen gestartet werden
     const el = document.createElement("div"); el.className = "counter cam";
     const modes = F.EX[k]?.modes || [];
     el.innerHTML = `<div class="ct-top"><div class="card-head"><h2>${esc(X.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
@@ -132,7 +167,7 @@
     stats();
     $$("[data-m]", el).forEach((b) => b.onclick = () => { if (saving || (count && !confirm("Aktuellen Satz verwerfen?"))) return; close(); F.openTrainer(k, b.dataset.m); });
     const counted = (t) => { if (lastRepT && t - lastRepT < 15000) repTimes.push((t - lastRepT) / 1000); lastRepT = t; count++; auto++; num.textContent = count; stats(); beep(); vibrate(25); };
-    const close = () => { stop = true; stopPrep?.(); stopPrep = null; try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {} try { pose?.close(); } catch (e) {} F.keepAwake(false); el.remove(); F.render(); };
+    const close = () => { stop = true; stopPrep?.(); stopPrep = null; try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) {} pose?.onResults(() => {}); document.removeEventListener("visibilitychange", onVis); F.keepAwake(false); el.remove(); F.render(); };
     $("[data-close]", el).onclick = () => { if (count && !saving && !confirm("Aktuellen Satz verwerfen?")) return; close(); };
     $("[data-minus]", el).onclick = () => { count = Math.max(0, count - 1); if (!stopPrep) num.textContent = count; stats(); };
     const plus = () => { if (saving || saved) return; if (stopPrep) { stopPrep(); stopPrep = null; armed = true; track?.arm(); num.classList.remove("wait"); } count++; num.textContent = count; stats(); beep(); vibrate(25); };
@@ -165,10 +200,24 @@
       video.srcObject = stream;
       await new Promise((res) => { if (video.readyState >= 1) res(); else video.onloadedmetadata = res; });
       await video.play().catch(() => {});
-      canvas.width = video.videoWidth || 640; canvas.height = video.videoHeight || 480;
-      wrap.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
-      wrap.classList.toggle("mirror", facing === "user");
+      fit(); wrap.classList.toggle("mirror", facing === "user");
     }
+    // Format bei jedem Bild prüfen: iOS dreht das Kamerabild im laufenden Betrieb (iPhone 17: quadratischer Sensor, Handy flach auf dem Boden)
+    const work = document.createElement("canvas"), wctx = work.getContext("2d");
+    function fit() {
+      const w = video.videoWidth || 640, h = video.videoHeight || 480, f = Math.min(1, 640 / Math.max(w, h)), W = Math.round(w * f), H = Math.round(h * f);
+      if (canvas.width === W && canvas.height === H && work.width === W) return false;
+      canvas.width = work.width = W; canvas.height = work.height = H; wrap.style.aspectRatio = `${W} / ${H}`; return true;
+    }
+    // Nach Anruf, Sperrbildschirm oder App-Wechsel liefert iOS oft kein Bild mehr: Kamera neu starten
+    let reviving = false, lastRes = Date.now();
+    async function revive() {
+      if (stop || reviving || !stream) return; const tr = stream.getVideoTracks()[0];
+      if (tr && tr.readyState === "live" && !tr.muted) { if (video.paused) video.play().catch(() => {}); return; }
+      reviving = true; try { await startStream(); track?.rebase(); if (stop) stream.getTracks().forEach((t) => t.stop()); } catch (e) { feedback("Kamera wurde unterbrochen – bitte schließen und neu öffnen", false); } reviving = false;
+    }
+    function onVis() { if (document.visibilityState === "visible") { lastRes = Date.now(); F.keepAwake(true); setTimeout(revive, 400); } }
+    document.addEventListener("visibilitychange", onVis);
     $("[data-flip]", el).onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { localStorage.setItem("fit_cam", facing); } catch (e) {} try { await startStream(); } catch (e) { feedback("Kamera konnte nicht gewechselt werden", false); } };
     // Fallback: Antippen des Bildes zählt eine Wiederholung, falls die Erkennung nicht startet
     wrap.onclick = (ev) => { if (manual && !ev.target.closest("button")) plus(); };
@@ -176,10 +225,9 @@
       if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error("Dieser Browser unterstützt keinen Kamerazugriff"), { name: "NoCam" });
       await startStream();
       fb.textContent = "Kamera läuft – Körpererkennung wird geladen …";
-      await loadLib();
-      pose = new window.Pose({ locateFile: (f) => `vendor/pose/${f}` });
-      pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: false });
-      pose.onResults((r) => {
+      let rebuilt = 0; lastRes = Date.now();
+      const onRes = (r) => {
+        if (stop) return; lastRes = Date.now();
         if (!gotResult) { gotResult = true; if (saving || saved) return; if (!stop && !count) startPrep(); else { armed = true; track?.arm(); } }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const lm = r.poseLandmarks;
@@ -211,19 +259,26 @@
             if (issue) { issues++; feedback(issue, true); } else { say(count); feedback("Saubere Wiederholung ✓", false); }
           }
         }
-      });
-      await pose.initialize?.();
+      };
+      pose = await getPose(); if (stop) return; pose.onResults(onRes);
+      await pose.initialize?.(); if (stop) return;
+      // Erkennung abgestürzt oder hängt: einmal frisch aufsetzen, statt still nichts mehr zu zählen
+      const rebuild = async () => { rebuilt++; dropPose(); pose = await getPose(); pose.onResults(onRes); await pose.initialize?.(); track?.rebase(); lastRes = Date.now(); };
       let busy = false, fails = 0;
       const loop = async () => {
         if (stop) return;
-        if (video.readyState >= 2 && !busy) { busy = true; try { await pose.send({ image: video }); fails = 0; } catch (e) { fails++; if (fails === 30) { manual = true; feedback("Körpererkennung läuft auf diesem Gerät nicht – tippe nach jeder Wiederholung aufs Bild oder auf +1", false); } } busy = false; }
+        if (busy && gotResult && !rebuilt && document.visibilityState === "visible" && Date.now() - lastRes > 8000) { try { await rebuild(); } catch (e) {} busy = false; }
+        if (video.readyState >= 2 && !busy) { busy = true; try {
+          if (fit()) { track?.rebase(); try { pose.reset(); } catch (e) {} }
+          wctx.drawImage(video, 0, 0, work.width, work.height);
+          await pose.send({ image: work }); fails = 0; } catch (e) { fails++; if (fails === 5 && !rebuilt) await rebuild().catch(() => {}); if (fails === 30) { manual = true; feedback("Körpererkennung läuft auf diesem Gerät nicht – tippe nach jeder Wiederholung aufs Bild oder auf +1", false); } } busy = false; }
         requestAnimationFrame(loop);
       };
       loop();
       setTimeout(() => { if (!gotResult && !stop) { manual = true; feedback("Körpererkennung braucht länger … Du kannst schon per Antippen oder +1 zählen.", false); } }, 12000);
     } catch (e) {
       manual = true;
-      fb.textContent = e.name === "NotAllowedError" ? "Kamerazugriff wurde nicht erlaubt – in den Chrome-Einstellungen für todorotech.de die Kamera erlauben"
+      fb.textContent = e.name === "NotAllowedError" ? (isIOS ? "Kamerazugriff wurde nicht erlaubt – in den iPhone-Einstellungen unter Apps › Safari › Kamera erlauben, dann neu öffnen" : "Kamerazugriff wurde nicht erlaubt – in den Chrome-Einstellungen für todorotech.de die Kamera erlauben")
         : e.name === "NotReadableError" ? "Kamera wird gerade von einer anderen App benutzt – diese schließen und erneut öffnen"
         : e.name === "NotFoundError" || e.name === "OverconstrainedError" ? "Keine passende Kamera gefunden – 🔄 zum Wechseln antippen"
         : (video.srcObject ? "Körpererkennung konnte nicht starten (" + e.message + ") – zählen per Antippen oder +1" : "Kamera nicht verfügbar: " + e.message);

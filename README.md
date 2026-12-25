@@ -548,3 +548,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Eintragen** (`#erfassen`): zwei Gruppen (Training, Messwerte). Kamera- und Sensor-Zähler liegen in einer Karte (`#c-train`, Hook `erf-cam`), das Blutdruck-Protokoll in der Blutdruck-Karte (Hook `erf-bp`), Krafttraining starten über Hook `erf-kraft`.
 - **Gruppen:** `.sgrp > .sgrp-b` macht aus mehreren `details.card`/`.navrow` eine Karte mit Zeilen (mind. 52 px hoch). Abstände stehen gesammelt am Ende von `sport.css`.
 - **Vibration:** `F.haptik` in `lean.js`, abschaltbar unter Einstellungen → Darstellung (Schlüssel `fitHaptik`, je Gerät). iPhones unterstützen das im Browser nicht, dort fehlt der Schalter.
+
+### 12.τ Kamera-Zähler auf iPhones (Weitwinkel, Bilddrehung)
+- **Bilddrehung:** iOS kann Format und Ausrichtung des Kamerabilds im laufenden Betrieb ändern. `fit()` in `pose.js` prüft das bei jedem Bild, setzt Zeichenfläche und Startposition neu (`track.rebase()`). Die Erkennung bekommt ein verkleinertes Bild (max. 640 px) statt des Videos.
+- **Weitwinkel (iPhone 17):** Oben sind Schultern und Arme im Bild, unten nur noch das Gesicht. In der Ansicht `front` läuft deshalb die Nähe (Ohren- und Schulterabstand) als zweites Signal mit. Runter: eines der Signale. Hoch: alle messbaren zurück. Kopfdrehen allein zählt nicht.
+- **Eine Erkennungs-Instanz** für alle Sätze (`getPose`), bei Absturz oder 8 s Stillstand einmal neu (`rebuild`). Nach Anruf oder App-Wechsel startet die Kamera neu (`revive`).
+- **Ton:** `F.unlockAudio()` läuft direkt beim Antippen, sonst bleiben Piepen und Ansagen auf iPhones stumm.

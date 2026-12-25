@@ -487,15 +487,22 @@
   }
   let audioCtx = null;
   function beep(f = 880, ms = 70) {
-    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state !== "running") audioCtx.resume?.()?.catch?.(() => {}); const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.frequency.value = f; g.gain.value = 0.08; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + ms / 1000); } catch (e) {}
+  }
+  // Muss direkt aus einem Antippen heraus laufen, sonst bleiben Ton und Ansagen auf iPhones stumm
+  let voiceOpen = false;
+  function unlockAudio() {
+    beep(20, 1);
+    if (!voiceOpen && prefs().voice && "speechSynthesis" in window) try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); voiceOpen = true; } catch (e) {}
   }
   function say(text) {
     if (!prefs().voice || !("speechSynthesis" in window)) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text)); u.lang = "de-DE"; u.rate = 1.15; speechSynthesis.speak(u); } catch (e) {}
+    try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text)); u.lang = "de-DE"; u.rate = 1.15; speechSynthesis.speak(u); } catch (e) {}
   }
 
   function openTrainer(key, mode, opts = {}) {
+    unlockAudio();
     const ex = EX[key]; mode = mode || opts.mode || ex.modes[0];
     const plan = opts.targets ? { targets: opts.targets, idx: 0, onDone: opts.onDone, label: opts.label } : null;
     const P = prefs();
@@ -1086,7 +1093,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
+    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

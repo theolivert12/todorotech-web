@@ -85,8 +85,7 @@
         ${e.mine || F.state.admin ? `<button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
       </div>
       <p class="small muted">${e.metric === "pushups" ? "<b>Liegestütze zählen nur, wenn du sie mit Kamera oder Bewegungssensor aufnimmst</b> – egal ob hier oder über Eintragen gestartet. Von Hand eingetragene Sätze (Schnell-Erfassen, Kraft-Logger) zählen nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
-    $$("[data-go]", root).forEach((b) => b.onclick = () => { const id = b.dataset.go === "cam" ? "c-cam" : "c-train"; F.state.openCard = b.dataset.go === "train" ? "train" : null; location.hash = "#erfassen";
-      let n = 0; const t = setInterval(() => { const d = document.getElementById(id); if (d || ++n > 20) { clearInterval(t); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); if (id === "c-train") F.openTrainer ? F.openTrainer("pushups", "accel") : d.querySelector('[data-ex="pushups"]')?.click(); } } }, 150); });
+    $$("[data-go]", root).forEach((b) => b.onclick = () => { if (b.dataset.go === "cam" && F.openCam) F.openCam("pushups"); else F.openTrainer("pushups", "accel"); });
     const ch = $("#evChart", root);
     if (ch) drawLines(ch, series, e);
     const act = (route, msg) => async () => { try { await api(route, { id }); toast(msg, "ok"); F.render(); } catch (err) { toast(err.message, "err"); } };

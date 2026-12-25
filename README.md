@@ -541,3 +541,10 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - `rueckblick.js`: `#rueckblick` (im Januar automatisch das Vorjahr) oder `#rueckblick/<Jahr>`. Bilderstrecke mit einer Kennzahl pro Seite, am Ende ein Bild (1080 × 1920) mit bis zu 6 wählbaren Werten.
 - Gewicht, Schlaf, Supplements und Laufstrecken werden nur in der App gezeigt und stehen nie im geteilten Bild (`shareItems`).
 - Auf „Heute“ erscheint vom 15. Dezember bis 10. Januar ein wegtippbarer Hinweis.
+
+### 12.σ Kompaktes Menü und gruppierte Listen
+- **Regel:** Jeder Bereich steht genau einmal. Leiste unten: Heute, Analyse, Ziele. „+“: Werte eintragen. Menü: alle übrigen Bereiche. Einstellungen: Darstellung, Verbindungen, Konto, Daten.
+- **Menü** (`lean.js`, `MENU`): Blatt von unten statt Seitenleiste, passt auch auf 360×640 ohne Scrollen. Das zweite Menü-Symbol oben links entfällt.
+- **Eintragen** (`#erfassen`): zwei Gruppen (Training, Messwerte). Kamera- und Sensor-Zähler liegen in einer Karte (`#c-train`, Hook `erf-cam`), das Blutdruck-Protokoll in der Blutdruck-Karte (Hook `erf-bp`), Krafttraining starten über Hook `erf-kraft`.
+- **Gruppen:** `.sgrp > .sgrp-b` macht aus mehreren `details.card`/`.navrow` eine Karte mit Zeilen (mind. 52 px hoch). Abstände stehen gesammelt am Ende von `sport.css`.
+- **Vibration:** `F.haptik` in `lean.js`, abschaltbar unter Einstellungen → Darstellung (Schlüssel `fitHaptik`, je Gerät). iPhones unterstützen das im Browser nicht, dort fehlt der Schalter.

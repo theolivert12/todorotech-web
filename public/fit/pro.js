@@ -385,12 +385,13 @@
   }
 
   /* ============ Blutdruck-Protokoll & Bericht ============ */
-  F.hook("erfassen", async (el) => {
+  F.hook("erf-bp", async (el) => {
     const store = await kv(); const bp = store.bp_protocol;
     const days = bp ? Array.from({ length: 7 }, (_, i) => addDays(bp.start, i)) : [];
     const L = byType("bp");
     const cell = (d, am) => { const n = L.filter((e) => dayKey(e.ts) === d && (Number(String(e.ts).slice(11, 13)) < 12) === am).length; return n >= 2 ? "✓✓" : n ? "✓" : d < today() ? "–" : "·"; };
-    el.innerHTML = `<details class="card" ${bp && !bp.done ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("bp")}</span><span><h3>Blutdruck-Protokoll (7 Tage)</h3><span class="small muted">${bp && !bp.done ? `läuft seit ${dateDE(bp.start)}` : "für das Arztgespräch"}</span></span></span></summary>
+    if (bp && !bp.done) { const t = el.closest("details.card")?.querySelector("summary .small"); if (t) t.textContent = `7-Tage-Protokoll läuft seit ${dateDE(bp.start)}`; }
+    el.innerHTML = `<details class="sub bpp" ${bp && !bp.done ? "open" : ""}><summary>7-Tage-Protokoll ${bp && !bp.done ? `läuft seit ${dateDE(bp.start)}` : "für das Arztgespräch"}</summary>
       <p class="small muted">Standard-Vorgehen für die Heimmessung: 7 Tage lang morgens und abends je 2 Messungen im Abstand von einer Minute, im Sitzen nach 5 Minuten Ruhe. Für den Durchschnitt wird der erste Tag nicht mitgezählt.</p>
       ${bp && !bp.done ? `<div class="bpgrid"><span></span>${days.map((d) => `<span class="mono muted">${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][((new Date(d + "T12:00:00").getDay() + 6) % 7)]}<br>${d.slice(8, 10)}.</span>`).join("")}<span class="small">Morgens</span>${days.map((d) => `<span>${cell(d, true)}</span>`).join("")}<span class="small">Abends</span>${days.map((d) => `<span>${cell(d, false)}</span>`).join("")}</div>
         <div class="btns"><button class="btn small" id="bpReport">Bericht / PDF</button><button class="btn ghost small" id="bpEnd">Protokoll beenden</button></div>`

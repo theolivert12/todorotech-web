@@ -232,10 +232,10 @@
 
   F.camFor = (k) => !!CAM[k]; F.openCam = openCam; F.pushTracker = pushTracker;
 
-  F.hook("erfassen", (el) => {
-    el.innerHTML += `<details class="card" id="c-cam"><summary><span class="sum-l"><span class="ico">${F.icon("chart")}</span><span><h3>Kamera-Zähler mit Haltungs-Check</h3><span class="small muted">zählt und korrigiert die Ausführung</span></span></span></summary>
-      <div class="exgrid">${Object.entries(CAM).map(([k, x]) => `<button class="exbtn" data-cam="${k}"><b>${esc(x.name)}</b><span>Kamera · Haltung</span></button>`).join("")}</div>
-      <p class="hint">Die Körpererkennung läuft komplett auf deinem Handy. Es werden keine Bilder gespeichert oder übertragen. Beim ersten Start werden ca. 15 MB geladen, danach geht es schneller.</p></details>`;
+  F.hook("erf-cam", (el) => {
+    el.innerHTML += `<div id="c-cam" class="exsec"><h4 class="exh">Mit Kamera und Haltungs-Check</h4>
+      <div class="exgrid">${Object.entries(CAM).map(([k, x]) => `<button class="exbtn" data-cam="${k}"><b>${esc(x.name)}</b></button>`).join("")}</div>
+      <p class="hint">Die Körpererkennung läuft komplett auf deinem Handy. Es werden keine Bilder gespeichert oder übertragen. Beim ersten Start werden ca. 15 MB geladen, danach geht es schneller.</p></div>`;
     $$("[data-cam]", el).forEach((b) => b.onclick = () => openCam(b.dataset.cam));
   });
 })();

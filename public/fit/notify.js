@@ -43,10 +43,9 @@
         <div class="btns">${!devOk && perm !== "denied" && perm !== "unsupported" ? `<button class="btn" id="nOn">Auf diesem Gerät erlauben</button>` : ""}${devOk ? `<button class="btn ghost small" id="nTest">Test senden</button>` : ""}</div>
         <div class="nrow qrow"><span><b>Ruhezeit</b><span class="small muted">in dieser Zeit kommt nichts</span></span><span class="nq"><input type="time" id="qF" value="${esc(n.quiet.from)}"><span>–</span><input type="time" id="qT" value="${esc(n.quiet.to)}">${tg("quiet", n.quiet.on)}</span></div>
       </section>
-      <div class="ngroups ${n.all === false ? "muted-all" : ""}">${groups.map(([k, i, t, s, on, link, subs, dis]) => `<section class="card ngrp" data-g="${k}">
+      <div class="sgrp-b ngroups ${n.all === false ? "muted-all" : ""}">${groups.map(([k, i, t, s, on, link, subs, dis]) => `<section class="card ngrp" data-g="${k}">
         <div class="nrow head"><span class="ico">${ic(i)}</span><span><b>${t}</b>${s ? `<span class="small muted">${s}</span>` : ""}</span>${tg("c:" + k, on, dis)}</div>
-        ${subs ? `<div class="nsubs ${on ? "" : "off"}">${subs.map(([id, tt, ss, o]) => row(id, tt, ss, o)).join("")}</div>` : ""}
-        ${link ? `<a class="small" href="${link}">${dis ? "Einrichten" : "Zeiten & Details"} ›</a>` : ""}
+        ${subs || link ? `<div class="nfoot">${subs ? `<details><summary>Einzeln wählen</summary><div class="nsubs ${on ? "" : "off"}">${subs.map(([id, tt, ss, o]) => row(id, tt, ss, o)).join("")}</div></details>` : ""}${link ? `<a href="${link}">${dis ? "Einrichten" : k === "events" ? "Öffnen" : "Zeiten"} ›</a>` : ""}</div>` : ""}
       </section>`).join("")}</div>
       <div data-hook="notify"></div>
       <p class="small muted">Gilt für dein Konto auf allen Geräten. Einzelne Benachrichtigungen lassen sich auch direkt am Handy über die App-Einstellungen stummschalten.</p>`;

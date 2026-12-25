@@ -112,7 +112,7 @@
       [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
       [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
       ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);
-        return [on, x.name, on ? "genommen – zum Zurücknehmen antippen" : `${x.items.map((i) => i.name).join(", ")} – antippen zum Abhaken`, "", "supp:" + x.id]; })),
+        return [on, x.name, on ? "genommen" : `${x.items.map((i) => i.name).join(", ")}`, "", "supp:" + x.id]; })),
       [d.mood, "Abend-Check-in", d.mood ? "erledigt" : "Stimmung · Energie · Stress", "#q/mood"],
       [d.activeMin >= g.activeMin, `${fmt(g.activeMin)} Min. Bewegung`, d.activeMin >= g.activeMin ? `${fmt(d.activeMin)} Min.` : `noch ${fmt(restMin)} Min.`, "#erfassen"],
     ];
@@ -138,7 +138,7 @@
       <section class="card">
         <div class="card-head"><h2>${openN ? "Heute zu tun" : "Alles erledigt 🎉"}</h2><span class="small muted">${done} von ${todo.length}</span></div>
         <div class="todo">${todo.filter((x) => !x[0] || showDone).filter((x, i) => x[0] || F.state.showAllTodo || i < 4).map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
-          ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}${openN > 4 && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${openN - 4} weitere offen</button>` : ""}${done ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${done} erledigt anzeigen`}</button>` : ""}</div>
+          ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}<div class="todo-foot">${openN > 4 && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${openN - 4} weitere offen</button>` : ""}${done ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${done} erledigt`}</button>` : ""}</div></div>
       </section>
       <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
           <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;

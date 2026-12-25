@@ -136,3 +136,49 @@ body:has(.wfs) { overflow: hidden; } body:has(.wfs) #restBar { display: none; } 
 .rb footer { display: grid; grid-template-columns: 1fr 1fr; } .rb footer button { min-height: 48px; border: 0; background: none; color: var(--fg); font-weight: 600; cursor: pointer; text-align: right; } .rb footer button:first-child { text-align: left; } .rb footer button:disabled { visibility: hidden; } .rb footer.end { grid-template-columns: auto 1fr; gap: 18px; } .rb footer .btn { text-align: center; background: var(--accent2); color: var(--on); min-height: 54px; }
 .rb-teaser { display: grid; grid-template-columns: 1fr 44px; align-items: center; background: var(--accent2); color: var(--on); border-radius: 14px; } .rb-teaser a { display: grid; padding: 13px 0 13px 18px; color: inherit; text-decoration: none; } .rb-teaser b { font-family: var(--display); font-size: 1.6rem; line-height: 1.1; } .rb-teaser button { height: 44px; border: 0; background: none; color: inherit; font-size: 1.1rem; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .rb-in { animation: none; } }
+
+/* ---------- Kompakt: Abstände, gruppierte Listen, Menü ---------- */
+main { gap: 10px; padding-top: 8px; } .route { gap: 10px; padding-bottom: 12px; }
+.top .ttl { padding-left: 2px; }
+.card { padding: 14px 16px; gap: 10px; } .card.hero { gap: 12px; }
+.card p, .card ol, .card ul { margin-block: 0; } .hint { padding: 9px 12px; line-height: 1.4; } .li { padding: 8px 0; min-height: 44px; box-sizing: border-box; }
+h3.sec { margin: 8px 4px 0; }
+/* aufklappbare Karten: zu = eine Zeile, ohne leeren Streifen darunter */
+details.card { padding-block: 0; } details.card > summary { min-height: 56px; padding: 7px 0; box-sizing: border-box; } details.card:not([open]) { gap: 0; } details.card[open] { padding-bottom: 14px; }
+details.card > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .18s ease; } details[open].card > summary::after { content: ""; transform: translateY(2px) rotate(225deg); }
+details.card > summary h3 { font-family: var(--font); font-size: 1rem; line-height: 1.25; font-weight: 600; } .sum-l > span:last-child { display: grid; gap: 1px; min-width: 0; } .sum-l .small, .navrow .small { font-size: .82rem; line-height: 1.3; }
+.ico { width: 34px; height: 34px; border-radius: 10px; } .ico svg, .ico .ic-svg { width: 18px; height: 18px; }
+/* Gruppe = eine Karte mit Zeilen */
+.sgrp { gap: 6px; } .sgrp + .sgrp { margin-top: 4px; } .sgrp-h { padding: 0 2px; } .sgrp-h h2 { font-family: var(--font); font-size: .95rem; font-weight: 600; } .sgrp-h p { display: none; }
+.sgrp-b { background: var(--card); border: 1px solid transparent; border-radius: var(--r); overflow: hidden; } [data-theme="light"] .sgrp-b { border-color: var(--line); }
+.sgrp-b [data-hook] { gap: 0 !important; } .sgrp-b .card { background: none; border: 0; border-radius: 0; } .sgrp-b .card.navrows { padding: 0; }
+.sgrp-b details.card, .sgrp-b .navrow, .sgrp-b .setrow { border: 0; border-bottom: 1px solid var(--line); margin-bottom: -1px; padding-inline: 14px; } .sgrp-b details.card + *, .sgrp-b .navrow + *, .sgrp-b .setrow + * { margin-top: 1px; }
+.navrow { min-height: 56px; padding: 7px 0; box-sizing: border-box; } .navrow b { font-weight: 600; line-height: 1.25; } .navrow.asbtn { width: 100%; background: none; font: inherit; text-align: left; cursor: pointer; }
+.setrow { display: flex; align-items: center; justify-content: space-between; min-height: 52px; } .setrow .theme-seg { flex: 1; margin: 7px 0; } .setrow.sw { cursor: pointer; } .setrow.sw input { width: 22px; height: 22px; }
+.theme-seg button { min-height: 44px; font-size: .9rem; }
+.exsec { display: grid; gap: 8px; margin-bottom: 4px; } .exh { margin: 2px 0 0; font-size: .92rem; font-weight: 600; } details.sub > summary { min-height: 44px; display: flex; align-items: center; } details.sub[open] { display: grid; gap: 10px; }
+/* Heute */
+.hello h1 { font-size: 1.7rem; line-height: 1.15; } .hero-streak { top: 0; line-height: 1.2; } .btn.cta { min-height: 56px; }
+.todo { gap: 0; } .todo-i { padding: 6px 2px; min-height: 48px; box-sizing: border-box; gap: 10px; line-height: 1.3; } .todo-i .s { line-height: 1.3; } .todo .chips { padding-top: 0; }
+.todo-foot { display: flex; gap: 18px; padding-left: 42px; } .todo-foot:empty { display: none; } .todo-more { margin: 0; min-height: 44px; font-size: .88rem; }
+/* Menü */
+.menusheet .addwrap, .addsheet .addwrap { gap: 10px; padding: 8px 16px calc(12px + var(--safe-b)); } .addwrap::before { margin-bottom: 0; } .addwrap .sheet-head { margin: -4px 0 -4px; } .addwrap .sheet-head h2 { margin: 0; }
+.mn-lvl, .mn-i { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 12px; background: var(--bg2); color: var(--fg); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.mn-lvl { width: 100%; min-height: 58px; } .mn-lvl > span:last-child { flex: 1; display: grid; gap: 3px; min-width: 0; } .mn-lvl .lvl-badge { width: 40px; height: 40px; font-size: 1.1rem; } .mn-lvl .bar { display: block; height: 5px; } .mn .s, .mn-set .s { font-size: .8rem; font-weight: 400; color: var(--muted); }
+.mn-g { display: grid; gap: 5px; } .mn-g h3 { font-family: var(--font); font-size: .84rem; font-weight: 500; color: var(--muted); margin: 0 2px; } .mn-g > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mn-i .ic, .mn-lvl .ic { display: grid; place-items: center; flex: none; width: 30px; color: var(--accent); } .mn-i .ic-svg { width: 21px; height: 21px; }
+.mn-set { width: 100%; } .mn-set .s { margin-left: auto; text-align: right; }
+.addgrid { gap: 8px; } .add-i { padding: 10px 2px 9px; gap: 2px; border-radius: 14px; border-color: transparent; font-size: .82rem; font-weight: 500; } .add-i > span { width: 40px; height: 40px; border-radius: 12px; margin-bottom: 3px; }
+/* Druckgefühl: alles Antippbare gibt sichtbar nach */
+.mn-i, .mn-lvl, .add-i, .navrow, details.card > summary, .tabs a, .tab-btn, .theme-seg button, .seg button, .chip { transition: background-color .12s ease, transform .12s ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.mn-i:active, .mn-lvl:active, .add-i:active { transform: scale(.97); background: var(--line); } .sgrp-b .navrow:active, .sgrp-b details.card > summary:active { background: var(--bg2); } .sgrp-b details.card > summary { margin-inline: -14px; padding-inline: 14px; } .tabs a:active svg, .tab-btn:active svg { transform: scale(.88); }
+.mn-g > div > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Benachrichtigungen: eine Liste, Einzelheiten aufklappbar */
+.nmaster { gap: 4px; } .nrow { padding: 6px 0; } .nrow b { font-weight: 600; line-height: 1.25; } .nrow .small { line-height: 1.3; font-size: .82rem; }
+.ngroups { gap: 0; } .sgrp-b .ngrp { padding: 8px 14px 0; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: -1px; } .ngrp + .ngrp { margin-top: 1px; } .ngrp .nrow.head { padding: 2px 0 6px; min-height: 44px; }
+.nfoot { display: flex; flex-wrap: wrap; gap: 0 22px; padding-left: 46px; margin-top: -6px; font-size: .88rem; } .nfoot a, .nfoot summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; cursor: pointer; list-style: none; } .nfoot summary::-webkit-details-marker { display: none; } .nfoot summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.nfoot details[open] { flex: 1 1 100%; } .nsubs { margin: 0; padding: 0 0 4px; } .nsubs .nrow { min-height: 44px; padding: 4px 0; }
+@media (max-height: 700px) { .mn-lvl, .mn-i { min-height: 44px; } .menusheet .addwrap { gap: 7px; } }
+@media (max-width: 370px) { .mn-i { padding-inline: 6px; gap: 6px; font-size: .92rem; } .mn-set .s { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mn-i, .mn-lvl, .add-i, details.card > summary::after { transition: none; } }
+details[open].card::details-content, .nfoot details[open]::details-content { display: grid; gap: 10px; } .nfoot details[open]::details-content { gap: 0; }

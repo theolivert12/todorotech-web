@@ -604,5 +604,5 @@
       <a class="card runtoday" href="#erfolge" style="--c:#FBBF24"><span class="l">Erfolge</span><b>Level ${level(totalXP()).n} · Monats-Challenges & Abzeichen →</b></a>`;
   });
   // Einstieg Krafttraining auch unter „Erfassen“
-  F.hook("erfassen", async (el) => { el.innerHTML = `<a class="card runtoday" href="#w" style="--c:#34D399"><span class="l">Krafttraining mit Gewicht</span><b>${getWS() ? "Laufendes Training fortsetzen →" : "Training starten (Push, Pull, Beine …) →"}</b><span class="s">60 Übungen · kg × Wdh. × RPE · Pausentimer · Fortschrittsvorschläge</span></a>`; });
+  F.hook("erf-kraft", (el) => { el.innerHTML = `<a class="navrow" href="#w"><span class="ico">${F.ic("dumbbell")}</span><span><b>${getWS() ? "Laufendes Krafttraining fortsetzen" : "Krafttraining starten"}</b><span class="small muted">Push, Pull, Beine mit Pausentimer</span></span><span class="chev" aria-hidden="true">›</span></a>`; });
 })();

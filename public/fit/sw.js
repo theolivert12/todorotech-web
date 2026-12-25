@@ -1,6 +1,6 @@
 /* Service Worker – Todorotech Fit
    App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "fit-v47";
+const CACHE = "fit-v48";
 const SHELL = ["./", "index.html", "app.css", "sport.css", "app.js", "pro.js", "plus.js", "next.js", "runs.js", "lean.js", "icons.js", "nav.js", "friends.js", "fasting.js", "injury.js", "food.js", "nutrition.js", "quotes.js", "figures.js", "posture.js", "pose.js", "healthimport.js", "events.js", "notify.js", "dupes.js", "rueckblick.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg",
   "/assets/fonts/space-grotesk-latin-wght-normal.woff2", "/assets/fonts/inter-latin-wght-normal.woff2", "/assets/fonts/jetbrains-mono-latin-wght-normal.woff2"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

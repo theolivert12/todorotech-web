@@ -275,7 +275,7 @@
   function shell(inner, title, opt = {}) {
     const sub = ["erfassen", "einstellungen"].includes(state.tab) && !opt.back;
     return `<header class="top">${opt.back || sub ? `<button class="back" onclick="FIT.nav ? FIT.nav.back() : history.back()" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
-        : `<button class="iconbtn" data-menu aria-label="Menü öffnen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><span class="ttl">${esc(title)}</span><span class="wm sm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b></span></span>`}</header>
+        : `<span class="ttl">${esc(title)}</span><span class="wm sm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b></span></span>`}</header>
       <main>${inner}</main>
       <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => k === "+" ? `<button class="tab-add" data-add aria-label="Schnell eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
         : k === "menu" ? `<button class="tab-btn" data-menu aria-label="Menü">${icon(i)}<span>${l}</span></button>`
@@ -366,19 +366,34 @@
     const open = state.openCard; state.openCard = null;
     const card = (id, ico, title, sub, body) => `<details class="card" id="c-${id}" ${open === id ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon(ico)}</span><span><h3>${title}</h3><span class="small muted">${sub}</span></span></span></summary>${body}</details>`;
     app.innerHTML = shell(`
-      ${card("train", "push", "Training mit Sensor", "Übung wählen – das Handy zählt mit", `
-        <div class="exgrid">${Object.entries(EX).map(([k, x]) => `<button class="exbtn" data-ex="${k}"><b>${esc(x.name)}</b><span>${x.modes.map((m) => MODE_LABEL[m]).join(" · ")}</span></button>`).join("")}</div>
+      <section class="sgrp"><div class="sgrp-h"><h2>Training</h2></div><div class="sgrp-b">
+      ${card("train", "push", "Zähler", "Handy zählt mit: Kamera oder Sensor", `
+        <div data-hook="erf-cam"></div>
+        <h4 class="exh">Mit Bewegungssensor</h4><div class="exgrid">${Object.entries(EX).map(([k, x]) => `<button class="exbtn" data-ex="${k}"><b>${esc(x.name)}</b><span>${x.modes.map((m) => MODE_LABEL[m]).join(" · ")}</span></button>`).join("")}</div>
         <p class="hint"><b>Automatik:</b> Ansage jeder Wiederholung, Satz endet nach 9 s ohne Bewegung von selbst, danach läuft der Pausentimer und der nächste Satz startet automatisch.</p>`)}
-      <div data-hook="erfassen"></div>
-      ${card("push", "push", "Liegestütze manuell", "Wiederholungen eintragen", `
+      <div data-hook="erf-kraft"></div>
+      ${card("push", "push", "Liegestütze nachtragen", "von Hand", `
         <form data-type="pushups"><div class="row"><label>Wiederholungen<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Satz speichern</button></form>`)}
-      ${card("bp", "bp", "Blutdruck", "Bluetooth-Messgerät oder manuell", `
+      ${card("strength", "dumbbell", "Kraftsatz nachtragen", "von Hand", `
+        <form data-type="strength"><label>Übung<input name="note" list="exList" required placeholder="z. B. Bankdrücken"></label>
+        <datalist id="exList">${["Bankdrücken", "Kreuzheben", "Schulterdrücken", "Rudern", "Bizepscurls", "Beinpresse", ...Object.values(EX).filter((x) => !x.hold && !x.test).map((x) => x.name)].map((x) => `<option value="${x}">`).join("")}</datalist>
+        <div class="row"><label>Sätze<input name="v3" type="number" inputmode="numeric" min="1" value="3"></label><label>Wdh.<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Gewicht (kg)<input name="v2" type="number" inputmode="decimal" step="0.5" min="0"></label></div>
+        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
+      ${card("activity", "run", "Lauf / Aktivität", "von Hand, Strava kommt automatisch", `
+        <form data-type="activity"><label>Sportart<select name="sport"><option value="Run">Laufen</option><option value="Walk">Gehen</option><option value="Hike">Wandern</option><option value="Ride">Radfahren</option><option value="Swim">Schwimmen</option><option value="Workout">Sonstiges Training</option></select></label>
+        <div class="row"><label>Distanz (km)<input name="v1" type="number" inputmode="decimal" step="0.01" min="0"></label><label>Dauer (Min.)<input name="v2" type="number" inputmode="decimal" min="1" required></label><label>Ø Puls<input name="v3" type="number" inputmode="numeric" min="40" max="230"></label></div>
+        <label>Bezeichnung<input name="note" placeholder="z. B. Langer Lauf"></label>
+        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
+      </div></section>
+      <section class="sgrp"><div class="sgrp-h"><h2>Messwerte</h2></div><div class="sgrp-b">
+      ${card("bp", "bp", "Blutdruck", "Messgerät, von Hand, 7-Tage-Protokoll", `
         <div class="btns"><button class="btn" id="bleBp">Mit Messgerät verbinden</button><button class="btn ghost small" id="bleBpAll">Gerät nicht gefunden? Alle anzeigen</button></div>
         <p class="hint">Messung am Gerät starten, dann hier verbinden. Viele Geräte senden die Werte erst nach Ende der Messung. Werte erscheinen unten zum Prüfen.</p>
         <div id="bpOut"></div>
         <form data-type="bp"><div class="row"><label>Systolisch<input name="v1" type="number" inputmode="numeric" min="50" max="260" required></label><label>Diastolisch<input name="v2" type="number" inputmode="numeric" min="30" max="160" required></label><label>Puls<input name="v3" type="number" inputmode="numeric" min="25" max="230"></label></div>
-        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Manuell speichern</button></form>`)}
-      ${card("hr", "heart", "Puls", "Bluetooth (Brustgurt/Uhr) oder manuell", `
+        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Manuell speichern</button></form>
+        <div data-hook="erf-bp"></div>`)}
+      ${card("hr", "heart", "Puls", "Brustgurt, Uhr oder von Hand", `
         <div class="btns"><button class="btn" id="bleHr">Pulsmesser verbinden</button></div>
         <div id="hrOut"></div>
         <form data-type="hr"><div class="row"><label>Puls (bpm)<input name="v1" type="number" inputmode="numeric" min="25" max="230" required></label>
@@ -386,19 +401,11 @@
         <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
       ${card("weight", "scale", "Gewicht", "Körpergewicht in kg", `
         <form data-type="weight"><div class="row"><label>Gewicht (kg)<input name="v1" type="number" inputmode="decimal" step="0.1" min="30" max="250" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Speichern</button></form>`)}
-      ${card("strength", "dumbbell", "Krafttraining", "Übung, Sätze, Wiederholungen, Gewicht", `
-        <form data-type="strength"><label>Übung<input name="note" list="exList" required placeholder="z. B. Bankdrücken"></label>
-        <datalist id="exList">${["Bankdrücken", "Kreuzheben", "Schulterdrücken", "Rudern", "Bizepscurls", "Beinpresse", ...Object.values(EX).filter((x) => !x.hold && !x.test).map((x) => x.name)].map((x) => `<option value="${x}">`).join("")}</datalist>
-        <div class="row"><label>Sätze<input name="v3" type="number" inputmode="numeric" min="1" value="3"></label><label>Wdh.<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Gewicht (kg)<input name="v2" type="number" inputmode="decimal" step="0.5" min="0"></label></div>
-        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
-      ${card("activity", "run", "Lauf / Aktivität", "Manuell (Strava wird automatisch geholt)", `
-        <form data-type="activity"><label>Sportart<select name="sport"><option value="Run">Laufen</option><option value="Walk">Gehen</option><option value="Hike">Wandern</option><option value="Ride">Radfahren</option><option value="Swim">Schwimmen</option><option value="Workout">Sonstiges Training</option></select></label>
-        <div class="row"><label>Distanz (km)<input name="v1" type="number" inputmode="decimal" step="0.01" min="0"></label><label>Dauer (Min.)<input name="v2" type="number" inputmode="decimal" min="1" required></label><label>Ø Puls<input name="v3" type="number" inputmode="numeric" min="40" max="230"></label></div>
-        <label>Bezeichnung<input name="note" placeholder="z. B. Langer Lauf"></label>
-        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
-      ${card("steps", "steps", "Schritte", "Tageswert manuell", `
+      ${card("steps", "steps", "Schritte", "Tageswert von Hand", `
         <form data-type="steps"><div class="row"><label>Schritte<input name="v1" type="number" inputmode="numeric" min="0" required></label><label>Tag<input name="day" type="date" value="${today()}"></label></div><button class="btn ghost">Speichern</button></form>`)}
-    `, "Erfassen");
+      </div></section>
+      <div data-hook="erfassen"></div>
+    `, "Eintragen");
 
     $$("form[data-type]").forEach((f) => f.onsubmit = async (ev) => {
       ev.preventDefault();
@@ -918,15 +925,15 @@
     const used = [...new Set(state.entries.map(exKey).filter((k) => k && k !== "jump"))];
     app.innerHTML = shell(`
       ${viewSeg()}
-      <h2>Verlauf</h2>
       <section class="seg" id="sSeg">${Object.entries(SERIES).map(([k, v]) => `<button data-s="${k}" class="${k === h.series ? "on" : ""}">${v[0]}</button>`).join("")}</section>
       ${h.series === "exercise" ? `<label>Übung<select id="exSel">${Object.entries(EX).filter(([k, x]) => !x.test).map(([k, x]) => `<option value="${k}" ${k === h.ex ? "selected" : ""}>${esc(x.name)}${used.includes(k) ? "" : " (noch keine Daten)"}</option>`).join("")}</select></label>` : ""}
       <section class="card"><div class="card-head"><h2>${h.series === "exercise" ? esc(EX[h.ex]?.name || "") : label}</h2><div class="seg" id="rSeg">${[[30, "30 T"], [90, "90 T"], [365, "1 J"], [0, "Alle"]].map(([r, l]) => `<button data-r="${r}" class="${r === h.range ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${chart(series)}</section>
-      <section class="card"><h2>Einträge</h2><div class="list">${list.length ? list.map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div></section>
-    `, "Verlauf");
+      <section class="card"><h2>Einträge</h2><div class="list">${list.length ? (state.allHist ? list : list.slice(0, 8)).map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div>${list.length > 8 && !state.allHist ? `<button class="btn ghost" id="moreHist">${list.length >= 60 ? "Letzte 60" : `Alle ${list.length}`} anzeigen</button>` : ""}</section>
+    `, "Analyse");
     bindViewSeg();
-    $$("#sSeg button").forEach((b) => b.onclick = () => { h.series = b.dataset.s; render(); });
+    $("#moreHist") && ($("#moreHist").onclick = () => { const y = scrollY; state.allHist = true; renderVerlauf(); scrollTo(0, y); });
+    $$("#sSeg button").forEach((b) => b.onclick = () => { state.allHist = false; h.series = b.dataset.s; render(); });
     $$("#rSeg button").forEach((b) => b.onclick = () => { h.range = Number(b.dataset.r); render(); });
     $("#exSel") && ($("#exSel").onchange = (e) => { h.ex = e.target.value; render(); });
     $$("[data-del]").forEach((b) => b.onclick = async () => { if (!confirm("Eintrag löschen?")) return; await api("entries_delete", { id: b.dataset.del }); await loadData(); render(); });
@@ -937,36 +944,40 @@
   const ic = (n) => (window.FIT.ic ? window.FIT.ic(n) : "");
   const sum = (i, t, sub = "") => `<summary><span class="sum-l"><span class="ico">${ic(i)}</span><span><h3>${t}</h3>${sub ? `<span class="small muted">${sub}</span>` : ""}</span></span></summary>`;
   const navRow = (i, t, sub, href, attr = "") => `<a class="navrow" href="${href}" ${attr}><span class="ico">${ic(i)}</span><span><b>${t}</b><span class="small muted">${sub}</span></span><span class="chev" aria-hidden="true">›</span></a>`;
-  const group = (t, sub, inner) => `<section class="sgrp"><div class="sgrp-h"><h2>${t}</h2>${sub ? `<p class="small muted">${sub}</p>` : ""}</div>${inner}</section>`;
+  const group = (t, sub, inner) => `<section class="sgrp"><div class="sgrp-h"><h2>${t}</h2>${sub ? `<p class="small muted">${sub}</p>` : ""}</div><div class="sgrp-b">${inner}</div></section>`;
 
   function renderEinstellungen() {
     const counts = Object.fromEntries(["pushups", "bp", "hr", "weight", "steps", "strength", "activity"].map((t) => [t, byType(t).length]));
     app.innerHTML = shell(`
       ${state.installEvt ? `<button class="btn block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
-      <nav class="card navrows" aria-label="Eigene Bereiche">
-        ${navRow("watch", "Geräte verbinden", "Handy, Uhr, Strava, Messgerät, Import", "#geraete")}
-        ${navRow("bell", "Benachrichtigungen", "Was kommt wann, Ruhezeit, Wochenbericht", "#benachrichtigungen")}
+      ${group("Darstellung", "", `<div class="setrow"><div class="theme-seg">${[["auto", "auto", "Auto"], ["light", "sun", "Hell"], ["dark", "moon", "Dunkel"]].map(([k, i, l]) => `<button data-theme-set="${k}" class="${window.FIT.theme?.get() === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</div></div>
+        ${window.FIT.haptik?.can ? `<div class="setrow"><span id="hapL">Beim Tippen vibrieren</span><label class="tg"><input type="checkbox" id="hapSw" aria-labelledby="hapL" ${window.FIT.haptik.on() ? "checked" : ""}><i></i></label></div>` : ""}`)}
+      ${group("Verbindungen", "", `<nav class="card navrows">
+        ${navRow("watch", "Geräte verbinden", "Handy, Uhr, Strava, Messgerät", "#geraete")}
+        ${navRow("bell", "Benachrichtigungen", "Was kommt wann, Ruhezeit", "#benachrichtigungen")}
         ${state.admin ? navRow("users", "Freunde einladen", "Einladungen und Konten", "#freunde") : ""}
-      </nav>
-      ${group("Konto & Anmeldung", "", `
+      </nav>`)}
+      ${group("Konto", "", `
       <details class="card" id="c-name">${sum("users", "Name", esc(state.me || ""))}
         <form id="nameForm"><label>Dein Name / Spitzname<input name="name" required minlength="2" maxlength="30" autocomplete="nickname" value="${esc(state.me || "")}"></label>
         <p class="small muted" style="margin:4px 0 10px">So sehen dich die anderen in Wettbewerben. Du meldest dich danach mit dem neuen Namen an (Groß-/Kleinschreibung egal).</p>
         <button class="btn">Speichern</button></form></details>
       <details class="card" id="c-pw">${sum("lock", "Passwort", "ändern")}
         <form id="pwForm"><input type="text" name="username" value="${esc(state.me || "")}" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
-      <div data-hook="konto"></div>`)}
+      <div data-hook="konto"></div>
+      <button class="navrow asbtn" id="logout"><span class="ico">${ic("logout")}</span><span><b>Abmelden</b></span></button>`)}
       ${group("Training", "", `<div data-hook="training"></div>`)}
       ${group("Meine Daten", "", `
       <details class="card" id="c-data">${sum("chart", "Gespeicherte Einträge", `${fmt(state.entries.length)} insgesamt · Export`)}
         <div class="list">${[["pushups", "Liegestütz-Sätze"], ["bp", "Blutdruckmessungen"], ["hr", "Pulsmessungen"], ["weight", "Gewichtseinträge"], ["steps", "Schritte-Tage"], ["strength", "Krafteinheiten"], ["activity", "Aktivitäten"]].map(([k, l]) => `<div class="li"><span>${l}</span><span class="mono">${counts[k]}</span></div>`).join("")}</div>
         <div class="btns"><a class="btn ghost" href="api/?r=export" download>Alles exportieren (JSON)</a></div></details>
       <div data-hook="daten"></div>`)}
-      <button class="btn ghost block" id="logout">Abmelden</button>
-      <p class="small muted" style="text-align:center">Todorotech Fit · Daten liegen auf deinem eigenen Webspace, außerhalb des öffentlichen Bereichs.</p>
+      <p class="small muted" style="text-align:center">Deine Daten liegen auf deinem eigenen Webspace.</p>
     `, "Einstellungen");
     const ib = $("#installBtn"); if (ib) ib.onclick = install;
-    $("#logout").onclick = async () => { await api("logout", {}); state.logged = false; render(); };
+    $$("[data-theme-set]").forEach((b) => b.onclick = () => { window.FIT.theme.set(b.dataset.themeSet); $$("[data-theme-set]").forEach((x) => x.classList.toggle("on", x === b)); });
+    $("#hapSw") && ($("#hapSw").onchange = (e) => window.FIT.haptik.set(e.target.checked));
+    $("#logout").onclick = async () => { if (!confirm("Abmelden?")) return; await api("logout", {}); state.logged = false; render(); };
     const nf = $("#nameForm"); if (nf) nf.onsubmit = async (ev) => { ev.preventDefault();
       try { const r = await api("rename", { name: nf.name.value }); state.me = r.name; try { localStorage.setItem("fitName", r.name); } catch (e) {} toast(`Du heißt jetzt ${r.name}`, "ok"); render(); } catch (e) { toast(e.message, "err"); } };
     $("#pwForm").onsubmit = async (ev) => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target)); try { await api("password", { old: d.old, new: d.new }); toast("Passwort geändert ✓"); ev.target.reset(); } catch (e) { toast(e.message); } };
@@ -977,8 +988,7 @@
     let st = { configured: false, connected: false };
     try { st = await api("strava_status"); } catch (e) {}
     root.innerHTML = `
-      ${group("Handy & Uhr", "Schritte, Schlaf, Puls und Gewicht automatisch übernehmen", `<div data-hook="geraete"></div>`)}
-      ${group("Lauf-App", "Läufe und andere Aktivitäten", `
+      ${group("Verbindungen", "", `<div data-hook="geraete"></div>
       <details class="card" id="c-strava" ${location.hash.includes("strava") ? "open" : ""}><summary><span class="sum-l"><span class="ico">${icon("run")}</span><span><h3>Strava</h3><span class="small muted">${st.connected ? "Verbunden · " + (st.count || 0) + " Aktivitäten" + (st.last_sync ? " · zuletzt " + new Date(st.last_sync).toLocaleString("de-DE") : "") : st.configured ? "Bereit zum Verbinden" : "Nicht eingerichtet"}</span></span></span></summary>
         ${st.connected ? `<p class="small muted">Neue Aktivitäten kommen automatisch (stündlich bzw. beim Öffnen der App).${st.last_result?.error ? ` <b>Letzter Fehler:</b> ${esc(st.last_result.error)}` : ""}</p><div class="btns"><button class="btn" id="sSync">Jetzt synchronisieren</button><button class="btn ghost" id="sFull">Alles neu laden</button><button class="btn ghost" id="sDis">Trennen</button></div>` : `
         <ol class="small muted" style="margin:0;padding-left:18px">
@@ -988,15 +998,15 @@
         <p class="hint">Hinweis: Für neue Strava-API-Anwendungen verlangt Strava seit Juni 2026 ein Strava-Abo.</p>
         <form id="sForm"><div class="row"><label>Client-ID<input name="client_id" inputmode="numeric" required></label><label>Client-Secret<input name="client_secret" type="password" required autocomplete="off"></label></div><button class="btn ghost">Speichern</button></form>
         ${st.configured ? `<a class="btn" href="api/?r=strava_connect">Mit Strava verbinden</a>` : ""}`}
-      </details>`)}
-      ${group("Messgerät", "Direkt per Bluetooth", `<nav class="card navrows">${navRow("heart", "Blutdruckmessgerät", "Verbinden und Messung übernehmen", "#erfassen", "data-bp")}</nav>`)}
-      ${group("Datei-Import", "Ältere Daten einmalig einlesen", `
+      </details>
+      <nav class="card navrows">${navRow("heart", "Blutdruckmessgerät", "Verbinden und Messung übernehmen", "#erfassen", "data-bp")}</nav>`)}
+      ${group("Einmaliger Import", "", `
       <details class="card" id="c-import"><summary><span class="sum-l"><span class="ico">${ic("file")}</span><span><h3>Schritte & Gewicht aus Datei</h3><span class="small muted">Google Fit (Takeout) oder CSV</span></span></span></summary>
         <p class="small muted">Google Fit wird 2026 eingestellt. Sichere deine Daten über <a href="https://takeout.google.com" target="_blank" rel="noopener">Google Takeout</a> (nur „Fit“ auswählen). Im Archiv die Datei <b>Daily activity metrics.csv</b> (bzw. „Tägliche Aktivitätsmesswerte“) hier hochladen.</p>
         <label>Takeout-CSV (Tageswerte)<input type="file" id="fTakeout" accept=".csv,text/csv"></label>
         <p class="small muted">Eigene CSV (Trennzeichen ; oder ,): <span class="mono">datum;typ;wert1;wert2;wert3;notiz</span> mit typ = steps, weight, bp, hr, pushups.</p>
         <label>Eigene CSV<input type="file" id="fCsv" accept=".csv,text/csv"></label>
-        <p class="hint">Einmaliger Import für ältere Daten. Laufend und automatisch geht es über die Verbindung oben unter „Handy & Uhr“.</p>
+        <p class="hint">Einmaliger Import für ältere Daten. Laufend und automatisch geht es über die Verbindungen oben.</p>
         <div id="impOut"></div>
       </details>`)}`;
     $("[data-bp]", root).onclick = () => { state.openCard = "bp"; };
@@ -1102,7 +1112,6 @@
   }
   window.addEventListener("hashchange", render);
   // spürbares Feedback beim Antippen (wie native Apps)
-  document.addEventListener("click", (e) => { if (e.target.closest(".tabs a, .btn, .tile, .seg button, .chip, .ringcard")) try { navigator.vibrate?.(8); } catch (x) {} }, true);
   window.addEventListener("online", flushQueue);
   // Nicht abgefangene Fehler (z. B. vom Server abgelehnte Werte) sichtbar machen statt still zu scheitern
   window.addEventListener("unhandledrejection", (ev) => { const m = ev.reason?.message || ""; if (!m || /transition|abort|skipped|NotAllowed/i.test(m)) return; toast(m, "err"); });

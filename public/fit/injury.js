@@ -65,7 +65,7 @@
         <label>Wo?</label><div class="chips injareas">${Object.entries(AREAS).map(([k, [n]]) => `<button type="button" class="chip ${k === area ? "on" : ""}" data-area="${k}">${n}</button>`).join("")}</div>
         <div class="row" style="gap:10px;margin-top:10px"><label style="flex:1">Seite<select name="side">${Object.entries(SIDES).map(([k, v]) => `<option value="${k}" ${(i?.side || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
           <label style="flex:1">Seit<input type="date" name="start" value="${esc(i?.start || today())}" max="${today()}" required></label></div>
-        ${i ? "" : `<label>Schmerz jetzt: <b id="injPv">3</b>/10<input type="range" name="pain" min="0" max="10" value="3" id="injP"></label>`}
+        ${i ? "" : `<label><span>Schmerz jetzt: <b id="injPv">3</b>/10</span><input type="range" name="pain" min="0" max="10" value="3" id="injP"></label>`}
         <label>Was ist passiert? (optional)<input name="note" maxlength="140" value="${esc(i?.note || "")}" placeholder="z. B. beim Bankdrücken gezogen, stechend bei Überkopf"></label>
         <label>Was pausieren?</label><div class="chips">${Object.entries(PAUSES).map(([k, n]) => `<button type="button" class="chip ${(i?.pauses || AREAS[area][2]).includes(k) ? "on" : ""}" data-pause="${k}">${n}</button>`).join("")}</div>
         <p class="small muted" style="margin:8px 0 0">Die App blendet pausierte Ziele aus, schickt keine Erinnerungen dafür und markiert betroffene Übungen im Training.</p>

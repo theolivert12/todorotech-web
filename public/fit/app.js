@@ -482,6 +482,23 @@
   const repKg = (key, extra, ts) => bwPart(key, ts) + (Number(extra) || 0);
   const moved = (e) => (["pushups", "strength"].includes(e.type) ? repKg(e.meta?.ex || e.type === "pushups" || e.note ? exKey(e) : null, e.v2, e.ts) * (e.v1 || 0) * (e.type === "strength" ? e.v3 || 1 : 1) : 0);
   const kgT = (v) => (v >= 1e4 ? `${fmt(v / 1000, 1)} t` : `${fmt(Math.round(v))} kg`);
+  // Anschauliche Vergleiche: [kg, Einzahl, Mehrzahl], runde Richtwerte
+  const VGL = [
+    [18, "ein Kasten Bier", "Kästen Bier"], [70, "eine Waschmaschine", "Waschmaschinen"], [220, "ein Klavier", "Klaviere"], [500, "ein Pferd", "Pferde"], [1200, "ein Kleinwagen", "Kleinwagen"],
+    [2000, "ein Nashorn", "Nashörner"], [6000, "ein Elefant", "Elefanten"], [12000, "ein Stadtbus", "Stadtbusse"], [42000, "eine leere Boeing 737", "leere Boeing 737"], [50000, "ein Fertighaus", "Fertighäuser"],
+    [100000, "ein massives Einfamilienhaus", "massive Einfamilienhäuser"], [150000, "ein großer Blauwal", "große Blauwale"], [225000, "die Freiheitsstatue", "Freiheitsstatuen"], [277000, "ein leerer Airbus A380", "leere Airbus A380"],
+    [560000, "ein startklarer Airbus A380", "startklare Airbus A380"], [10100000, "der Eiffelturm", "Eiffeltürme"],
+  ];
+  const ZW = ["", "", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"];
+  // turn: wechselt den Gegenstand (z. B. täglich) unter den drei schwersten, die passen; ohne turn immer der schwerste
+  function vergleich(kg, turn = 0) {
+    const fit = VGL.filter(([w]) => kg / w >= 0.92).reverse(); if (!fit.length) return "";
+    const near = fit.filter(([w], i) => i === 0 || kg / w < 9.5).slice(0, 3), [w, one, many] = near[turn % near.length];
+    const r = kg / w, n = Math.max(1, Math.floor(r + 0.08)), rest = r - n, up = rest >= 0.7, k = up ? n + 1 : n;
+    const what = k === 1 ? one : `${ZW[k] || fmt(k)} ${many}`;
+    return rest > 0.08 && !up ? `mehr als ${what}` : up || rest < -0.03 ? `fast so viel wie ${what}` : `so viel wie ${what}`;
+  }
+  const nextVgl = (kg) => { const i = VGL.findIndex(([w]) => w > kg * 1.0001); return i < 0 ? null : { kg: VGL[i][0], name: VGL[i][1], from: i ? VGL[i - 1][0] : 0 }; };
   // Zeile im Zähler: laufender Satz und Gewicht je Wiederholung
   const kgLine = (key, reps, extra) => {
     if (BW[key] && !bodyKg()) return "Mit eingetragenem Körpergewicht siehst du hier die bewegten Kilo";
@@ -962,7 +979,7 @@
       ${h.series === "exercise" ? `<label>Übung<select id="exSel">${Object.entries(EX).filter(([k, x]) => !x.test).map(([k, x]) => `<option value="${k}" ${k === h.ex ? "selected" : ""}>${esc(x.name)}${used.includes(k) ? "" : " (noch keine Daten)"}</option>`).join("")}</select></label>` : ""}
       <section class="card"><div class="card-head"><h2>${h.series === "exercise" ? esc(EX[h.ex]?.name || "") : label}</h2><div class="seg" id="rSeg">${[[30, "30 T"], [90, "90 T"], [365, "1 J"], [0, "Alle"]].map(([r, l]) => `<button data-r="${r}" class="${r === h.range ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${chart(series)}</section>
-      <section class="card"><h2>Einträge</h2>${(() => { const s = ["pushups", "strength", "exercise"].includes(type) ? list.reduce((n, e) => n + moved(e), 0) : 0; return s ? `<p class="small muted">Zusammen ≈ <b class="kgsum">${kgT(s)}</b> bewegt, Körpergewicht anteilig mitgerechnet</p>` : ""; })()}<div class="list">${list.length ? (state.allHist ? list : list.slice(0, 8)).map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div>${list.length > 8 && !state.allHist ? `<button class="btn ghost" id="moreHist">${list.length >= 60 ? "Letzte 60" : `Alle ${list.length}`} anzeigen</button>` : ""}</section>
+      <section class="card"><h2>Einträge</h2>${(() => { const s = ["pushups", "strength", "exercise"].includes(type) ? list.reduce((n, e) => n + moved(e), 0) : 0; return s ? `<p class="small muted">Zusammen ≈ <b class="kgsum">${kgT(s)}</b> bewegt${vergleich(s) ? `, ${vergleich(s)}` : ""}</p>` : ""; })()}<div class="list">${list.length ? (state.allHist ? list : list.slice(0, 8)).map((e) => { const [t, s] = describe(e); return `<div class="li"><span><span class="t">${t}</span><br><span class="s">${dateDE(e.ts)} ${timeDE(e.ts)}${s ? " · " + s : ""}${e.queued ? " · wartet auf Übertragung" : ""}</span></span>${e.queued ? "" : `<button class="x" data-del="${e.id}" aria-label="Löschen">✕</button>`}</div>`; }).join("") : `<div class="empty">Keine Einträge.</div>`}</div>${list.length > 8 && !state.allHist ? `<button class="btn ghost" id="moreHist">${list.length >= 60 ? "Letzte 60" : `Alle ${list.length}`} anzeigen</button>` : ""}</section>
     `, "Analyse");
     bindViewSeg();
     $("#moreHist") && ($("#moreHist").onclick = () => { const y = scrollY; state.allHist = true; renderVerlauf(); scrollTo(0, y); });
@@ -1119,7 +1136,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
+    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, vergleich, nextVgl, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

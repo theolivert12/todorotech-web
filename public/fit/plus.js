@@ -140,6 +140,7 @@
         <div class="todo">${todo.filter((x) => !x[0] || showDone).filter((x, i) => x[0] || F.state.showAllTodo || i < 4).map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
           ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}<div class="todo-foot">${openN > 4 && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${openN - 4} weitere offen</button>` : ""}${done ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${done} erledigt`}</button>` : ""}</div></div>
       </section>
+      ${movedCard()}
       <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
           <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;
     $$("[data-supp]", el).forEach((b) => b.onclick = async () => {
@@ -155,6 +156,17 @@
     $("[data-count]", el)?.addEventListener("click", () => F.startCount("pushups"));
     const rc = $(".ringcard", el); rc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = rc.dataset.go; };
   });
+
+  // Karte „Bewegtes Gewicht“: heute und insgesamt mit Vergleich, dazu die nächste Marke
+  function movedCard() {
+    const t = today(); let all = 0, day = 0; E().forEach((e) => { const m = F.moved(e); if (m) { all += m; if (dayKey(e.ts) === t) day += m; } });
+    if (!all) return "";
+    const nx = F.nextVgl(all), ten = F.repKg("pushups") * 10, row = (l, v, s) => `<div><span class="l">${l}</span><b>${v}</b><span class="s">${s}</span></div>`;
+    return `<section class="card mvc"><h2>Weggedrückt</h2><div class="mvc-g">
+      ${row("Heute", day ? F.kgT(day) : "–", day ? F.vergleich(day, Math.floor(tsNum(t) / 864e5)) || "der Anfang ist gemacht" : ten ? `10 Liegestütze sind schon ${F.kgT(ten)}` : "noch kein Satz")}
+      ${row("Insgesamt", F.kgT(all), F.vergleich(all))}</div>
+      ${nx ? `<div class="mvc-n"><span class="bar"><i style="width:${Math.max(2, (all / nx.kg) * 100)}%"></i></span><span>Nächste Marke: ${nx.name}, noch ${F.kgT(nx.kg - all)}</span></div>` : ""}</section>`;
+  }
 
   /* ============ Detailseiten #d/<kpi> ============ */
   const RANGES = [["7T", 7], ["30T", 30], ["90T", 90], ["1J", 365], ["Alles", 3650]];
@@ -184,7 +196,7 @@
     const ins = [];
     if (key === "push") {
       const sets = K.list().filter((e) => inRange(e, from)), best = sets.length ? Math.max(...sets.map((e) => e.v1 || 0)) : 0, allBest = Math.max(0, ...K.list().map((e) => e.v1 || 0));
-      const mv = sets.reduce((n, e) => n + F.moved(e), 0); if (mv) stat.push(["Bewegt", F.kgT(mv)]);
+      const mv = sets.reduce((n, e) => n + F.moved(e), 0); if (mv) { stat.push(["Bewegt", F.kgT(mv)]); const vg = F.vergleich(mv); if (vg) ins.push(`Weggedrückt: ${F.kgT(mv)}, ${vg}.`); }
       stat.push(["Bester Satz", fmt(best)], ["Rekord (immer)", fmt(allBest)]);
       const hit = pts.filter((p) => p[1] >= g.pushups).length; ins.push(`Tagesziel ${fmt(g.pushups)} an ${hit} von ${days} Tagen erreicht.`);
       if (sets.length) { const hrs = {}; sets.forEach((e) => { const h = Number(String(e.ts).slice(11, 13)); const b = h < 12 ? "morgens" : h < 17 ? "mittags" : "abends"; hrs[b] = (hrs[b] || 0) + (e.v1 || 0); }); const top = Object.entries(hrs).sort((a, b) => b[1] - a[1])[0]; ins.push(`Am meisten trainierst du ${top[0]}.`); }

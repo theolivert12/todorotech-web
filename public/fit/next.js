@@ -156,15 +156,19 @@
   const getWS = () => { try { return JSON.parse(localStorage.getItem(WSK) || "null"); } catch (e) { return null; } };
   const setWS = (w) => { try { w ? localStorage.setItem(WSK, JSON.stringify(w)) : localStorage.removeItem(WSK); } catch (e) {} };
   let restT = null;
+  const rest = { end: 0, sec: 0 }; // laufende Pause – Leiste und Vollbild zeigen dieselbe
+  const restLeft = () => Math.max(0, Math.round((rest.end - Date.now()) / 1000));
+  const stopRest = () => { clearInterval(restT); rest.end = 0; $("#restBar")?.remove(); };
   function startRest(sec) {
-    clearInterval(restT); let end = Date.now() + sec * 1000;
+    clearInterval(restT); rest.end = Date.now() + sec * 1000; rest.sec = sec; let said = null;
     let bar = $("#restBar"); if (!bar) { bar = document.createElement("div"); bar.id = "restBar"; document.body.appendChild(bar); }
     const tick = () => {
-      const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      const left = restLeft();
+      if (left <= 5 && left > 0 && left !== said) { said = left; F.beep(520, 60); }
       bar.innerHTML = `<span>Pause</span><b>${hms(left)}</b><button data-r="-15">−15</button><button data-r="15">+15</button><button data-r="x">Fertig</button>`;
       bar.style.setProperty("--p", `${(1 - left / sec) * 100}%`);
-      $$("button", bar).forEach((b) => b.onclick = () => { if (b.dataset.r === "x") { clearInterval(restT); bar.remove(); } else { end += Number(b.dataset.r) * 1000; tick(); } });
-      if (left <= 0) { clearInterval(restT); vib([200, 100, 200]); F.beep(1320, 200); setTimeout(() => F.beep(1760, 250), 250); bar.classList.add("done"); bar.innerHTML = `<span>Pause vorbei</span><b>Nächster Satz 💪</b><button data-r="x">OK</button>`; $("button", bar).onclick = () => bar.remove(); setTimeout(() => bar.remove(), 8000); }
+      $$("button", bar).forEach((b) => b.onclick = () => { if (b.dataset.r === "x") stopRest(); else { rest.end += Number(b.dataset.r) * 1000; tick(); } });
+      if (left <= 0) { clearInterval(restT); rest.end = 0; vib([200, 100, 200]); F.beep(1320, 200); setTimeout(() => F.beep(1760, 250), 250); bar.classList.add("done"); bar.innerHTML = `<span>Pause vorbei</span><b>Nächster Satz 💪</b><button data-r="x">OK</button>`; $("button", bar).onclick = () => bar.remove(); setTimeout(() => bar.remove(), 8000); }
     };
     tick(); restT = setInterval(tick, 500);
   }
@@ -208,10 +212,115 @@
       return;
     }
     const save = () => setWS(ws);
-    const draw = () => {
+    const L0 = (x) => LIBK[x.k] || { n: x.k, m: "", s: [] };
+    let busyDone = false;
+    // Satz speichern bzw. zurücknehmen; gegen Doppeltippen gesperrt
+    async function toggleSet(xi, si) {
+      const x = ws.ex[xi], s = x.sets[si], L = L0(x); if (busyDone) return false;
+      busyDone = true;
+      try {
+        if (s.done) {
+          // offline gespeicherter Satz: noch nicht übertragen → aus dem Puffer nehmen statt auf dem Server löschen
+          const hit = s.eid ? { id: s.eid } : E().find((e) => s.xid && e.ext_id === s.xid);
+          if (hit?.queued) { const q = JSON.parse(localStorage.getItem("fitQueue") || "[]").filter((i) => i.ext_id !== s.xid); q.length ? localStorage.setItem("fitQueue", JSON.stringify(q)) : localStorage.removeItem("fitQueue"); F.state.entries = E().filter((e) => e.ext_id !== s.xid); }
+          else if (hit) await F.api("entries_delete", { id: hit.id });
+          s.done = false; s.eid = s.xid = null; save(); await F.loadData().catch(() => {}); return true; }
+        if (!s.reps) { toast("Bitte Wiederholungen eintragen"); return false; }
+        const prev = best1rm(x.k), est = e1rm(s.kg, s.reps);
+        const xid = `ws:${ws.id}:${uid()}`;
+        const r = await F.addEntries([{ type: "strength", ts: iso(), v1: s.reps, v2: s.kg, v3: 1, note: L.n, source: "workout", ext_id: xid, meta: { ex: x.k, rpe: s.rpe, session: ws.id, set: si + 1, wname: ws.name, e1rm: Math.round(est * 10) / 10, muscle: L.m } }]);
+        s.done = true; s.xid = xid; s.eid = r?.ids?.[0] || null; save();
+        if (est > prev && prev > 0 && s.kg > 0) F.celebrate?.(`Neue Bestleistung ${L.n}: 1RM ≈ ${fmt(est, 1)} kg`); else vib(15);
+        return true;
+      } catch (e) { toast("Nicht gespeichert: " + e.message, "err"); return false; }
+      finally { busyDone = false; }
+    }
+    const addSet = (x) => { const last = x.sets[x.sets.length - 1] || { kg: 0, reps: 10, rpe: 8 }; x.sets.push({ kg: last.kg, reps: last.reps, rpe: 8, done: false }); save(); };
+    const newEx = (k) => ({ k, sets: suggest(k).sets.map((s) => ({ ...s, rpe: 8, done: false })) });
+    const nextRest = () => { const o = [60, 90, 120, 180, 240]; ws.rest = o[(o.indexOf(ws.rest || 90) + 1) % o.length]; save(); };
+    async function endW() {
+        const sets = ws.ex.flatMap((x) => x.sets.filter((s) => s.done).map((s) => ({ ...s, k: x.k })));
+        if (!sets.length && !confirm("Noch kein Satz abgehakt – trotzdem beenden?")) return;
+        const vol = sets.reduce((s, x) => s + x.kg * x.reps, 0), dur = (Date.now() - ws.start) / 1000;
+        const startIso = F.isoLocal(new Date(ws.start));
+        const prs = ws.ex.filter((x) => { const before = best1rm(x.k, startIso), now = Math.max(0, ...x.sets.filter((s) => s.done).map((s) => e1rm(s.kg, s.reps))); return before > 0 && now > before; });
+        if (sets.length && confirm(`Stark! ${sets.length} Sätze · ${fmt(vol)} kg · ${hms(dur)}.\n\nAls Vorlage „${ws.name}“ speichern, um sie nächstes Mal mit einem Tipp zu starten?`)) {
+          const t2 = (await kv()).templates || [], id = "t" + uid(); await kvSet("templates", [...t2.filter((x) => x.name !== ws.name), { id, name: ws.name === "Freies Training" ? `Training ${dateDE(today())}` : ws.name, ex: ws.ex.map((x) => x.k) }]);
+        }
+        setWS(null); stopRest();
+        toast(`✓ Training gespeichert: ${sets.length} Sätze, ${fmt(vol)} kg${prs.length ? ` · ${prs.length} Bestleistung${prs.length > 1 ? "en" : ""} 🏆` : ""}`, "ok");
+        location.hash = "#heute";
+    }
+    const cancelW = () => { if (!confirm("Training verwerfen? Bereits abgehakte Sätze bleiben gespeichert.")) return; setWS(null); stopRest(); location.hash = "#erfassen"; };
+    const draw = () => { if (ws.view === "list" || !ws.ex.length) drawList(); else drawFull(); };
+    /* ---------- Vollbild: eine Übung pro Seite ---------- */
+    const firstOpen = (x) => x.sets.findIndex((s) => !s.done);
+    const nextOpenEx = (from) => { const n = ws.ex.length; for (let i = 1; i <= n; i++) { const k = (from + i) % n; if (firstOpen(ws.ex[k]) >= 0) return k; } return -1; };
+    const kgTxt = (s) => (s.kg ? `${fmt(s.kg, 2)} kg` : "ohne Gewicht");
+    const drawFull = () => {
+      if (!(ws.cur >= 0 && ws.cur < ws.ex.length)) ws.cur = Math.max(0, ws.ex.findIndex((x) => firstOpen(x) >= 0));
+      const xi = ws.cur, x = ws.ex[xi], L = L0(x), si = firstOpen(x), s = x.sets[si], ls = lastSession(x.k), sg = suggest(x.k), b1 = best1rm(x.k);
+      const inj = F.injuryFor ? F.injuryFor([L.m, ...(L.s || [])]) : null, nx = nextOpenEx(xi), allDone = nx < 0, resting = restLeft() > 0;
+      const prevSets = ls && ls.sets[0]?.meta?.session !== ws.id ? ls : null, fig = F.gymFig?.(x.k, { size: 260, muscle: L.m }) || "";
+      const chips = x.sets.map((z, i) => `<button data-chip="${i}" class="${z.done ? "ok" : i === si ? "cur" : ""}" ${z.done ? `aria-label="Satz ${i + 1} erledigt, zum Zurücknehmen antippen"` : ""}>${z.done ? `${z.kg ? fmt(z.kg, 1) + " × " : ""}${z.reps} ✓` : `Satz ${i + 1}`}</button>`).join("");
+      root.innerHTML = `<section class="wfs" data-full>
+        <header><button class="wfs-min" data-min aria-label="Verkleinern, Training läuft weiter"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <span class="wfs-t"><b id="wTime">${hms((Date.now() - ws.start) / 1000)}</b><span>${esc(ws.name)}</span></span><button class="wfs-list" data-list>Übersicht</button></header>
+        <nav class="wfs-seg" aria-label="Übungen">${ws.ex.map((y, i) => { const d = y.sets.filter((z) => z.done).length; return `<button data-go-ex="${i}" class="${i === xi ? "cur" : ""}" aria-label="${esc(L0(y).n)}, ${d} von ${y.sets.length} Sätzen"><i style="width:${(d / Math.max(1, y.sets.length)) * 100}%"></i></button>`; }).join("")}</nav>
+        <div class="wfs-body">
+          <div class="wfs-fig">${resting ? `<div class="wfs-rest"><span>Pause</span><b data-rest>${hms(restLeft())}</b><i><i data-restbar></i></i></div>` : fig}</div>
+          <div class="wfs-name"><h1>${esc(L.n)}</h1><p>${esc([L.m, ...(L.s || [])].filter(Boolean).join(", "))}${inj ? ` <a class="injtag" href="#verletzung">${esc(inj.label)}</a>` : ""}</p></div>
+          <div class="wfs-chips">${chips}<button data-addset aria-label="Satz hinzufügen">+</button></div>
+          ${s ? `<div class="wfs-in">
+            <div><span id="lkg">Gewicht (kg)</span><div class="stp"><button data-st="kg:-1" aria-label="weniger Gewicht">−</button><input id="fkg" inputmode="decimal" aria-labelledby="lkg" value="${fmt(s.kg, 2).replace(/\./g, "")}"><button data-st="kg:1" aria-label="mehr Gewicht">+</button></div></div>
+            <div><span id="lrp">Wiederholungen</span><div class="stp"><button data-st="reps:-1" aria-label="weniger Wiederholungen">−</button><input id="freps" inputmode="numeric" aria-labelledby="lrp" value="${s.reps}"><button data-st="reps:1" aria-label="mehr Wiederholungen">+</button></div></div></div>
+            <div class="wfs-rpe"><span>Wie schwer?</span><div role="group" aria-label="Anstrengung">${[[6, "leicht"], [7, "gut"], [8, "fordernd"], [9, "hart"], [10, "alles"]].map(([r, l]) => `<button data-rpe="${r}" class="${s.rpe == r ? "on" : ""}"><b>${r}</b>${l}</button>`).join("")}</div></div>
+            <p class="wfs-note">${prevSets ? `Zuletzt: ${prevSets.sets.map((z) => `${z.v2 ? fmt(z.v2, 1) + " × " : ""}${z.v1}`).join(", ")}. ` : ""}${prevSets || !ls ? esc(sg.note) : ""}${b1 ? `${prevSets || !ls ? " · " : ""}1RM ≈ ${fmt(b1, 1)} kg` : ""}</p>`
+          : `<div class="wfs-done"><b>${allDone ? "Alle Übungen geschafft" : "Übung geschafft"}</b><span>${allDone ? `${ws.ex.reduce((n, y) => n + y.sets.filter((z) => z.done).length, 0)} Sätze in ${hms((Date.now() - ws.start) / 1000)}` : `Weiter mit ${esc(L0(ws.ex[nx]).n)}`}</span></div>`}
+        </div>
+        <footer>${resting ? `<div class="wfs-rb"><button class="btn ghost" data-ra="-15">−15 s</button><button class="btn ghost" data-ra="15">+15 s</button><button class="btn" data-ra="x">${s ? `Satz ${si + 1} starten` : allDone ? "Pause beenden" : "Nächste Übung"}</button></div>`
+          : s ? `<button class="btn" data-ok>Satz ${si + 1} geschafft</button>` : allDone ? `<button class="btn" data-end>Training beenden</button>` : `<button class="btn" data-go-ex="${nx}">Nächste Übung</button>`}
+          <div class="wfs-nav"><button data-go-ex="${xi - 1}" ${xi ? "" : "disabled"}>‹ Zurück</button><button data-pause>Pause ${ws.rest || 90} s</button><button data-go-ex="${xi + 1}" ${xi < ws.ex.length - 1 ? "" : "disabled"}>Weiter ›</button></div></footer></section>`;
+      const kg0 = s?.kg;
+      const rdF = () => { if (!s) return; const num = (id) => Math.max(0, Number(String($(id, root).value).replace(",", ".")) || 0); s.kg = Math.round(num("#fkg") * 100) / 100; s.reps = Math.round(num("#freps")); save(); };
+      const go = (i) => { rdF(); if (i < 0 || i >= ws.ex.length) return; ws.cur = i; save(); draw(); };
+      $("[data-min]", root).onclick = () => { rdF(); location.hash = "#heute"; };
+      $("[data-list]", root).onclick = () => { rdF(); ws.view = "list"; save(); draw(); window.scrollTo(0, 0); };
+      $$("[data-go-ex]", root).forEach((b) => b.onclick = () => { if (restLeft() && b.closest("footer") && b.classList.contains("btn")) stopRest(); go(+b.dataset.goEx); });
+      ["#fkg", "#freps"].forEach((id) => { const i = $(id, root); if (i) { i.onchange = rdF; i.onfocus = () => i.select(); } });
+      $$("[data-st]", root).forEach((b) => b.onclick = () => { rdF(); const [f, d] = b.dataset.st.split(":"); if (f === "kg") s.kg = Math.max(0, Math.round((s.kg + d * (L.bw ? 1.25 : 2.5)) * 100) / 100); else s.reps = Math.max(0, s.reps + +d); save(); $("#fkg", root).value = fmt(s.kg, 2).replace(/\./g, ""); $("#freps", root).value = s.reps; vib(8); });
+      $$("[data-rpe]", root).forEach((b) => b.onclick = () => { s.rpe = +b.dataset.rpe; save(); $$("[data-rpe]", root).forEach((z) => z.classList.toggle("on", z === b)); });
+      $("[data-addset]", root).onclick = () => { rdF(); addSet(x); draw(); };
+      $$("[data-chip]", root).forEach((b) => b.onclick = async () => { const i = +b.dataset.chip; rdF(); if (x.sets[i].done) { if (confirm(`Satz ${i + 1} zurücknehmen und ändern?`) && await toggleSet(xi, i)) { stopRest(); draw(); } }
+        else if (x.sets.length > 1 && i === x.sets.length - 1 && confirm(`Satz ${i + 1} entfernen?`)) { x.sets.splice(i, 1); save(); draw(); } });
+      $("[data-pause]", root).onclick = (ev) => { nextRest(); ev.currentTarget.textContent = `Pause ${ws.rest} s`; };
+      $$("[data-ra]", root).forEach((b) => b.onclick = () => { if (b.dataset.ra !== "x") { rest.end += +b.dataset.ra * 1000; return; } stopRest(); rdF(); if (!s && !allDone) ws.cur = nx; save(); draw(); });
+      $("[data-end]", root) && ($("[data-end]", root).onclick = endW);
+      $("[data-ok]", root) && ($("[data-ok]", root).onclick = async () => {
+        rdF(); if (!await toggleSet(xi, si)) return;
+        x.sets.slice(si + 1).forEach((n) => { if (!n.done && n.kg === kg0) n.kg = s.kg; }); save(); // geändertes Gewicht gilt auch für die nächsten Sätze
+        if (nextOpenEx(xi) >= 0) startRest(ws.rest || 90);
+        if (root.isConnected && $("[data-full]", root)) draw();
+      });
+      // Wischen: nächste / vorige Übung
+      const bd = $(".wfs-body", root); let p0 = null;
+      bd.addEventListener("touchstart", (e) => { p0 = e.target.closest("input,.wfs-chips") ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+      bd.addEventListener("touchend", (e) => { if (!p0) return; const dx = e.changedTouches[0].clientX - p0[0], dy = e.changedTouches[0].clientY - p0[1]; p0 = null; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) go(xi + (dx < 0 ? 1 : -1)); }, { passive: true });
+      F.keepAwake?.(true);
+      clearInterval(root._t); let was = resting;
+      root._t = setInterval(() => {
+        const el = $("[data-full]", root); if (!el || !root.isConnected) { clearInterval(root._t); if (!document.querySelector(".counter")) F.keepAwake?.(false); return; }
+        $("#wTime", root).textContent = hms((Date.now() - ws.start) / 1000);
+        const left = restLeft();
+        if (was && !left) { was = false; rdF(); if (!s && !allDone) ws.cur = nx; save(); return draw(); } // Pause vorbei: weiter zum nächsten Satz
+        if (left) { const r = $("[data-rest]", root); if (r) { r.textContent = hms(left); $("[data-restbar]", root).style.width = `${Math.min(100, (left / rest.sec) * 100)}%`; } }
+      }, 250);
+    };
+    const drawList = () => {
       const dur = (Date.now() - ws.start) / 1000, done = ws.ex.flatMap((x) => x.sets).filter((s) => s.done);
       root.innerHTML = `
         <section class="w-head"><div><span class="l">${esc(ws.name)}</span><b id="wTime">${hms(dur)}</b></div><div><span class="l">Sätze</span><b>${done.length}</b></div><div><span class="l">Volumen</span><b>${fmt(done.reduce((s, x) => s + x.kg * x.reps, 0))}<small>kg</small></b></div></section>
+        ${ws.ex.length ? `<button class="btn block" id="wFull">Im Vollbild trainieren</button>` : `<p class="muted center" style="margin:8px 0">Füge deine erste Übung hinzu.</p>`}
         ${ws.ex.map((x, xi) => { const L = LIBK[x.k] || { n: x.k, m: "" }, ls = lastSession(x.k), sg = suggest(x.k), b1 = best1rm(x.k);
           const inj = F.injuryFor ? F.injuryFor([L.m, ...(L.s || [])]) : null;
           return `<section class="card wex"><div class="card-head"><h3>${esc(L.n)}${inj ? ` <a class="injtag" href="#verletzung" title="Verletzung: ${esc(inj.label)}">${esc(inj.label)}</a>` : ""}</h3><button class="x" data-rmx="${xi}" aria-label="Übung entfernen">✕</button></div>
@@ -231,33 +340,16 @@
       const rd = () => $$("[data-f]", root).forEach((i) => { const s = ws.ex[i.dataset.x].sets[i.dataset.s]; if (s.done) return; s[i.dataset.f] = Number(String(i.value).replace(",", ".")) || 0; });
       $$("[data-f]", root).forEach((i) => i.onchange = () => { rd(); save(); });
       $$("[data-done]", root).forEach((b) => b.onclick = async () => {
-        rd(); const [xi, si] = b.dataset.done.split(":").map(Number), x = ws.ex[xi], s = x.sets[si], L = LIBK[x.k] || { n: x.k };
-        if (s.done) { if (s.eid) await F.api("entries_delete", { id: s.eid }).catch(() => {}); s.done = false; s.eid = null; save(); await F.loadData(); draw(); return; }
-        if (!s.reps) return toast("Bitte Wiederholungen eintragen");
-        const prev = best1rm(x.k), est = e1rm(s.kg, s.reps);
-        const r = await F.addEntries([{ type: "strength", ts: iso(), v1: s.reps, v2: s.kg, v3: 1, note: L.n, source: "workout", meta: { ex: x.k, rpe: s.rpe, session: ws.id, set: si + 1, wname: ws.name, e1rm: Math.round(est * 10) / 10, muscle: L.m } }]);
-        s.done = true; s.eid = r?.ids?.[0] || null; save();
-        if (est > prev && prev > 0 && s.kg > 0) F.celebrate?.(`Neue Bestleistung ${L.n}: 1RM ≈ ${fmt(est, 1)} kg`); else vib(15);
-        startRest(ws.rest || 90); draw();
+        rd(); const [xi, si] = b.dataset.done.split(":").map(Number), was = ws.ex[xi].sets[si].done;
+        if (!await toggleSet(xi, si)) return; if (!was) startRest(ws.rest || 90); draw();
       });
-      $$("[data-adds]", root).forEach((b) => b.onclick = () => { rd(); const x = ws.ex[b.dataset.adds], last = x.sets[x.sets.length - 1] || { kg: 0, reps: 10, rpe: 8 }; x.sets.push({ kg: last.kg, reps: last.reps, rpe: 8, done: false }); save(); draw(); });
+      $$("[data-adds]", root).forEach((b) => b.onclick = () => { rd(); addSet(ws.ex[b.dataset.adds]); draw(); });
       $$("[data-rmx]", root).forEach((b) => b.onclick = () => { if (ws.ex[b.dataset.rmx].sets.some((s) => s.done) && !confirm("Übung mit gespeicherten Sätzen aus der Liste nehmen? (Gespeicherte Sätze bleiben erhalten.)")) return; ws.ex.splice(b.dataset.rmx, 1); save(); draw(); });
-      $("#wRest", root).onclick = () => { const o = [60, 90, 120, 180, 240]; ws.rest = o[(o.indexOf(ws.rest || 90) + 1) % o.length]; save(); draw(); };
-      $("#wAdd", root).onclick = () => picker((k) => { rd(); ws.ex.push({ k, sets: suggest(k).sets.map((s) => ({ ...s, rpe: 8, done: false })) }); save(); draw(); });
-      $("#wCancel", root).onclick = () => { if (!confirm("Training verwerfen? Bereits abgehakte Sätze bleiben gespeichert.")) return; setWS(null); clearInterval(restT); $("#restBar")?.remove(); location.hash = "#erfassen"; };
-      $("#wEnd", root).onclick = async () => {
-        rd(); const sets = ws.ex.flatMap((x) => x.sets.filter((s) => s.done).map((s) => ({ ...s, k: x.k })));
-        if (!sets.length && !confirm("Noch kein Satz abgehakt – trotzdem beenden?")) return;
-        const vol = sets.reduce((s, x) => s + x.kg * x.reps, 0), dur = (Date.now() - ws.start) / 1000;
-        const startIso = F.isoLocal(new Date(ws.start));
-        const prs = ws.ex.filter((x) => { const before = best1rm(x.k, startIso), now = Math.max(0, ...x.sets.filter((s) => s.done).map((s) => e1rm(s.kg, s.reps))); return before > 0 && now > before; });
-        if (sets.length && confirm(`Stark! ${sets.length} Sätze · ${fmt(vol)} kg · ${hms(dur)}.\n\nAls Vorlage „${ws.name}“ speichern, um sie nächstes Mal mit einem Tipp zu starten?`)) {
-          const t2 = (await kv()).templates || [], id = "t" + uid(); await kvSet("templates", [...t2.filter((x) => x.name !== ws.name), { id, name: ws.name === "Freies Training" ? `Training ${dateDE(today())}` : ws.name, ex: ws.ex.map((x) => x.k) }]);
-        }
-        setWS(null); clearInterval(restT); $("#restBar")?.remove();
-        toast(`✓ Training gespeichert: ${sets.length} Sätze, ${fmt(vol)} kg${prs.length ? ` · ${prs.length} Bestleistung${prs.length > 1 ? "en" : ""} 🏆` : ""}`, "ok");
-        location.hash = "#heute";
-      };
+      $("#wRest", root).onclick = () => { rd(); nextRest(); draw(); };
+      $("#wAdd", root).onclick = () => picker((k) => { rd(); ws.ex.push(newEx(k)); save(); draw(); });
+      $("#wFull", root) && ($("#wFull", root).onclick = () => { rd(); ws.view = "full"; save(); draw(); });
+      $("#wCancel", root).onclick = cancelW;
+      $("#wEnd", root).onclick = () => { rd(); save(); endW(); };
       clearInterval(root._t); root._t = setInterval(() => { const el = $("#wTime"); if (!el) return clearInterval(root._t); el.textContent = hms((Date.now() - ws.start) / 1000); }, 1000);
     };
     draw();

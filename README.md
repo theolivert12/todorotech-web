@@ -532,3 +532,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - `sport.css` liegt über `app.css`: Farbvariablen für dunkel und hell, Schriften Barlow / Barlow Condensed (lokal, SIL OFL), Startseite mit Tagesform-Bogen, neuer Zähler.
 - Lesbarkeit: Text mindestens 4,5:1 Kontrast in beiden Modi (große Schrift 3:1). Schrift auf Flächen in `--accent2` immer in `--on`.
 - Zähler: Kamera, Tippen und Bewegung sind Reiter derselben Ansicht; der zuletzt genutzte Modus wird gemerkt (`fitPrefs.cmode`, `F.startCount`).
+
+### 12.π Krafttraining im Vollbild
+- `#w` zeigt ein laufendes Training als Vollbild (`.wfs`): eine Übung pro Seite, Gewicht/Wiederholungen/RPE, Pausen-Timer, Wischen zur nächsten Übung. „Übersicht“ führt zur bisherigen Liste (`ws.view = "list"`). Beide nutzen `toggleSet` zum Speichern und denselben Pausen-Zustand `rest`.
+- Bilder: eigene animierte Figuren in `figures.js` (`GYM`, `F.gymFig`), Schlüssel wie in der Übungsliste `LIB`. Keine fremden Fotos (die Bilder in free-exercise-db sind laut Projekt nicht gesichert gemeinfrei).

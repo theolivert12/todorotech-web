@@ -13,4 +13,13 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Cron-Route aufrufen
-        run: curl -fsS --max-time 100 "https://todorotech.de/immerjung/api/?r=cron" | head -c 200
+        run: |
+          C=$(curl -sS --max-time 100 -o out.txt -w '%{http_code}' "https://todorotech.de/immerjung/api/?r=cron" || true)
+          echo "Antwort: $C $(head -c 200 out.txt)"
+          if [ "$C" != "200" ]; then echo "::warning::Immerjung-Zeitplan nicht erreichbar ($C)"; fi
+      - name: Erreichbarkeit prüfen
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          for p in "" "fit/" "fit/api/?r=status" "immerjung/" "immerjung/app.js" "immerjung/api/?r=status" "immerjung/api/config.php" "immerjung/api/cron.php" "immerjung/download/immerjung-schritte.apk"; do
+            echo "$(curl -sS --max-time 30 -o o.txt -w '%{http_code} %{content_type} %{size_download}' "https://todorotech.de/$p") /$p $(head -c 160 o.txt | tr '\n' ' ' | tr -cd '[:print:]')"
+          done

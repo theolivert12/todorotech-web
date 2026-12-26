@@ -1,10 +1,10 @@
 <?php
 /* Erinnerungen und tägliche Sicherung.
- * Aufruf alle 10 Minuten (GitHub Actions) und nebenbei bei jeder Nutzung der App. „sent“ merkt sich, was schon verschickt wurde. */
+ * Aufruf über eine geplante Aufgabe in Plesk (alle 5 Minuten) und nebenbei bei jeder Nutzung der App. „sent“ merkt sich, was schon verschickt wurde. */
 declare(strict_types=1);
 
-function background(): void {
-    register_shutdown_function(function () { if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); try { run_due(); } catch (Throwable $e) {} } });
+function background(bool $always = false): void { // $always: auch ohne PHP-FPM (Begleit-App im Hintergrund, da wartet niemand)
+    register_shutdown_function(function () use ($always) { $f = function_exists('fastcgi_finish_request'); if ($f) fastcgi_finish_request(); if ($f || $always) { try { run_due(); } catch (Throwable $e) {} } });
 }
 function once(int $uid, string $k): bool { return q('INSERT OR IGNORE INTO sent(uid, k, at) VALUES(?,?,?)', [$uid, $k, time()])->rowCount() > 0; }
 function sent_at(int $uid, string $k): ?int { $x = q('SELECT at FROM sent WHERE uid = ? AND k = ?', [$uid, $k])->fetchColumn(); return $x === false ? null : (int)$x; }

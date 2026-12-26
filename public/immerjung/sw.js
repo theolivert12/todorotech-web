@@ -1,5 +1,5 @@
 /* Service Worker – Immerjung. App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "immerjung-v1";
+const CACHE = "immerjung-v2";
 const SHELL = ["./", "index.html", "app.css", "bilder.js", "app.js", "seiten.js", "kind.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2", "fonts/atkinson-hyperlegible-latin-700-normal.woff2"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));

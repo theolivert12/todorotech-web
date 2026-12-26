@@ -182,6 +182,8 @@ const KV_OK = ['tabletten', 'ziele', 'teilen', 'vorsorge', 'termine', 'notfall',
 require __DIR__ . '/push.php';
 require __DIR__ . '/cron.php';
 
+// Plesk → Geplante Aufgaben → PHP-Skript ausführen: httpdocs/immerjung/api/index.php
+if (PHP_SAPI === 'cli') { $_GET['r'] = 'cron'; $_SERVER['REQUEST_METHOD'] = 'GET'; }
 $r = (string)($_GET['r'] ?? 'status'); $method = $_SERVER['REQUEST_METHOD'];
 if ($method !== 'GET' && ($_SERVER['HTTP_X_IJ'] ?? $_SERVER['HTTP_X_FIT'] ?? '') !== '1') fail('Ungültige Anfrage.', 403);
 
@@ -261,6 +263,7 @@ case 'GET data':
         if (!is_parent($m)) $x['linked'] = (bool)q('SELECT 1 FROM sessions WHERE uid = ? LIMIT 1', [$o])->fetchColumn();
         $d['people'][] = $x;
     }
+    if (!is_parent($m)) $d['plan'] = (int)(setting('cron_plan') ?? 0) > time() - 1800;
     $d['messages'] = q('SELECT id, from_uid, to_uid, kind, text, photo IS NOT NULL AS photo, created, heart FROM messages WHERE from_uid = ? OR to_uid = ? ORDER BY id DESC LIMIT 60', [$id, $id])->fetchAll();
     $d['stories'] = q('SELECT id, uid, question, text, secs, file IS NOT NULL AS audio, created FROM stories ORDER BY id DESC LIMIT 200')->fetchAll();
     out($d);
@@ -269,7 +272,7 @@ case 'POST entries':
     $dev = device_uid(); $m = $dev ? null : need(); $uid = $dev ?? (int)$m['id'];
     if ($m && !is_parent($m)) fail('Einträge machen nur die Eltern.', 403);
     $b = body(); $items = is_array($b['items'] ?? null) ? $b['items'] : [$b]; if (count($items) > 2000) fail('Zu viele Einträge auf einmal.');
-    if ($dev) { kv_put($uid, 'device_last', now()); background(); }
+    if ($dev) { kv_put($uid, 'device_last', now()); background(true); }
     out(save_entries($uid, $items, (bool)$dev));
 
 case 'POST entry_delete':
@@ -361,7 +364,7 @@ case 'GET export':
     out(['name' => $m['name'], 'exported' => now(), 'entries' => entries_of((int)$m['id'], null, 36500, 200000), 'settings' => $o]);
 
 case 'GET cron': // ohne Schlüssel erlaubt: löst nur fällige Erinnerungen aus, höchstens einmal pro Minute, gibt nichts preis
-    run_due(); out(['ok' => true]);
+    setting('cron_plan', (string)time()); run_due(); out(['ok' => true]);
 
 default: fail('Unbekannter Aufruf.', 404);
 }

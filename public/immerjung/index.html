@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#F2F6F0">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Immerjung</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main id="app"><div class="splash"><img src="icons/icon.svg" width="96" height="96" alt=""><p>Immerjung</p></div></main>
+  <nav id="tabs" aria-label="Bereiche" hidden></nav>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="dlg"></dialog>
+  <script src="bilder.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="seiten.js" defer></script>
+  <script src="kind.js" defer></script>
+</body>
+</html>

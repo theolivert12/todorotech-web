@@ -1,0 +1,4 @@
+# Nur index.php direkt aufrufbar
+<FilesMatch "^(config|push|cron)\.php$">
+  Require all denied
+</FilesMatch>

@@ -1,0 +1,16 @@
+name: Immerjung Zeitplan (Erinnerungen)
+
+# Ruft alle 10 Minuten (etwa 05–23 Uhr deutscher Zeit) die Cron-Route von Immerjung auf.
+# Die Route braucht keinen Schlüssel: Sie verschickt nur fällige Erinnerungen, jede höchstens einmal, und gibt keine Daten aus.
+on:
+  schedule:
+    - cron: "3,13,23,33,43,53 3-22 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Cron-Route aufrufen
+        run: curl -fsS --max-time 100 "https://todorotech.de/immerjung/api/?r=cron" | head -c 200

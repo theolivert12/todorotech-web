@@ -26,10 +26,11 @@ jobs:
       - name: APK bereitstellen
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk out/todorotech-fit.apk
+          cp android/app/build/outputs/apk/fit/release/app-fit-release.apk out/todorotech-fit.apk
+          cp android/app/build/outputs/apk/immerjung/release/app-immerjung-release.apk out/immerjung-schritte.apk
           ls -la out
       - uses: actions/upload-artifact@v4
-        with: { name: todorotech-fit-apk, path: out/todorotech-fit.apk }
+        with: { name: todorotech-fit-apk, path: out/ }
       - name: Auf den Webspace laden (/fit/download/)
         if: vars.DEPLOY_TARGET == 'ftp'
         env:
@@ -44,4 +45,6 @@ jobs:
             set ssl:verify-certificate $FTP_VERIFY_CERT; set net:max-retries 3; set net:timeout 30;
             mkdir -p ./httpdocs/fit/download;
             put out/todorotech-fit.apk -o ./httpdocs/fit/download/todorotech-fit.apk;
+            mkdir -p ./httpdocs/immerjung/download;
+            put out/immerjung-schritte.apk -o ./httpdocs/immerjung/download/immerjung-schritte.apk;
             bye"

@@ -1,0 +1,152 @@
+package de.todorotech.fit
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.provider.AlarmClock
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.lifecycleScope
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** „Immerjung Schritte“: eine Seite mit großer Schrift. Verbinden, Zugriff erlauben, fertig. */
+class EasyActivity : ComponentActivity() {
+    private val bg = Color.parseColor("#F2F6F0")
+    private val ink = Color.parseColor("#17251D")
+    private val green = Color.parseColor("#1F5B3F")
+    private lateinit var title: TextView
+    private lateinit var info: TextView
+    private lateinit var allow: Button
+    private lateinit var now: Button
+    private lateinit var alarm: Button
+    private lateinit var permLauncher: ActivityResultLauncher<Set<String>>
+    private var running = false
+
+    private fun token() = HealthSync.prefs(this).getString("token", "") ?: ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        permLauncher = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh(true, 30) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(56), dp(22), dp(40)) }
+        title = text("", 30f, true); info = text("", 20f)
+        root.addView(title); root.addView(info)
+        allow = button("Zugriff erlauben", true) { ask() }
+        now = button("Jetzt übertragen", true) { refresh(true, 7) }
+        alarm = button("Wecker für Tabletten stellen", false) { alarms() }
+        root.addView(allow); root.addView(now); root.addView(alarm)
+        root.addView(button("Immerjung öffnen", false) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://todorotech.de/immerjung/"))) })
+        root.addView(button("Woher kommen die Schritte?", false) { lifecycleScope.launch { say("Was dein Handy sammelt", try { HealthSync.diagnose(this@EasyActivity) } catch (e: Exception) { "Das ließ sich nicht lesen." }) } })
+        root.addView(text("Diese App liest Schritte, Schlaf, Gewicht und Blutdruck aus Health Connect und überträgt sie nur an deine Immerjung-App. Wer sie dort sieht, bestimmst du.", 17f))
+        setContentView(ScrollView(this).apply { setBackgroundColor(bg); addView(root) })
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork("hc-sync", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+        pair(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); pair(intent) }
+    override fun onResume() { super.onResume(); refresh(true, 3) }
+
+    /** immerjung://verbinden?t=<Schlüssel> aus der Web-App */
+    private fun pair(i: Intent?) {
+        val u = i?.data ?: return
+        if (u.scheme != "immerjung" || u.host != "verbinden") return
+        val t = u.getQueryParameter("t") ?: return
+        i.data = null
+        if (!Regex("^ijdev_\\d+_[A-Za-z0-9_-]{20,60}$").matches(t) || t == token()) return
+        fun use() { HealthSync.prefs(this).edit().putString("token", t).putLong("last", 0).apply(); ask() }
+        if (token().isBlank()) use()
+        else AlertDialog.Builder(this).setTitle("Neu verbinden?").setMessage("Die Schritte gehen danach an das Konto, aus dem du gerade kommst.")
+            .setPositiveButton("Ja") { _, _ -> use() }.setNegativeButton("Nein", null).show()
+    }
+
+    private fun ask() {
+        when (HealthConnectClient.getSdkStatus(this)) {
+            HealthConnectClient.SDK_AVAILABLE -> permLauncher.launch(HealthSync.ALL)
+            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")))
+            else -> say("Das geht hier nicht", "Health Connect fehlt auf diesem Handy.")
+        }
+    }
+
+    private fun refresh(sync: Boolean, days: Long) {
+        lifecycleScope.launch {
+            val ok = HealthConnectClient.getSdkStatus(this@EasyActivity) == HealthConnectClient.SDK_AVAILABLE
+            val read = if (ok) HealthConnectClient.getOrCreate(this@EasyActivity).permissionController.getGrantedPermissions().intersect(HealthSync.READ).size else 0
+            val linked = token().isNotBlank()
+            allow.visibility = if (linked && read < HealthSync.READ.size) View.VISIBLE else View.GONE
+            now.visibility = if (linked && read > 0) View.VISIBLE else View.GONE
+            alarm.visibility = if (linked) View.VISIBLE else View.GONE
+            if (!linked) { title.text = "Noch nicht verbunden"; info.text = "Öffne Immerjung. Tippe dort auf Einstellungen, dann „Schritte vom Handy“ und auf „Verbinden“."; return@launch }
+            if (read == 0) { title.text = "Fast fertig"; info.text = "Tippe auf „Zugriff erlauben“ und dann auf „Alle zulassen“."; return@launch }
+            var err: String? = null
+            if (sync && !running) {
+                running = true; title.text = "Einen Moment …"
+                try { HealthSync.log(this@EasyActivity, HealthSync.run(this@EasyActivity, days)) } catch (e: Exception) { err = e.message ?: "Keine Verbindung." }
+                running = false
+            }
+            val last = HealthSync.prefs(this@EasyActivity).getLong("last", 0)
+            title.text = if (err == null) "Alles verbunden" else "Das hat nicht geklappt"
+            info.text = err ?: ("Deine Schritte kommen von allein in Immerjung an." + if (last > 0) "\nZuletzt: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}" else "")
+        }
+    }
+
+    /** Stellt echte Wecker in der Uhr-App. Die klingeln auch ohne Internet. */
+    private fun alarms() {
+        lifecycleScope.launch {
+            val list = try { HealthSync.plan(this@EasyActivity).getJSONArray("alarms") } catch (e: Exception) { say("Das hat nicht geklappt", e.message ?: "Keine Verbindung."); return@launch }
+            if (list.length() == 0) { say("Keine Uhrzeiten", "Trag zuerst in Immerjung unter „Tabletten“ deine Uhrzeiten ein."); return@launch }
+            val l = (0 until list.length()).map { list.getJSONObject(it) }
+            val names = l.joinToString("\n") { String.format("%02d:%02d Uhr, %s", it.getInt("h"), it.getInt("m"), it.getString("title")) }
+            AlertDialog.Builder(this@EasyActivity).setTitle("Diese Wecker stellen?").setMessage("$names\n\nSie klingeln jeden Tag. Ändern oder löschen kannst du sie in der Uhr-App.")
+                .setNegativeButton("Nein", null).setPositiveButton("Ja") { _, _ ->
+                    lifecycleScope.launch {
+                        val week = arrayListOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY)
+                        try {
+                            for (a in l) {
+                                startActivity(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.getInt("h")).putExtra(AlarmClock.EXTRA_MINUTES, a.getInt("m"))
+                                    .putExtra(AlarmClock.EXTRA_MESSAGE, a.getString("title")).putExtra(AlarmClock.EXTRA_DAYS, week).putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+                                delay(1200)
+                            }
+                            say("Wecker gestellt", "Bitte schau kurz in der Uhr-App nach, ob alle da sind.")
+                        } catch (e: Exception) { say("Das hat nicht geklappt", "Bitte stell die Wecker in der Uhr-App:\n\n$names") }
+                    }
+                }.show()
+        }
+    }
+
+    private fun say(t: String, m: String) { if (!isFinishing) AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("OK", null).show() }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun text(s: String, size: Float, bold: Boolean = false) = TextView(this).apply {
+        text = s; textSize = size; setTextColor(ink); if (bold) typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(8), 0, dp(8)); setLineSpacing(0f, 1.2f)
+    }
+    private fun button(label: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
+        text = label; isAllCaps = false; textSize = 20f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD; minHeight = dp(68); setTextColor(if (primary) Color.WHITE else green)
+        background = GradientDrawable().apply { setColor(if (primary) green else Color.WHITE); setStroke(dp(3), green); cornerRadius = dp(20).toFloat() }
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) }
+        setOnClickListener { onClick() }
+    }
+}

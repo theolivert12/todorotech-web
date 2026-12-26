@@ -15,6 +15,26 @@ android {
         versionCode = run
         versionName = "1.0.$run"
     }
+    buildFeatures { buildConfig = true }
+    // Zwei Ausgaben aus einem Code: „Todorotech Fit Sync“ und „Immerjung Schritte“ (große Schrift, Kopplung per Tipp)
+    flavorDimensions += "app"
+    productFlavors {
+        create("fit") {
+            dimension = "app"
+            buildConfigField("String", "API", "\"https://todorotech.de/fit/api/?r=\"")
+            buildConfigField("boolean", "EASY", "false")
+            manifestPlaceholders["appLabel"] = "Todorotech Fit Sync"
+            manifestPlaceholders["launcher"] = "de.todorotech.fit.MainActivity"
+        }
+        create("immerjung") {
+            dimension = "app"
+            applicationId = "de.todorotech.immerjung"
+            buildConfigField("String", "API", "\"https://todorotech.de/immerjung/api/?r=\"")
+            buildConfigField("boolean", "EASY", "true")
+            manifestPlaceholders["appLabel"] = "Immerjung Schritte"
+            manifestPlaceholders["launcher"] = "de.todorotech.fit.EasyActivity"
+        }
+    }
     // Eigener, gleichbleibender Schlüssel, damit Updates über die alte Version installiert werden können
     signingConfigs {
         create("fit") {

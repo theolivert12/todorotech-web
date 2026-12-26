@@ -569,3 +569,14 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Weltreise:** Luftlinie zwischen Etappen, Karte `karte.json` (Natural Earth, gemeinfrei). **Belohnungen, Reise, Aufgaben** liegen im kv-Schlüssel `motiv`.
 - **Kumpels:** Tabellen `crew` und `cheers` in der Konten-Datenbank, beides freiwillig je Person. Teamziel zeigt nur das bewegte Gesamtgewicht, Anfeuern nur Art und Tatsache des heutigen Trainings. Routen `crew`, `crew_set`, `crew_cheer`, `crew_invite`, Push über `crew_messages()` im Cron (Rubrik „Kumpels“).
 - **Rekord in Reichweite:** `F.recordHint(key, count)` ab 3 Wiederholungen vor dem Rekord, in allen Zählern.
+
+## 13. Immerjung (todorotech.de/immerjung)
+Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (eigene Datenbank, eigene Konten, eigene Sitzung).
+- **Dateien:** `public/immerjung/` – `app.js` (Daten, Speichern, Navigation, Heute), `seiten.js` (Seiten der Eltern), `kind.js` (Ansicht des Kindes), `bilder.js` (Zeichnungen, Diagramme, PDF), `api/` (PHP + SQLite). Daten liegen in `immerjung-data` neben `httpdocs`, für Tests per `IJ_DATA_DIR` umstellbar.
+- **Konten:** Einmalige Einrichtung mit Code (nur Hash in `api/config.php`). Das Kind legt sein Konto an, die Elternkonten entstehen mit. Eltern melden sich über einen persönlichen Link an (einmal gültig, 14 Tage), kein Passwort. Ein Handy bleibt 400 Tage ab letzter Nutzung angemeldet.
+- **Freigaben:** `SHARE_DEF` in `api/index.php`, je Wert 0 nur ich, 1 wir zwei, 2 alle. Der Server liefert nur Freigegebenes aus. Blutdruck und alle übrigen Gesundheitswerte starten auf „nur ich“. Das Kind darf Tablettenplan und Schritte-Ziel nur ändern, wenn der Elternteil „helfen“ erlaubt.
+- **Speichern:** Jeder Eintrag hat eine feste `ext_id`, `UNIQUE(uid, ext_id)` verhindert Doppeltes. Ohne Internet landet er in der Warteschlange (`localStorage`).
+- **Steine:** Tabelle `bricks`, höchstens einer je Aufgabe und Tag. Ältere Steine werden nie entfernt.
+- **Erinnerungen:** `api/cron.php`, Workflow `immerjung-cron.yml` alle 10 Minuten. Die Route `?r=cron` braucht keinen Schlüssel, Tabelle `sent` verhindert doppelten Versand. GitHub startet geplante Läufe oft verspätet. Pünktlicher ist eine geplante Aufgabe in Plesk, die `https://todorotech.de/immerjung/api/?r=cron` jede Minute aufruft.
+- **Google Fit:** Android-App „Immerjung Schritte“, Ausgabe `immerjung` des Projekts `android/` (liest Schritte, Schlaf, Gewicht, Blutdruck aus Health Connect, Abgleich stündlich). Kopplung per Tipp über `immerjung://verbinden?t=…`. APK unter `/immerjung/download/immerjung-schritte.apk`.
+- **Bei Änderungen** an der Oberfläche `CACHE` in `public/immerjung/sw.js` hochzählen.

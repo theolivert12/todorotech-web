@@ -35,11 +35,17 @@ import kotlin.reflect.KClass
 
 /** Liest Daten aus Health Connect und überträgt sie an die Fit-API (todorotech.de/fit). */
 object HealthSync {
-    const val API = "https://todorotech.de/fit/api/?r=entries"
+    const val API = BuildConfig.API
     const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
     const val HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY"
 
-    val READ = setOf(
+    /** Immerjung liest nur, was dort angezeigt wird. */
+    val READ = if (BuildConfig.EASY) setOf(
+        HealthPermission.getReadPermission(StepsRecord::class),
+        HealthPermission.getReadPermission(SleepSessionRecord::class),
+        HealthPermission.getReadPermission(WeightRecord::class),
+        HealthPermission.getReadPermission(BloodPressureRecord::class),
+    ) else setOf(
         HealthPermission.getReadPermission(StepsRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
@@ -210,17 +216,21 @@ object HealthSync {
         return sb.toString().trim()
     }
 
-    private suspend fun post(token: String, body: String): JSONObject = withContext(Dispatchers.IO) {
-        val con = (URL(API).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 30000
+    /** Uhrzeiten der Tabletten für die Wecker (nur Immerjung). */
+    suspend fun plan(ctx: Context): JSONObject = post(prefs(ctx).getString("token", "")?.trim() ?: "", null, "device_plan")
+
+    private suspend fun post(token: String, body: String?, route: String = "entries"): JSONObject = withContext(Dispatchers.IO) {
+        val con = (URL(API + route).openConnection() as HttpURLConnection).apply {
+            requestMethod = if (body == null) "GET" else "POST"; doOutput = body != null; connectTimeout = 15000; readTimeout = 30000
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("X-Fit", "1")
             setRequestProperty("X-Fit-Token", token)
         }
-        con.outputStream.use { it.write(body.toByteArray()) }
+        if (body != null) con.outputStream.use { it.write(body.toByteArray()) }
         val code = con.responseCode
         val text = (if (code < 400) con.inputStream else con.errorStream)?.bufferedReader()?.readText() ?: ""
         con.disconnect()
+        if (code == 401 && BuildConfig.EASY) throw IllegalStateException("Bitte in Immerjung neu verbinden.")
         if (code == 401) throw IllegalStateException("Zugangsschlüssel ungültig – in der Fit-App unter „Mehr“ neu erzeugen.")
         if (code >= 400) throw IllegalStateException("Server-Fehler $code: ${text.take(120)}")
         JSONObject(text)

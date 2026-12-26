@@ -47,4 +47,5 @@ jobs:
             put out/todorotech-fit.apk -o ./httpdocs/fit/download/todorotech-fit.apk;
             mkdir -p ./httpdocs/immerjung/download;
             put out/immerjung-schritte.apk -o ./httpdocs/immerjung/download/immerjung-schritte.apk;
+            cls -l ./httpdocs/immerjung/download/ ./httpdocs/fit/download/;
             bye"

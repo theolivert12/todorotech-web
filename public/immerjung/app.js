@@ -127,6 +127,9 @@
   const on = (type, d = day()) => (me()?.entries || []).filter((e) => e.type === type && e.ts.startsWith(d));
   const stepsOf = (p, d = day()) => Math.max(0, ...(p?.entries || []).filter((e) => e.type === "steps" && e.ts.startsWith(d)).map((e) => +e.v1));
   const slots = (p = me()) => Object.keys(SLOT).filter((s) => p.slots?.[s]).map((s) => ({ k: s, ...p.slots[s] }));
+  /** 0,5 → ½, 1,5 → 1½ */
+  const frac = (n) => { n = +n || 0; const g = Math.floor(n), r = { 0.25: "¼", 0.5: "½", 0.75: "¾" }[Math.round((n - g) * 100) / 100]; return r ? (g || "") + r : num(n, 2); };
+  const amount = (n, name) => `${frac(n)} ${/kreatin|pulver/i.test(name || "") ? (n > 1 ? "Portionen" : "Portion") : n > 1 ? "Tabletten" : "Tablette"}`;
   /* Tabletten: je Tablette ein eigener Haken (tabl:Tag:Zeit:ID). Ohne Tablettenliste gilt ein gemeinsamer Haken (tabl:Tag:Zeit). */
   const entry = (x, p = me()) => p.entries.find((e) => e.ext_id === x);
   const names = (p) => (p.kv?.tabletten || p.tabletten || {}).drugs || [];
@@ -152,7 +155,7 @@
     for (const s of sl) {
       const P = pills(s.k, slotDay(s.k)), at = `um ${s.time} Uhr${s.note ? ", " + s.note : ""}`;
       if (!P.l.length) T.push({ g: "pill", i: "pill", t: `Tabletten ${SLOT[s.k]}`, s: P.all ? `Genommen um ${P.last.slice(11, 16)} Uhr` : at, ok: P.all, a: `data-a="pill" data-slot="${s.k}"` });
-      else T.push({ g: "pill", ok: P.all, html: `<section class="task tabs${P.all ? " on" : ""}"><div class="th">${ic("pill", 34)}<span><b>Tabletten ${SLOT[s.k]}</b><small>${P.all ? "Alle genommen" : P.n ? `${P.n} von ${P.total} genommen` : esc(at)}</small></span></div>${P.l.map((x) => `<button class="tb${x.e ? " on" : ""}" aria-pressed="${!!x.e}" data-a="pill" data-slot="${s.k}" data-id="${esc(x.id)}"><span><b>${esc(x.name || "Tablette")}</b><small>${x.e ? `Genommen um ${x.e.ts.slice(11, 16)} Uhr` : `${num(x.n, 2)} Stück`}</small></span><span class="dot">${ic("tick", 30, 3.4)}</span></button>`).join("")}</section>` });
+      else T.push({ g: "pill", ok: P.all, html: `<section class="task tabs${P.all ? " on" : ""}"><div class="th">${ic("pill", 34)}<span><b>Tabletten ${SLOT[s.k]}</b><small>${P.all ? "Alle genommen" : P.n ? `${P.n} von ${P.total} genommen` : esc(at)}</small></span></div>${P.l.map((x) => `<button class="tb${x.e ? " on" : ""}" aria-pressed="${!!x.e}" data-a="pill" data-slot="${s.k}" data-id="${esc(x.id)}"><span><b>${esc(x.name || "Tablette")}</b><small>${x.e ? `Genommen um ${x.e.ts.slice(11, 16)} Uhr` : amount(x.n, x.name)}</small></span><span class="dot">${ic("tick", 30, 3.4)}</span></button>`).join("")}</section>` });
     }
     const n = bpDay(), b = on("bp"); if (n) T.push({ g: "bp", i: "bp", t: "Blutdruck messen", s: b.length >= 2 ? `Zuletzt ${num(b[0].v1)} zu ${num(b[0].v2)}` : `${n > 0 ? `Messwoche, Tag ${n} von 7` : "Jeden Tag"}${b.length ? ", noch einmal messen" : ""}`, ok: b.length >= 2, h: "blutdruck" });
     const st = stepsOf(m), w = [...on("walk"), ...on("act")]; T.push({ g: "walk", i: "walk", t: "Spazieren gehen", s: st >= m.goals.steps ? `${num(st)} Schritte geschafft` : w.length ? `${num(w.reduce((a, e) => a + +e.v1, 0))} Minuten in Bewegung` : st ? `${num(st)} von ${num(m.goals.steps)} Schritten` : "Schon zehn Minuten tun gut", ok: st >= m.goals.steps || w.length > 0, h: "runde" });
@@ -168,7 +171,7 @@
     return { tab: "heute", html: `<header class="hd"><div style="flex:1"><p class="mut">${dt(day(), { weekday: "long", day: "numeric", month: "long" })}</p><h1>${h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"}, ${esc(m.name)}</h1></div><a class="ib" href="#lupe" aria-label="Lupe">${ic("lupe", 36)}</a><a class="ib" href="#einstellungen" aria-label="Einstellungen">${ic("gear", 34)}</a></header>
       ${nt ? `<a class="card yl" href="#familie" style="text-decoration:none;color:inherit;font-weight:400"><b>Neue Post von ${esc(nameOf(nt.from_uid))}</b>${nt.text ? `<span>„${esc(nt.text.slice(0, 90))}“</span>` : "<span>Ein Foto ist da.</span>"}</a>` : ""}
       <a class="hero" href="#haus"><span><b>${n} von ${G.length}</b>${n === G.length ? `Alles geschafft! Dein ${w} wächst.` : n ? `geschafft. Dein ${w} wächst mit jedem Haken.` : `Jeder Haken lässt dein ${w} wachsen.`}</span>${B.brickCard(n, G.length)}</a>
-      <h2>Das steht heute an</h2><div class="col">${T.map(taskHtml).join("")}</div>${X.length ? `<h2>Außerdem</h2><div class="col">${X.map(taskHtml).join("")}</div>` : ""}<a class="btn o" href="#mehr">${ic("plus", 28, 2.6)}Mehr eintragen</a>` };
+      ${IJ.dupCard((m.kv.tabletten || {}).drugs)}<h2>Das steht heute an</h2><div class="col">${T.map(taskHtml).join("")}</div>${X.length ? `<h2>Außerdem</h2><div class="col">${X.map(taskHtml).join("")}</div>` : ""}<a class="btn o" href="#mehr">${ic("plus", 28, 2.6)}Mehr eintragen</a>` };
   };
   const nameOf = (id) => S.d.people.find((p) => p.id === id)?.name || (S.d.child?.id === id ? S.d.child.name : "der Familie");
   A.pill = async (d) => {
@@ -184,7 +187,7 @@
   A.reload = async () => location.reload();
   A.haus = async (d) => { await setKv("haus", d.v); render(true); };
 
-  window.IJ = { $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, pills, pillToggle, bpDay, nameOf, SLOT, ic, app };
+  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, pills, pillToggle, bpDay, nameOf, SLOT, ic, app };
 
   /* ---------- Start ---------- */
   if (store.get("xl", false)) document.documentElement.classList.add("xl");

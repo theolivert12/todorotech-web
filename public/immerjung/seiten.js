@@ -45,7 +45,7 @@
   A.bpagain = async () => go("blutdruck");
   A.bpsave = async () => {
     const [s, d, p] = bp.v.map(Number); if (!s || !d) throw new Error("Bitte den oberen und den unteren Wert eintippen."); if (s <= d) throw new Error("Oben muss größer sein als unten. Schau noch mal aufs Gerät.");
-    if (s < 50 || s > 260 || d < 30 || d > 180) throw new Error("Der Wert passt nicht. Schau noch mal aufs Gerät."); await save({ type: "bp", v1: s, v2: d, v3: p || null, ext_id: bp.id, ...(bp.foto ? { source: "foto", ts: bp.foto.ts || undefined } : {}) }); if (navigator.vibrate) navigator.vibrate(35); await bpDone(s, d);
+    if (s < 50 || s > 260 || d < 30 || d > 180) throw new Error("Der Wert passt nicht. Schau noch mal aufs Gerät."); await save({ type: "bp", v1: s, v2: d, v3: p || null, ext_id: bp.id, ...(bp.foto ? { source: "foto", ...(bp.foto.ts ? { ts: bp.foto.ts } : {}) } : {}) }); if (navigator.vibrate) navigator.vibrate(35); await bpDone(s, d);
   };
   /* Bluetooth-Messgeräte mit Standard-Blutdruckdienst (0x1810) */
   const sf = (r) => { let m = r & 0xfff, e = r >> 12; if (m >= 0x7fe && m <= 0x802) return NaN; if (m >= 0x800) m -= 0x1000; if (e >= 8) e -= 16; return m * 10 ** e; };

@@ -1,6 +1,6 @@
 /* Service Worker – Immerjung. App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "immerjung-v9";
-const SHELL = ["./", "index.html", "app.css", "bilder.js", "app.js", "seiten.js", "schritte.js", "ueben.js", "gesund.js", "kind.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
+const CACHE = "immerjung-v10";
+const SHELL = ["./", "index.html", "app.css", "bilder.js", "app.js", "seiten.js", "schritte.js", "spruch.js", "ueben.js", "gesund.js", "kind.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2", "fonts/atkinson-hyperlegible-latin-700-normal.woff2"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("immerjung-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

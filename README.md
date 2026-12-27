@@ -584,3 +584,6 @@ Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (ei
 - **Gesund bleiben (`gesund.js`):** Ausdauer (Ziel kv `ziele.min`, Schritte über 4.000 zählen mit 100 je Minute), Blutwerte (`lab`, gespeichert in mg/dl, %, ml/min), Hörgerät (`hear`), Treffen (`treff`, feste Treffen kv `treffs`), Eiweiß (`prot`), Kopftraining (`quiz`), rauch- und alkoholfrei (`frei`). Neue Bereiche `labor`, `alltag`, `frei` starten auf „nur ich“. Die Liste „Sichere Wohnung“ gilt für die ganze Familie (Einstellung `wohnung`, Route `POST wohnung`).
 - **Nahrungsergänzung (`NE`, `M`, `PAIR` in `gesund.js`):** Höchstmengen (BfR), wenige häufige Wechselwirkungen anhand der Namen im Plan, Warnung bei doppelt oder fast gleich eingetragenen Mitteln (`dupes`). Bewusst als unvollständig gekennzeichnet.
 - **Bei Änderungen** an der Oberfläche `CACHE` in `public/immerjung/sw.js` hochzählen.
+
+- **Schritte und Kilometer** (`schritte.js`): Tag, Woche, Monat, Jahr mit Vergleichen ab Stuttgart (Luftlinie aus Koordinaten, 70 cm je Schritt). Monatssummen ohne heute liefert `GET data` als `gang`.
+- **Bewegen** zeigt nur die Runde für heute; Weiteres liegt unter `#runden`, `#einzeln`, `#fortschritt`, `#schritte`.

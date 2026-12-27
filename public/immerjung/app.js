@@ -158,24 +158,18 @@
       else T.push({ g: "pill", ok: P.all, html: `<section class="task tabs${P.all ? " on" : ""}"><div class="th">${ic("pill", 34)}<span><b>Tabletten ${SLOT[s.k]}</b><small>${P.all ? "Alle genommen" : P.n ? `${P.n} von ${P.total} genommen` : esc(at)}</small></span></div>${P.l.map((x) => `<button class="tb${x.e ? " on" : ""}" aria-pressed="${!!x.e}" data-a="pill" data-slot="${s.k}" data-id="${esc(x.id)}"><span><b>${esc(x.name || "Tablette")}</b><small>${x.e ? `Genommen um ${x.e.ts.slice(11, 16)} Uhr` : amount(x.n, x.name)}</small></span><span class="dot">${ic("tick", 30, 3.4)}</span></button>`).join("")}</section>` });
     }
     const n = bpDay(), b = on("bp"); if (n) T.push({ g: "bp", i: "bp", t: "Blutdruck messen", s: b.length >= 2 ? `Zuletzt ${num(b[0].v1)} zu ${num(b[0].v2)}` : `${n > 0 ? `Messwoche, Tag ${n} von 7` : "Jeden Tag"}${b.length ? ", noch einmal messen" : ""}`, ok: b.length >= 2, h: "blutdruck" });
-    const st = stepsOf(m), w = [...on("walk"), ...on("act")]; T.push({ g: "walk", i: "walk", t: "Spazieren gehen", s: st >= m.goals.steps ? `${num(st)} Schritte geschafft` : w.length ? `${num(w.reduce((a, e) => a + +e.v1, 0))} Minuten in Bewegung` : st ? `${num(st)} von ${num(m.goals.steps)} Schritten` : "Schon zehn Minuten tun gut", ok: st >= m.goals.steps || w.length > 0, h: "runde" });
+    const st = stepsOf(m), w = [...on("walk"), ...on("act")]; T.push({ g: "walk", i: "walk", t: "Spazieren gehen", s: st >= m.goals.steps ? "Schritte-Ziel erreicht" : w.length ? `${num(w.reduce((a, e) => a + +e.v1, 0))} Minuten in Bewegung` : "Schon zehn Minuten tun gut", ok: st >= m.goals.steps || w.length > 0, h: "runde" });
     const ex = new Set(on("ex").map((e) => e.meta?.ex)).size; T.push({ g: "move", i: "move", t: "Drei Übungen", s: ex >= 3 ? "Alle drei gemacht" : ex ? `${ex} von 3 gemacht` : `Heute: ${IJ.tour().n}, etwa 3 Minuten`, ok: ex >= 3, h: "bewegen" });
     const c = on("call")[0] || on("treff")[0]; T.push({ g: "call", i: "call", t: "Jemanden anrufen", s: c ? "Schön, dass ihr geredet habt" : CALLS[new Date().getDate() % CALLS.length], ok: !!c, a: 'data-a="call"' });
     return T;
   }
   const taskHtml = (t) => { if (t.html) return t.html; const x = `${ic(t.i, 34)}<span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></span><span class="dot${t.h && !t.ok ? " go" : ""}">${ic(t.h && !t.ok ? "next" : "tick", 30, 3.4)}</span>`; return t.h ? `<a class="task${t.ok ? " on" : ""}" href="#${t.h}" style="color:inherit;text-decoration:none;font-weight:400">${x}</a>` : `<button class="task${t.ok ? " on" : ""}" aria-pressed="${t.ok}" ${t.a}>${x}</button>`; };
-  /** Schritte groß ganz oben. Antippen öffnet den Vergleich oder das Verbinden des Handys. */
-  const stepCard = (m) => {
-    const s = stepsOf(m), z = m.goals.steps, q = Math.min(100, Math.round((s / z) * 100)), v = m.device || {}, by = (m.entries || []).some((e) => e.type === "steps" && e.ts.startsWith(day()));
-    const st = v.last ? `Stand: ${when(v.last)}` : v.active ? "Noch keine Schritte angekommen" : by ? "Von Hand eingetragen" : "";
-    return `<a class="sk" href="#${v.last || by ? (partner() ? "zuzweit" : "runde") : "handy"}"><span class="skh">${ic("walk", 34)}Schritte heute</span><b>${num(s)}</b><span class="bar" role="img" aria-label="${q} Prozent vom Ziel"><i style="width:${q}%"></i></span><span>${s >= z ? `Ziel von ${num(z)} geschafft!` : v.active || by ? `noch ${num(z - s)} bis ${num(z)}` : "Hier tippen und das Handy verbinden"}</span>${st ? `<small>${st}</small>` : ""}</a>`;
-  };
   V.heute = () => {
     const m = me(), T = tasks(), G = [...new Set(T.map((t) => t.g))], n = G.filter((g) => T.filter((t) => t.g === g).every((t) => t.ok)).length, h = new Date().getHours(), gd = m.haus === "g", w = gd ? "Garten" : "Haus";
     const X = IJ.MORE.filter((x) => [...(m.kv.extras || []), ...IJ.auto()].includes(x[0]) && !(x[0] === "blutdruck" && G.includes("bp"))).map(([k, i, t, s, ok]) => ({ i, t, s: s(), h: k, ok: !!ok?.() }));
     const nt = (S.d.messages || []).find((x) => x.to_uid === m.id && !x.heart && x.id > store.get("gelesen", 0));
     return { tab: "heute", html: `<header class="hd"><div style="flex:1"><p class="mut">${dt(day(), { weekday: "long", day: "numeric", month: "long" })}</p><h1>${h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"}, ${esc(m.name)}</h1></div><a class="ib" href="#lupe" aria-label="Lupe">${ic("lupe", 36)}</a><a class="ib" href="#einstellungen" aria-label="Einstellungen">${ic("gear", 34)}</a></header>
-      ${stepCard(m)}
+      ${IJ.stepCard(m)}
       ${nt ? `<a class="card yl" href="#familie" style="text-decoration:none;color:inherit;font-weight:400"><b>Neue Post von ${esc(nameOf(nt.from_uid))}</b>${nt.text ? `<span>„${esc(nt.text.slice(0, 90))}“</span>` : "<span>Ein Foto ist da.</span>"}</a>` : ""}
       <a class="hero hl" href="#haus"><span><b>${n} von ${G.length}</b>${n === G.length ? `Alles geschafft! Dein ${w} wächst.` : n ? `geschafft. Dein ${w} wächst mit jedem Haken.` : `Jeder Haken lässt dein ${w} wachsen.`}</span>${B.brickCard(n, G.length)}</a>
       ${IJ.dupCard(m.kv.tabletten)}<h2>Das steht heute an</h2><div class="col">${T.map(taskHtml).join("")}</div>${X.length ? `<h2>Außerdem</h2><div class="col">${X.map(taskHtml).join("")}</div>` : ""}<a class="btn o" href="#mehr">${ic("plus", 28, 2.6)}Mehr eintragen</a>` };
@@ -200,7 +194,7 @@
   if (store.get("xl", false)) document.documentElement.classList.add("xl");
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); IJ.inst = e; });
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "neu") refresh(true); }); }
-  const LIVE = ["heute", "kind_heute", "familie", "zuzweit", "bewegen"];
+  const LIVE = ["heute", "kind_heute", "familie", "zuzweit", "bewegen", "schritte"];
   async function refresh(force) { if (!S.d || document.hidden || (!force && Date.now() - (S.at || 0) < 60000)) return; await load(true).catch(() => {}); if (cur && LIVE.includes(cur.name) && !cur.busy?.() && !$("#dlg").open) render(true); }
   document.addEventListener("visibilitychange", () => refresh()); addEventListener("online", () => refresh(true)); setInterval(refresh, 120000);
   document.addEventListener("DOMContentLoaded", async () => {

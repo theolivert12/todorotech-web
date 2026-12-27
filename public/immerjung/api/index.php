@@ -273,6 +273,10 @@ case 'GET data':
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
             'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own ? 400 : 100),
             'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
+        if ($see('bewegung')) { // Schritte je Monat (Summe, Tage) ohne heute; heute rechnet die App dazu
+            $x['gang'] = (object)[]; $x['gang_von'] = null;
+            foreach (q("SELECT substr(d, 1, 7) m, SUM(s) s, COUNT(*) n, MIN(d) v FROM (SELECT substr(ts, 1, 10) d, MAX(v1) s FROM entries WHERE uid = ? AND type = 'steps' AND v1 > 0 AND ts >= ? AND ts < ? GROUP BY 1) GROUP BY 1 ORDER BY 1", [$o, substr(today(), 0, 4) . '-01-01', today()]) as $r) { $x['gang']->{$r['m']} = [(int)$r['s'], (int)$r['n']]; $x['gang_von'] ??= $r['v']; }
+        }
         if ($own || (!is_parent($m) && $x['help'])) $x['tabletten'] = $pl ?: null;
         if ($own) { $x['kv'] = []; foreach (KV_OK as $k) $x['kv'][$k] = kv($o, $k); $x['device'] = ['active' => (bool)kv($o, 'device_hash'), 'last' => kv($o, 'device_last')]; }
         if (!is_parent($m)) $x['linked'] = (bool)q('SELECT 1 FROM sessions WHERE uid = ? LIMIT 1', [$o])->fetchColumn();

@@ -13,8 +13,10 @@
   const pickVal = (id) => $(`[data-pick=${id}] [aria-pressed=true]`)?.dataset.v;
 
   /* ---------- Blutdruck ---------- */
-  const bp = { v: ["", "", ""], at: 0, id: "" }, BN = ["Oben", "Unten", "Puls"];
-  const bpNew = () => { bp.v = ["", "", ""]; bp.at = 0; bp.id = "bp:" + rid(); };
+  const bp = { v: ["", "", ""], at: 0, on: -1, id: "", foto: null }, BN = ["Oben", "Unten", "Puls"];
+  const bpNew = () => { const f = bp.foto; bp.v = f ? f.v.map((x) => (x ? String(x) : "")) : ["", "", ""]; bp.at = Math.max(0, bp.v.indexOf("")); bp.on = -1; bp.id = f ? f.id : "bp:" + rid(); };
+  /** Werte vom Foto (foto.js) in die Eingabe legen; gespeichert wird erst nach dem Blick des Nutzers */
+  IJ.bpFoto = (f) => { bp.foto = { ...f, id: "foto:" + rid() }; go("blutdruck"); };
   function bpText(s, d, n) {
     if (s >= 180 || d >= 110) return ["r", "Das ist sehr hoch", "Ruh dich 5 Minuten aus und miss noch einmal. Bleibt der Wert so hoch, ruf heute noch deinen Arzt oder die 116 117 an. <b>Bei Brustschmerz, Atemnot, Lähmung oder Sehstörung sofort die 112.</b>"];
     if (s < 100 || d < 55) return ["yl", "Eher niedrig", "Trink etwas und steh langsam auf. Wenn dir schwindlig ist, setz oder leg dich hin. Kommt das öfter vor, sprich mit deinem Arzt."];
@@ -26,23 +28,24 @@
   const bpCard = (p) => { const l = bpDays(p, 14); if (!l.length) return ""; const r = p.entries.filter((e) => e.type === "bp" && e.ts >= day(-7)); return `<section class="card"><h2>Deine letzten Messtage</h2>${B.bpChart(l)}<p>${r.length > 2 ? `Durchschnitt der letzten 7 Tage: <b>${num(avg(r, "v1"))} zu ${num(avg(r, "v2"))}</b>. ` : ""}<span class="mut">Zu Hause gilt: unter 135 zu 85 ist gut, wenn dein Arzt nichts anderes sagt.</span></p></section>`; };
   IJ.bpCard = bpCard;
   const bpFields = () => `<div class="bp3">${BN.map((t, i) => `<button type="button" data-a="bpat" data-i="${i}" aria-pressed="${i === bp.at}"><span>${t}</span><b>${bp.v[i] || "–"}</b></button>`).join("")}</div>`;
-  V.blutdruck = () => { bpNew(); const n = bpDay();
-    return { title: "Blutdruck", back: "heute", html: `<p>${n > 0 ? `<b>Messwoche, Tag ${n} von 7.</b> ` : ""}5 Minuten ruhig sitzen, Arm auf Herzhöhe. Morgens vor den Tabletten und abends je zweimal messen.</p>
-      <div id="bpr" class="col"></div><div id="bpin" class="col"><div id="bpf">${bpFields()}</div><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((x) => `<button type="button" data-a="bpk" data-k="${x}">${x}</button>`).join("")}<button type="button" class="w" data-a="bpk" data-k="x">Löschen</button><button type="button" data-a="bpk" data-k="0">0</button><button type="button" class="w" data-a="bpk" data-k="n">Weiter</button></div>
-      <button class="btn big" data-a="bpsave">Speichern</button><p class="mut sm c">Puls kannst du weglassen.</p>${navigator.bluetooth ? '<button class="btn o" data-a="ble">Vom Messgerät holen (Bluetooth)</button><p class="mut sm" id="ble"></p>' : ""}</div>
+  V.blutdruck = () => { bpNew(); const n = bpDay(), f = bp.foto, leer = f ? BN.filter((_, i) => !bp.v[i]) : [];
+    return { title: "Blutdruck", back: "heute", leave: () => { bp.foto = null; }, html: `${f ? "" : `<p>${n > 0 ? `<b>Messwoche, Tag ${n} von 7.</b> ` : ""}5 Minuten ruhig sitzen, Arm auf Herzhöhe. Morgens vor den Tabletten und abends je zweimal messen.</p>`}
+      <div id="bpr" class="col"></div><div id="bpin" class="col">${f ? `<section class="card yl"><h2>Stimmen die Zahlen?</h2><img class="bpfoto" src="${f.img}" alt="Dein Foto vom Messgerät"><p>${leer.length ? `<b>${leer.join(" und ")}</b> konnte ich nicht sicher lesen. Bitte unten eintippen${leer.length === 1 && leer[0] === "Puls" ? " oder weglassen" : ""}.` : "Vergleiche sie mit deinem Gerät. Ist eine falsch, tippe sie an und gib sie neu ein."}</p>${f.ts ? `<p>Foto von <b>${when(f.ts)}</b>. So wird es eingetragen.</p>` : ""}</section>` : V.messfoto ? `<button class="btn big y" data-a="bpknips">${ic("cam", 34)}Messgerät fotografieren</button><p class="c mut">oder die Zahlen eintippen:</p>` : ""}<div id="bpf">${bpFields()}</div>${f ? '<button class="btn big" data-a="bpsave">Stimmt, speichern</button>' : ""}<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((x) => `<button type="button" data-a="bpk" data-k="${x}">${x}</button>`).join("")}<button type="button" class="w" data-a="bpk" data-k="x">Löschen</button><button type="button" data-a="bpk" data-k="0">0</button><button type="button" class="w" data-a="bpk" data-k="n">Weiter</button></div>
+      ${f ? '<button class="btn o" data-a="bpknips">Noch einmal fotografieren</button>' : '<button class="btn big" data-a="bpsave">Speichern</button>'}<p class="mut sm c">Puls kannst du weglassen.</p>${!f && navigator.bluetooth ? '<button class="btn o" data-a="ble">Vom Messgerät holen (Bluetooth)</button><p class="mut sm" id="ble"></p>' : ""}</div>
       ${bpCard(me())}<a class="btn o" href="#arzt">${ic("file", 28)}PDF für den Arzt</a>${hist("bp", (e) => `${num(e.v1)} zu ${num(e.v2)}${e.v3 ? `, Puls ${num(e.v3)}` : ""}`, 8)}` }; };
   const bpDraw = () => { $("#bpf").innerHTML = bpFields(); };
-  A.bpat = async (d) => { bp.at = +d.i; bpDraw(); };
+  A.bpat = async (d) => { bp.at = +d.i; bp.on = -1; bpDraw(); };
+  A.bpknips = async () => go("messfoto");
   A.bpk = async (d) => {
-    if (d.k === "n") bp.at = (bp.at + 1) % 3; else if (d.k === "x") { if (!bp.v[bp.at] && bp.at) bp.at--; bp.v[bp.at] = bp.v[bp.at].slice(0, -1); }
-    else { let c = bp.v[bp.at]; if (c.length >= 3) c = ""; if (!c && d.k === "0") return; bp.v[bp.at] = c + d.k; const n = bp.v[bp.at]; if (bp.at < 2 && (n.length === 3 || (n.length === 2 && +n > 26))) bp.at++; }
+    if (d.k === "n") bp.at = (bp.at + 1) % 3; else if (d.k === "x") { bp.on = bp.at; if (!bp.v[bp.at] && bp.at) bp.at--; bp.v[bp.at] = bp.v[bp.at].slice(0, -1); }
+    else { let c = bp.on === bp.at ? bp.v[bp.at] : ""; if (c.length >= 3) c = ""; /* ein neu angetipptes Feld beginnt von vorn */ if (!c && d.k === "0") return; bp.v[bp.at] = c + d.k; bp.on = bp.at; const n = bp.v[bp.at]; if (bp.at < 2 && (n.length === 3 || (n.length === 2 && +n > 26))) bp.at++; }
     if (navigator.vibrate) navigator.vibrate(12); bpDraw();
   };
   async function bpDone(s, d) { const n = on("bp").filter((e) => Math.abs(new Date(e.ts) - Date.now()) < 36e5).length, [c, t, x] = bpText(s, d, n); $("#bpin").hidden = true; $("#bpr").innerHTML = `<section class="card ${c}"><p class="n1">${num(s)} zu ${num(d)}</p><h2>${t}</h2><p>${x}</p></section>${c === "r" ? '<a class="btn r" href="tel:112">112 anrufen</a>' : ""}<button class="btn" data-a="bpagain">${n < 2 || c === "r" ? "Noch einmal messen" : "Weitere Messung"}</button><a class="btn o" href="#heute">Fertig</a>`; scrollTo(0, 0); }
   A.bpagain = async () => go("blutdruck");
   A.bpsave = async () => {
     const [s, d, p] = bp.v.map(Number); if (!s || !d) throw new Error("Bitte den oberen und den unteren Wert eintippen."); if (s <= d) throw new Error("Oben muss größer sein als unten. Schau noch mal aufs Gerät.");
-    if (s < 50 || s > 260 || d < 30 || d > 180) throw new Error("Der Wert passt nicht. Schau noch mal aufs Gerät."); await save({ type: "bp", v1: s, v2: d, v3: p || null, ext_id: bp.id }); if (navigator.vibrate) navigator.vibrate(35); await bpDone(s, d);
+    if (s < 50 || s > 260 || d < 30 || d > 180) throw new Error("Der Wert passt nicht. Schau noch mal aufs Gerät."); await save({ type: "bp", v1: s, v2: d, v3: p || null, ext_id: bp.id, ...(bp.foto ? { source: "foto", ts: bp.foto.ts || undefined } : {}) }); if (navigator.vibrate) navigator.vibrate(35); await bpDone(s, d);
   };
   /* Bluetooth-Messgeräte mit Standard-Blutdruckdienst (0x1810) */
   const sf = (r) => { let m = r & 0xfff, e = r >> 12; if (m >= 0x7fe && m <= 0x802) return NaN; if (m >= 0x800) m -= 0x1000; if (e >= 8) e -= 16; return m * 10 ** e; };
@@ -232,7 +235,7 @@
   }
   IJ.planForm = planForm;
   const drug = (d, i, own) => { const l = own && left(d); return `<section class="card" data-drug="${i}"><label class="f">Name<input class="in" name="d${i}_name" maxlength="60" value="${esc(d.name || "")}"></label><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${Object.keys(SN).map((s) => `<label class="f sm">${SN[s]}<select class="in sel" name="d${i}_${s}">${[...new Set([0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, +(d.n?.[s] || 0)])].sort((x, y) => x - y).map((v) => `<option value="${v}" ${v === +(d.n?.[s] || 0) ? "selected" : ""}>${v ? IJ.frac(v) : "–"}</option>`).join("")}</select></label>`).join("")}</div><label class="f">Stück in der Packung<small>${l !== null && l !== false ? `Reicht noch etwa ${l} Tage. ` : ""}Nach dem Nachkaufen hier neu eintragen.</small><input class="in" name="d${i}_stock" inputmode="numeric" placeholder="zum Beispiel 98" value="${esc(d.stock ?? "")}"></label><button type="button" class="lk r" data-a="drdel" data-i="${i}">Tablette entfernen</button></section>`; };
-  V.tabletten = () => ({ title: "Tabletten", back: "heute", html: IJ.dupCard((me().kv.tabletten || {}).drugs) + planForm(me(), true) + `<a class="btn o" href="#nahrung">${ic("pill", 28)}Nahrungsergänzung und Wechselwirkungen</a>` });
+  V.tabletten = () => ({ title: "Tabletten", back: "heute", html: IJ.dupCard(me().kv.tabletten) + planForm(me(), true) + `<a class="btn o" href="#nahrung">${ic("pill", 28)}Nahrungsergänzung und Wechselwirkungen</a>` });
   A.slot = async (d, b) => { const o = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", o); tp.slots[d.s].on = o; $(`[data-slot=${d.s}]`).hidden = !o; };
   const readPlan = () => { const f = $("[data-f=plan]"); for (const s in SN) { tp.slots[s].time = f[`t_${s}`].value || DT[s]; tp.slots[s].note = f[`n_${s}`].value.trim(); } tp.drugs = tp.drugs.map((d, i) => { if (!f[`d${i}_name`]) return d; const n = {}; for (const s in SN) { const v = dec(f[`d${i}_${s}`].value || 0); if (v > 0 && v <= 20) n[s] = v; } const st = f[`d${i}_stock`].value.replace(/\D/g, ""), ch = st !== String(d.stock ?? ""); return { ...d, name: f[`d${i}_name`].value.trim(), n, stock: st === "" ? "" : +st, since: st === "" ? "" : ch || !d.since ? iso() : d.since }; }); };
   A.dradd = async () => { readPlan(); tp.drugs.push({ id: rid(), name: "", n: {}, from: day() }); $("#dr").innerHTML = tp.drugs.map((d, i) => drug(d, i, !tpid)).join(""); $(`[name=d${tp.drugs.length - 1}_name]`).focus(); };

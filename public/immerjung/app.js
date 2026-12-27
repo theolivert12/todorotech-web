@@ -164,14 +164,21 @@
     return T;
   }
   const taskHtml = (t) => { if (t.html) return t.html; const x = `${ic(t.i, 34)}<span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></span><span class="dot${t.h && !t.ok ? " go" : ""}">${ic(t.h && !t.ok ? "next" : "tick", 30, 3.4)}</span>`; return t.h ? `<a class="task${t.ok ? " on" : ""}" href="#${t.h}" style="color:inherit;text-decoration:none;font-weight:400">${x}</a>` : `<button class="task${t.ok ? " on" : ""}" aria-pressed="${t.ok}" ${t.a}>${x}</button>`; };
+  /** Schritte groß ganz oben. Antippen öffnet den Vergleich oder das Verbinden des Handys. */
+  const stepCard = (m) => {
+    const s = stepsOf(m), z = m.goals.steps, q = Math.min(100, Math.round((s / z) * 100)), v = m.device || {}, by = (m.entries || []).some((e) => e.type === "steps" && e.ts.startsWith(day()));
+    const st = v.last ? `Stand: ${when(v.last)}` : v.active ? "Noch keine Schritte angekommen" : by ? "Von Hand eingetragen" : "";
+    return `<a class="sk" href="#${v.last || by ? (partner() ? "zuzweit" : "runde") : "handy"}"><span class="skh">${ic("walk", 34)}Schritte heute</span><b>${num(s)}</b><span class="bar" role="img" aria-label="${q} Prozent vom Ziel"><i style="width:${q}%"></i></span><span>${s >= z ? `Ziel von ${num(z)} geschafft!` : v.active || by ? `noch ${num(z - s)} bis ${num(z)}` : "Hier tippen und das Handy verbinden"}</span>${st ? `<small>${st}</small>` : ""}</a>`;
+  };
   V.heute = () => {
     const m = me(), T = tasks(), G = [...new Set(T.map((t) => t.g))], n = G.filter((g) => T.filter((t) => t.g === g).every((t) => t.ok)).length, h = new Date().getHours(), gd = m.haus === "g", w = gd ? "Garten" : "Haus";
     const X = IJ.MORE.filter((x) => [...(m.kv.extras || []), ...IJ.auto()].includes(x[0]) && !(x[0] === "blutdruck" && G.includes("bp"))).map(([k, i, t, s, ok]) => ({ i, t, s: s(), h: k, ok: !!ok?.() }));
     const nt = (S.d.messages || []).find((x) => x.to_uid === m.id && !x.heart && x.id > store.get("gelesen", 0));
     return { tab: "heute", html: `<header class="hd"><div style="flex:1"><p class="mut">${dt(day(), { weekday: "long", day: "numeric", month: "long" })}</p><h1>${h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"}, ${esc(m.name)}</h1></div><a class="ib" href="#lupe" aria-label="Lupe">${ic("lupe", 36)}</a><a class="ib" href="#einstellungen" aria-label="Einstellungen">${ic("gear", 34)}</a></header>
+      ${stepCard(m)}
       ${nt ? `<a class="card yl" href="#familie" style="text-decoration:none;color:inherit;font-weight:400"><b>Neue Post von ${esc(nameOf(nt.from_uid))}</b>${nt.text ? `<span>„${esc(nt.text.slice(0, 90))}“</span>` : "<span>Ein Foto ist da.</span>"}</a>` : ""}
-      <a class="hero" href="#haus"><span><b>${n} von ${G.length}</b>${n === G.length ? `Alles geschafft! Dein ${w} wächst.` : n ? `geschafft. Dein ${w} wächst mit jedem Haken.` : `Jeder Haken lässt dein ${w} wachsen.`}</span>${B.brickCard(n, G.length)}</a>
-      ${IJ.dupCard((m.kv.tabletten || {}).drugs)}<h2>Das steht heute an</h2><div class="col">${T.map(taskHtml).join("")}</div>${X.length ? `<h2>Außerdem</h2><div class="col">${X.map(taskHtml).join("")}</div>` : ""}<a class="btn o" href="#mehr">${ic("plus", 28, 2.6)}Mehr eintragen</a>` };
+      <a class="hero hl" href="#haus"><span><b>${n} von ${G.length}</b>${n === G.length ? `Alles geschafft! Dein ${w} wächst.` : n ? `geschafft. Dein ${w} wächst mit jedem Haken.` : `Jeder Haken lässt dein ${w} wachsen.`}</span>${B.brickCard(n, G.length)}</a>
+      ${IJ.dupCard(m.kv.tabletten)}<h2>Das steht heute an</h2><div class="col">${T.map(taskHtml).join("")}</div>${X.length ? `<h2>Außerdem</h2><div class="col">${X.map(taskHtml).join("")}</div>` : ""}<a class="btn o" href="#mehr">${ic("plus", 28, 2.6)}Mehr eintragen</a>` };
   };
   const nameOf = (id) => S.d.people.find((p) => p.id === id)?.name || (S.d.child?.id === id ? S.d.child.name : "der Familie");
   A.pill = async (d) => {

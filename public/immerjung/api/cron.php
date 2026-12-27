@@ -18,7 +18,7 @@ function bp_day(int $uid): int {
 function stock_days(int $uid, array $d): ?int {
     if (!isset($d['stock']) || $d['stock'] === '' || empty($d['since'])) return null;
     $n = array_filter(array_map('floatval', $d['n'] ?? [])); $on = active_slots($uid); $n = array_intersect_key($n, $on); $per = array_sum($n); if ($per <= 0) return null; $used = 0;
-    foreach ($n as $s => $c) $used += $c * (int)q("SELECT COUNT(*) FROM entries WHERE uid = ? AND type = 'tabl' AND ext_id LIKE ? AND ts >= ?", [$uid, "tabl:%:$s", $d['since']])->fetchColumn();
+    foreach ($n as $s => $c) $used += $c * (int)q("SELECT COUNT(DISTINCT substr(ext_id, 6, 10)) FROM entries WHERE uid = ? AND type = 'tabl' AND (ext_id LIKE ? OR ext_id LIKE ?) AND ts >= ?", [$uid, "tabl:%:$s", "tabl:%:$s:" . ($d['id'] ?? ''), $d['since']])->fetchColumn();
     return (int)max(0, floor(((float)$d['stock'] - $used) / $per));
 }
 
@@ -34,14 +34,15 @@ function run_due(): void {
         $u = (int)$a['id']; $r = (kv($u, 'erinnern', []) ?: []) + ['tabl' => true, 'bp' => true, 'walk' => true, 'story' => true]; $done = ticked($u, $day);
         foreach (active_slots($u) as $s => $x) {
             if (in_array($s, $done, true)) continue; $at = $t($x['time'] ?? ''); $k = "tabl:$day:$s";
-            $msg = ['tag' => "tabl-$s", 'url' => '/immerjung/', 'actions' => [['action' => "tabl:$day:$s", 'title' => 'Genommen']]];
+            [$got, $of] = slot_state($u, $s, $day); $part = $got ? 'Noch ' . ($of - $got) . " von $of offen. " : '';
+            $msg = ['tag' => "tabl-$s", 'url' => '/immerjung/'] + ($of === 1 ? ['actions' => [['action' => "tabl:$day:$s", 'title' => 'Genommen']]] : []); // mehrere Tabletten: einzeln in der App abhaken
             if ($r['tabl'] && $now >= $at && $now < $at + 3 * 3600) {
                 $first = sent_at($u, $k);
-                if (!$first) { if (once($u, $k)) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => $now - $at < 2400 ? 'Es ist Zeit. Danach hier abhaken.' : 'Schon genommen? Dann hier abhaken.']); }
-                elseif ($now - $first >= 2400 && once($u, "$k:2")) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => 'Noch nicht abgehakt. Schon genommen? Dann hier tippen.']);
+                if (!$first) { if (once($u, $k)) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => $part . ($now - $at < 2400 && !$got ? 'Es ist Zeit. Danach hier abhaken.' : 'Schon genommen? Dann hier abhaken.')]); }
+                elseif ($now - $first >= 2400 && once($u, "$k:2")) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => ($part ?: 'Noch nicht abgehakt. ') . 'Schon genommen? Dann hier tippen.']);
             }
             if ($child && $now >= $at + 3 * 3600 && $now < $at + 6 * 3600 && (int)date('G') >= 7 && shares($u)['tabletten'] === 2 && once((int)$child['id'], "miss:$u:$k"))
-                push_to((int)$child['id'], ['title' => "{$a['name']}: Tabletten {$L[$s]} nicht abgehakt", 'body' => 'Vielleicht nur vergessen zu tippen. Ruf kurz an.', 'tag' => "miss-$u-$s", 'url' => '/immerjung/']);
+                push_to((int)$child['id'], ['title' => "{$a['name']}: Tabletten {$L[$s]} " . ($got ? 'nicht vollständig' : 'nicht') . ' abgehakt', 'body' => 'Vielleicht nur vergessen zu tippen. Ruf kurz an.', 'tag' => "miss-$u-$s", 'url' => '/immerjung/']);
         }
         $due = fn(string $hm, int $h = 3) => $now >= $t($hm) && $now < $t($hm) + $h * 3600;
         if ($r['bp'] && ($n = bp_day($u))) {

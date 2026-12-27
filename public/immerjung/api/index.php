@@ -130,7 +130,7 @@ function save_entries(int $uid, array $items, bool $device): array {
         if ($had && empty($it['upsert'])) continue;
         q('INSERT INTO entries(uid, type, ts, v1, v2, v3, note, meta, source, ext_id, created) VALUES(?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(uid, ext_id) DO UPDATE SET ts = excluded.ts, v1 = excluded.v1, v2 = excluded.v2, v3 = excluded.v3, note = excluded.note, meta = excluded.meta', [$uid, ...$e, now()]);
-        $had ? $updated++ : $added++; $days[substr($e[1], 0, 10)] = 1;
+        $had ? $updated++ : $added++; $days[$e[0] === 'tabl' && preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e[8], $x) ? $x[1] : substr($e[1], 0, 10)] = 1;
         if (!$had && $e[0] === 'dizzy') $fall = json_decode((string)$e[6], true)['art'] ?? '';
     }
     foreach (array_keys($days) as $d) brick_day($uid, $d);
@@ -143,7 +143,16 @@ function goals_of(int $uid): array { $z = kv($uid, 'ziele', []); $a = account($u
 function steps_on(int $uid, string $d): int { return (int)q("SELECT MAX(v1) FROM entries WHERE uid = ? AND type = 'steps' AND ts >= ? AND ts < ?", [$uid, $d, $d . 'U'])->fetchColumn(); }
 function active_slots(int $uid): array { $p = kv($uid, 'tabletten', []); $o = []; foreach (['morgens', 'mittags', 'abends', 'nachts'] as $s) if (!empty($p['slots'][$s]['on'])) $o[$s] = $p['slots'][$s]; return $o; }
 function has_e(int $uid, string $type, string $d): int { return (int)q('SELECT COUNT(*) FROM entries WHERE uid = ? AND type = ? AND ts >= ? AND ts < ?', [$uid, $type, $d, $d . 'U'])->fetchColumn(); }
-function ticked(int $uid, string $d): array { return array_map(fn($x) => explode(':', $x)[2] ?? '', q("SELECT ext_id FROM entries WHERE uid = ? AND ext_id LIKE ?", [$uid, "tabl:$d:%"])->fetchAll(PDO::FETCH_COLUMN)); }
+/** Tabletten einer Tageszeit, die am Tag $d schon im Plan standen. Leer = nur ein gemeinsamer Haken. */
+function slot_drugs(int $uid, string $s, string $d): array { return array_values(array_filter((kv($uid, 'tabletten', []) ?: [])['drugs'] ?? [], fn($x) => (float)($x['n'][$s] ?? 0) > 0 && ($x['from'] ?? '') <= $d)); }
+/** [abgehakt, gesamt] einer Tageszeit. Kennung je Tablette: tabl:Tag:Zeit:ID, gemeinsamer Haken: tabl:Tag:Zeit */
+function slot_state(int $uid, string $s, string $d): array {
+    $got = q("SELECT ext_id FROM entries WHERE uid = ? AND type = 'tabl' AND (ext_id = ? OR ext_id LIKE ?)", [$uid, "tabl:$d:$s", "tabl:$d:$s:%"])->fetchAll(PDO::FETCH_COLUMN);
+    $l = slot_drugs($uid, $s, $d); $n = max(1, count($l)); if (in_array("tabl:$d:$s", $got, true)) return [$n, $n];
+    return [count(array_filter($l, fn($x) => in_array("tabl:$d:$s:" . ($x['id'] ?? ''), $got, true))), $n];
+}
+/** Tageszeiten, die vollständig abgehakt sind */
+function ticked(int $uid, string $d): array { return array_values(array_filter(array_keys(active_slots($uid)), function ($s) use ($uid, $d) { [$a, $n] = slot_state($uid, $s, $d); return $a >= $n; })); }
 /** Steine: einmal verdient, bleibt stehen. Nur heute und gestern wird ein Stein nach „Doch nicht“ wieder entfernt. */
 function brick_day(int $uid, string $d): void {
     $sl = array_keys(active_slots($uid));
@@ -165,7 +174,8 @@ function entries_of(int $uid, ?array $viewer, int $days, int $limit = 6000): arr
     $sh = $viewer ? array_filter(array_keys(TYPES), fn($t) => can_see($uid, $viewer, TYPES[$t][0])) : array_keys(TYPES);
     if (!$sh) return [];
     $l = q('SELECT id, type, ts, v1, v2, v3, note, meta, source, ext_id FROM entries WHERE uid = ? AND ts >= ? AND type IN (' . implode(',', array_fill(0, count($sh), '?')) . ') ORDER BY ts DESC LIMIT ' . $limit, [$uid, date('Y-m-d', time() - $days * 86400), ...array_values($sh)])->fetchAll();
-    foreach ($l as &$r) { $r['meta'] = $r['meta'] ? json_decode($r['meta'], true) : null; if ($viewer && (int)$viewer['id'] !== $uid) unset($r['note']); }
+    foreach ($l as &$r) { $r['meta'] = $r['meta'] ? json_decode($r['meta'], true) : null; if ($viewer && (int)$viewer['id'] !== $uid) { // ohne Notizen und Tablettennamen
+            unset($r['note']); if ($r['type'] === 'tabl') $r['meta'] = ['slot' => $r['meta']['slot'] ?? '']; } }
     return $l;
 }
 /** Gemeinsames Ziel: Kilometer aus Schritten (0,7 m je Schritt), nur wer seine Bewegung mit allen/zu zweit teilt. */
@@ -177,7 +187,11 @@ function family_goal(array $viewer): array {
     }
     return $g + ['by' => (object)$km, 'sum' => round(array_sum($km), 1)];
 }
-const KV_OK = ['tabletten', 'ziele', 'teilen', 'vorsorge', 'termine', 'notfall', 'haus', 'extras', 'bpplan', 'erinnern', 'hilfe', 'start'];
+/** Plan für die Anzeige: je Tageszeit nur Kennungen der Tabletten, keine Namen */
+function slots_out(int $uid): array {
+    $o = active_slots($uid); foreach ($o as $s => &$x) $x['drugs'] = array_map(fn($d) => ['id' => $d['id'] ?? '', 'from' => $d['from'] ?? ''], slot_drugs($uid, $s, '9999')); return $o;
+}
+const KV_OK = ['uebungen', 'tabletten', 'ziele', 'teilen', 'vorsorge', 'termine', 'notfall', 'haus', 'extras', 'bpplan', 'erinnern', 'hilfe', 'start'];
 
 require __DIR__ . '/push.php';
 require __DIR__ . '/cron.php';
@@ -257,7 +271,7 @@ case 'GET data':
         $pl = kv($o, 'tabletten', []);
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
             'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own ? 400 : 100),
-            'slots' => $see('tabletten') ? active_slots($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
+            'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
         if ($own || (!is_parent($m) && $x['help'])) $x['tabletten'] = $pl ?: null;
         if ($own) { $x['kv'] = []; foreach (KV_OK as $k) $x['kv'][$k] = kv($o, $k); $x['device'] = ['active' => (bool)kv($o, 'device_hash'), 'last' => kv($o, 'device_last')]; }
         if (!is_parent($m)) $x['linked'] = (bool)q('SELECT 1 FROM sessions WHERE uid = ? LIMIT 1', [$o])->fetchColumn();
@@ -276,8 +290,8 @@ case 'POST entries':
     out(save_entries($uid, $items, (bool)$dev));
 
 case 'POST entry_delete':
-    $m = need(); $b = body(); $e = q('SELECT id, ts FROM entries WHERE uid = ? AND (id = ? OR ext_id = ?)', [$m['id'], (int)($b['id'] ?? 0), (string)($b['ext_id'] ?? '')])->fetch();
-    if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); brick_day((int)$m['id'], substr($e['ts'], 0, 10)); } out(['ok' => true]);
+    $m = need(); $b = body(); $e = q('SELECT id, ts, ext_id FROM entries WHERE uid = ? AND (id = ? OR ext_id = ?)', [$m['id'], (int)($b['id'] ?? 0), (string)($b['ext_id'] ?? '')])->fetch();
+    if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); brick_day((int)$m['id'], preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e['ext_id'], $x) ? $x[1] : substr($e['ts'], 0, 10)); } out(['ok' => true]);
 
 case 'POST kv':
     $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $id = (int)$m['id'];

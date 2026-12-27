@@ -96,3 +96,4 @@ details.card{display:block}summary{display:flex;align-items:center;justify-conte
 .prog{display:flex;gap:8px}.prog i{flex:1;height:12px;border-radius:6px;background:#C9D8CD}.prog .d{background:var(--gr)}.prog .n{background:var(--ye)}
 .conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}.conf i{position:absolute;top:-24px;width:12px;height:18px;border-radius:3px;animation:fall 3.4s ease-in forwards}@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 @media (prefers-reduced-motion:reduce){.conf{display:none}}
+.lt{min-height:66px;border:3px solid var(--gr);border-radius:14px;background:#fff;color:var(--gr);font-size:1.7rem;font-weight:700;padding:0}.lt:disabled{opacity:.25}

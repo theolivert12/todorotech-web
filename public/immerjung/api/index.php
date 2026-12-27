@@ -88,11 +88,12 @@ function valid_name(string $n): bool { return (bool)preg_match('/^[\p{L}\p{N} ._
 const TYPES = [
     'tabl' => ['tabletten', []], 'bp' => ['blutdruck', [[50, 260, 1], [30, 180, 1], [25, 250, 0]]], 'hr' => ['blutdruck', [[20, 250, 0]]],
     'weight' => ['gewicht', [[20, 400, 1]]], 'steps' => ['bewegung', [[0, 100000, 1]]], 'walk' => ['bewegung', [[1, 1000, 1]]], 'act' => ['bewegung', [[1, 1000, 1]]],
-    'ex' => ['uebungen', [[0, 1000, 0]]], 'test' => ['uebungen', [[0, 60, 1]]], 'mood' => ['stimmung', [[1, 5, 1]]], 'call' => ['stimmung', []],
+    'ex' => ['uebungen', [[0, 1000, 0]]], 'test' => ['uebungen', [[0, 60, 1]]], 'mood' => ['stimmung', [[1, 5, 1]]], 'call' => ['stimmung', []], 'treff' => ['stimmung', []],
+    'lab' => ['labor', [[1, 500, 1]]], 'hear' => ['alltag', []], 'prot' => ['alltag', []], 'quiz' => ['alltag', [[0, 100, 0]]], 'frei' => ['frei', []],
     'sleep' => ['schlaf', [[0, 24, 1]]], 'drink' => ['trinken', [[0, 40, 1]]], 'pain' => ['beschwerden', [[0, 10, 1]]], 'dizzy' => ['beschwerden', []],
     'sugar' => ['blutzucker', [[20, 700, 1]]],
 ];
-const SHARE_DEF = ['tabletten' => 2, 'bewegung' => 2, 'uebungen' => 2, 'steine' => 2, 'stimmung' => 2, 'blutdruck' => 0, 'gewicht' => 0, 'schlaf' => 0, 'trinken' => 0, 'beschwerden' => 0, 'blutzucker' => 0, 'notfall' => 0];
+const SHARE_DEF = ['tabletten' => 2, 'bewegung' => 2, 'uebungen' => 2, 'steine' => 2, 'stimmung' => 2, 'blutdruck' => 0, 'gewicht' => 0, 'schlaf' => 0, 'trinken' => 0, 'beschwerden' => 0, 'blutzucker' => 0, 'notfall' => 0, 'labor' => 0, 'alltag' => 0, 'frei' => 0];
 const DEVICE_TYPES = ['steps', 'sleep', 'weight', 'bp', 'hr'];
 function shares(int $uid): array { $s = kv($uid, 'teilen', []); $o = []; foreach (SHARE_DEF as $k => $d) $o[$k] = isset($s[$k]) ? max(0, min(2, (int)$s[$k])) : $d; return $o; }
 function can_see(int $owner, array $viewer, string $area): bool { return $owner === (int)$viewer['id'] || shares($owner)[$area] >= (is_parent($viewer) ? 1 : 2); }
@@ -139,7 +140,7 @@ function save_entries(int $uid, array $items, bool $device): array {
     if (($fall ?? '') === 'sturz' && shares($uid)['beschwerden'] === 2) foreach (accounts() as $a) if (!is_parent($a)) push_to((int)$a['id'], ['title' => account($uid)['name'] . ' ist gestürzt', 'body' => 'Gerade in Immerjung eingetragen. Ruf am besten gleich an.', 'tag' => 'sturz', 'url' => '/immerjung/']);
     return ['added' => $added, 'updated' => $updated, 'skipped' => count($items) - $added - $updated];
 }
-function goals_of(int $uid): array { $z = kv($uid, 'ziele', []); $a = account($uid); return ['steps' => max(1000, min(30000, (int)($z['steps'] ?? (($a['role'] ?? '') === 'mama' ? 6000 : 7000)))), 'drink' => max(1, min(20, (int)($z['drink'] ?? 6)))]; }
+function goals_of(int $uid): array { $z = kv($uid, 'ziele', []); $a = account($uid); return ['steps' => max(1000, min(30000, (int)($z['steps'] ?? (($a['role'] ?? '') === 'mama' ? 6000 : 7000)))), 'drink' => max(1, min(20, (int)($z['drink'] ?? 6))), 'min' => max(30, min(600, (int)($z['min'] ?? 150)))]; }
 function steps_on(int $uid, string $d): int { return (int)q("SELECT MAX(v1) FROM entries WHERE uid = ? AND type = 'steps' AND ts >= ? AND ts < ?", [$uid, $d, $d . 'U'])->fetchColumn(); }
 function active_slots(int $uid): array { $p = kv($uid, 'tabletten', []); $o = []; foreach (['morgens', 'mittags', 'abends', 'nachts'] as $s) if (!empty($p['slots'][$s]['on'])) $o[$s] = $p['slots'][$s]; return $o; }
 function has_e(int $uid, string $type, string $d): int { return (int)q('SELECT COUNT(*) FROM entries WHERE uid = ? AND type = ? AND ts >= ? AND ts < ?', [$uid, $type, $d, $d . 'U'])->fetchColumn(); }
@@ -159,7 +160,7 @@ function brick_day(int $uid, string $d): void {
     $T = ['pill' => $sl && !array_diff($sl, ticked($uid, $d)), 'bp' => has_e($uid, 'bp', $d) >= 2,
         'walk' => has_e($uid, 'walk', $d) || has_e($uid, 'act', $d) || steps_on($uid, $d) >= goals_of($uid)['steps'],
         'move' => (int)q("SELECT COUNT(DISTINCT json_extract(meta, '$.ex')) FROM entries WHERE uid = ? AND type = 'ex' AND ts >= ? AND ts < ?", [$uid, $d, $d . 'U'])->fetchColumn() >= 3,
-        'call' => has_e($uid, 'call', $d) > 0];
+        'call' => has_e($uid, 'call', $d) || has_e($uid, 'treff', $d)];
     foreach ($T as $k => $ok) {
         if ($ok) q('INSERT OR IGNORE INTO bricks(uid, day, task) VALUES(?,?,?)', [$uid, $d, $k]);
         elseif ($d >= date('Y-m-d', time() - 86400)) q('DELETE FROM bricks WHERE uid = ? AND day = ? AND task = ?', [$uid, $d, $k]);
@@ -170,10 +171,10 @@ function bricks_of(int $uid): array {
     return ['total' => (int)q('SELECT COUNT(*) FROM bricks WHERE uid = ?', [$uid])->fetchColumn(), 'days' => (object)$l,
         'today' => q('SELECT task FROM bricks WHERE uid = ? AND day = ?', [$uid, today()])->fetchAll(PDO::FETCH_COLUMN)];
 }
-function entries_of(int $uid, ?array $viewer, int $days, int $limit = 6000): array {
+function entries_of(int $uid, ?array $viewer, int $days, int $limit = 12000): array {
     $sh = $viewer ? array_filter(array_keys(TYPES), fn($t) => can_see($uid, $viewer, TYPES[$t][0])) : array_keys(TYPES);
     if (!$sh) return [];
-    $l = q('SELECT id, type, ts, v1, v2, v3, note, meta, source, ext_id FROM entries WHERE uid = ? AND ts >= ? AND type IN (' . implode(',', array_fill(0, count($sh), '?')) . ') ORDER BY ts DESC LIMIT ' . $limit, [$uid, date('Y-m-d', time() - $days * 86400), ...array_values($sh)])->fetchAll();
+    $l = q('SELECT id, type, ts, v1, v2, v3, note, meta, source, ext_id FROM entries WHERE uid = ? AND (ts >= ? OR type IN (\'lab\', \'test\', \'ex\')) AND type IN (' . implode(',', array_fill(0, count($sh), '?')) . ') ORDER BY ts DESC LIMIT ' . $limit, [$uid, date('Y-m-d', time() - $days * 86400), ...array_values($sh)])->fetchAll();
     foreach ($l as &$r) { $r['meta'] = $r['meta'] ? json_decode($r['meta'], true) : null; if ($viewer && (int)$viewer['id'] !== $uid) { // ohne Notizen und Tablettennamen
             unset($r['note']); if ($r['type'] === 'tabl') $r['meta'] = ['slot' => $r['meta']['slot'] ?? '']; } }
     return $l;
@@ -191,7 +192,7 @@ function family_goal(array $viewer): array {
 function slots_out(int $uid): array {
     $o = active_slots($uid); foreach ($o as $s => &$x) $x['drugs'] = array_map(fn($d) => ['id' => $d['id'] ?? '', 'from' => $d['from'] ?? ''], slot_drugs($uid, $s, '9999')); return $o;
 }
-const KV_OK = ['uebungen', 'tabletten', 'ziele', 'teilen', 'vorsorge', 'termine', 'notfall', 'haus', 'extras', 'bpplan', 'erinnern', 'hilfe', 'start'];
+const KV_OK = ['treffs', 'frei', 'uebungen', 'tabletten', 'ziele', 'teilen', 'vorsorge', 'termine', 'notfall', 'haus', 'extras', 'bpplan', 'erinnern', 'hilfe', 'start'];
 
 require __DIR__ . '/push.php';
 require __DIR__ . '/cron.php';
@@ -264,7 +265,7 @@ case 'POST password':
 
 case 'GET data':
     $m = need(); $id = (int)$m['id']; background();
-    $d = ['me' => $m, 'today' => today(), 'now' => now(), 'people' => [], 'family' => family_goal($m), 'push' => (int)q('SELECT COUNT(*) FROM subs WHERE uid = ?', [$id])->fetchColumn()];
+    $d = ['me' => $m, 'today' => today(), 'now' => now(), 'people' => [], 'family' => family_goal($m), 'wohnung' => (object)(json_decode(setting('wohnung') ?? '{}', true) ?: []), 'push' => (int)q('SELECT COUNT(*) FROM subs WHERE uid = ?', [$id])->fetchColumn()];
     foreach (accounts() as $a) {
         if (!is_parent($a)) { $d['child'] = ['id' => $a['id'], 'name' => $a['name']]; continue; }
         $o = (int)$a['id']; $own = $o === $id; $see = fn($x) => can_see($o, $m, $x);
@@ -303,7 +304,14 @@ case 'POST kv':
         if ($k === 'tabletten') push_to($id, ['title' => 'Deine Tablettenzeiten wurden angepasst', 'body' => $m['name'] . ' hat den Plan geändert. Schau bitte kurz, ob alles stimmt.', 'tag' => 'plan', 'url' => '/immerjung/#tabletten']);
     }
     if (strlen(json_encode($b['v'] ?? null)) > 40000) fail('Zu viel Text.');
+    if ($k === 'ziele') $b['v'] = array_merge(kv($id, 'ziele', []) ?: [], is_array($b['v'] ?? null) ? $b['v'] : []); // einzelne Ziele ändern, die übrigen bleiben
     kv_put($id, $k, $b['v'] ?? null); if ($k === 'tabletten' || $k === 'ziele') brick_day($id, today()); out(['ok' => true]);
+
+case 'POST wohnung': // gemeinsame Liste: 0 offen, 1 erledigt, 2 passt nicht, 3 Hilfe gewünscht
+    $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $v = (int)($b['v'] ?? 0); if (!preg_match('/^[a-z]{2,14}$/', $k) || $v < 0 || $v > 3) fail('Unbekannter Punkt.');
+    db()->beginTransaction(); $w = json_decode(setting('wohnung') ?? '{}', true) ?: []; $old = $w[$k] ?? 0; if ($v) $w[$k] = $v; else unset($w[$k]); if (count($w) > 60) fail('Zu viele Punkte.'); setting('wohnung', json_encode($w)); db()->commit();
+    if ($v === 3 && $old !== 3 && is_parent($m)) foreach (accounts() as $a) if (!is_parent($a)) push_to((int)$a['id'], ['title' => $m['name'] . ' wünscht sich Hilfe in der Wohnung', 'body' => str_of($b['t'] ?? '', 80), 'tag' => "wohnung-$k", 'url' => '/immerjung/#wohnung']);
+    out(['ok' => true]);
 
 case 'POST family_goal':
     need(); $b = body(); $km = (int)($b['km'] ?? 0); if ($km < 5 || $km > 2000) fail('Bitte 5 bis 2000 Kilometer.');

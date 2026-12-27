@@ -52,6 +52,7 @@ function run_due(): void {
         }
         if ($r['walk'] && $due('15:00', 2) && !has_e($u, 'walk', $day) && !has_e($u, 'act', $day) && steps_on($u, $day) < goals_of($u)['steps'] * 0.5 && once($u, "walk:$day")) push_to($u, ['title' => 'Lust auf eine kleine Runde?', 'body' => 'Schon zehn Minuten draußen tun gut.', 'tag' => 'walk', 'url' => '/immerjung/#bewegen']);
         if ($r['story'] && date('N') === '7' && $due('11:00') && once($u, "story:$day")) push_to($u, ['title' => 'Erzähl mal', 'body' => 'Eine neue Frage für dich ist da. Die Familie freut sich auf deine Geschichte.', 'tag' => 'story', 'url' => '/immerjung/#geschichten']);
+        if ($due('09:00')) foreach (kv($u, 'treffs', []) ?: [] as $x) if ((int)($x['tag'] ?? 0) === (int)date('N') && once($u, "treff:$day:" . ($x['id'] ?? ''))) push_to($u, ['title' => 'Heute: ' . str_of($x['name'] ?? '', 60), 'body' => ($x['time'] ?? '') !== '' ? "Um {$x['time']} Uhr. Viel Spaß!" : 'Viel Spaß!', 'tag' => 'treff', 'url' => '/immerjung/#treffen']);
         foreach (kv($u, 'termine', []) ?: [] as $x) {
             $d = (string)($x['date'] ?? ''); $w = trim(($x['time'] ?? '') !== '' ? "um {$x['time']} Uhr" : ''); $id = (string)($x['id'] ?? '') . $d;
             if ($d === date('Y-m-d', strtotime('+1 day')) && $due('17:00') && once($u, "ter:$id:1")) push_to($u, ['title' => "Morgen: {$x['title']}", 'body' => trim($w . '. ' . ($x['note'] ?? ''), '. ') ?: 'Dein Termin steht an.', 'tag' => 'termin', 'url' => '/immerjung/#vorsorge']);

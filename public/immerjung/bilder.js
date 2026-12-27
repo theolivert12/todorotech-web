@@ -1,6 +1,7 @@
 /* Zeichnungen (SVG), Diagramme und PDF für Immerjung */
 (() => {
   const P = {
+    ear: "M7 9a5 5 0 0 1 10 0c0 4-4 4.500-4 8a3 3 0 0 1-5.500 1.500M9.500 9.500a2.500 2.500 0 0 1 5 0c0 1.500-1.500 2-2 3", egg: "M12 3c3.500 0 6 5.500 6 10a6 6 0 0 1-12 0c0-4.500 2.500-10 6-10z", brain: "M9 18h6M10 21h4M8.500 15.500a6.500 6.500 0 1 1 7 0V18h-7z", cup: "M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 9.500h1.500a2.500 2.500 0 0 1 0 5H17M9 2.500v2.500M13 2.500v2.500", free: "M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8",
     trophy: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.500v2A3.500 3.500 0 0 0 8 11.500M16 6h3.500v2A3.500 3.500 0 0 1 16 11.500M12 14v4M8 20.500h8M9.500 18h5", sound: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11", mute: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5",
     lupe: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20.500 20.500M10.500 8v5M8 10.500h5",
     pill: "M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7zM8.5 8.500l7 7", bp: "M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11zM6.500 12H10l1.500-3 2 5 1.500-2h2.500",
@@ -121,8 +122,8 @@
   const face = (n) => { const m = { 5: "M14 27q8 11 16 0z", 4: "M14 27q8 8 16 0", 3: "M14 30h16", 2: "M14 32q8-7 16 0", 1: "M14 34q8-10 16 0" }[n], f = { 5: "#CFE6D6", 4: "#CFE6D6", 3: "#FBE3B0", 2: "#F9DB9C", 1: "#F3C3B2" }[n]; return `<svg width="48" height="48" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="${f}" stroke="#17251D" stroke-width="2"></circle><circle cx="15" cy="18" r="2.500" fill="#17251D"></circle><circle cx="29" cy="18" r="2.500" fill="#17251D"></circle><path d="${m}" fill="${n === 5 ? "#17251D" : "none"}" stroke="#17251D" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"></path></svg>`; };
 
   /* Balken: Schritte je Tag, eine oder zwei Personen */
-  function bars(days, series, label) {
-    const max = Math.max(1000, ...series.flatMap((s) => s.v)), n = days.length, w = 310 / n, bw = Math.min(19, (w - 8) / series.length);
+  function bars(days, series, label, min = 1000) {
+    const max = Math.max(min, ...series.flatMap((s) => s.v)), n = days.length, w = 310 / n, bw = Math.min(19, (w - 8) / series.length);
     return `<svg class="svgw" viewBox="0 0 310 160" role="img" aria-label="${label}"><path d="M0 128H310" stroke="#8FA596" stroke-width="2"></path>${days.map((d, i) => series.map((s, j) => { const h = Math.round((s.v[i] / max) * 112); return h ? `<rect x="${(i * w + w / 2 - (bw * series.length) / 2 + j * bw + 1).toFixed(1)}" y="${128 - h}" width="${(bw - 2).toFixed(1)}" height="${h}" rx="4" fill="${s.c}"></rect>` : ""; }).join("") + `<text x="${(i * w + w / 2).toFixed(1)}" y="152" text-anchor="middle" font-size="17" fill="#46574C">${d}</text>`).join("")}</svg>`;
   }
   /* Blutdruck: Tagesmittel als Balken von unterem zu oberem Wert */

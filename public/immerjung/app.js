@@ -156,7 +156,7 @@
     }
     const n = bpDay(), b = on("bp"); if (n) T.push({ g: "bp", i: "bp", t: "Blutdruck messen", s: b.length >= 2 ? `Zuletzt ${num(b[0].v1)} zu ${num(b[0].v2)}` : `${n > 0 ? `Messwoche, Tag ${n} von 7` : "Jeden Tag"}${b.length ? ", noch einmal messen" : ""}`, ok: b.length >= 2, h: "blutdruck" });
     const st = stepsOf(m), w = [...on("walk"), ...on("act")]; T.push({ g: "walk", i: "walk", t: "Spazieren gehen", s: st >= m.goals.steps ? `${num(st)} Schritte geschafft` : w.length ? `${num(w.reduce((a, e) => a + +e.v1, 0))} Minuten in Bewegung` : st ? `${num(st)} von ${num(m.goals.steps)} Schritten` : "Schon zehn Minuten tun gut", ok: st >= m.goals.steps || w.length > 0, h: "runde" });
-    const ex = new Set(on("ex").map((e) => e.meta?.ex)).size; T.push({ g: "move", i: "move", t: "Drei Übungen", s: ex >= 3 ? "Alle drei gemacht" : ex ? `${ex} von 3 gemacht` : "Etwa 5 Minuten, mit Stuhl", ok: ex >= 3, h: "bewegen" });
+    const ex = new Set(on("ex").map((e) => e.meta?.ex)).size; T.push({ g: "move", i: "move", t: "Drei Übungen", s: ex >= 3 ? "Alle drei gemacht" : ex ? `${ex} von 3 gemacht` : `Heute: ${IJ.tour().n}, etwa 3 Minuten`, ok: ex >= 3, h: "bewegen" });
     const c = on("call")[0]; T.push({ g: "call", i: "call", t: "Jemanden anrufen", s: c ? "Schön, dass ihr geredet habt" : CALLS[new Date().getDate() % CALLS.length], ok: !!c, a: 'data-a="call"' });
     return T;
   }

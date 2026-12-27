@@ -97,6 +97,7 @@ function values(D) {
 }
 /** ganzes Bild lesen: Ausschnitte suchen, dann rund um den Fund mehrfach nachlesen und abstimmen */
 function read(I, iw, ih, live) {
+  if (!live) { const r = read(I, iw, ih, true); if (r.v[0]) return r; } // erst wie bei der laufenden Kamera, dann gründlich suchen
   const z = Math.min(iw, ih), M = Math.max(iw, ih), cx = iw / 2, cy = ih / 2, look = (x, y, w, h) => { const D = digits(net(view(I, iw, ih, x, y, w, h))), R = values(D); return { x, y, w, h: h || w, D, R, q: R.reduce((a, r) => a + (r ? r.p : 0), 0) }; };
   let V = [], best = null; const tryv = (x, y, w) => { const r = look(x, y, w); if (!best || r.q > best.q) best = r; return r; };
   const plan = live ? [[cx, cy, z], [cx, cy, z * 0.72]] : [[cx, cy, z], [cx, cy, z * 0.7], [cx, cy, M]];

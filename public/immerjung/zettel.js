@@ -3,8 +3,10 @@
 (() => {
   /* Werte: Namen auf dem Zettel, Nachkommastellen, Einheiten als [Name, Faktor, Zusatz, kleinster, größter]. Gespeichert wird in der ersten Einheit. */
   const LAB = {
+    chol: { n: "Cholesterin gesamt", s: "Alle Blutfette mit Cholesterin zusammen", w: ["chol", "cholesterin", "gesamtcholesterin", "cholesterin-gesamt"], d: 0, u: [["mg/dl", 1, 0, 50, 800], ["mmol/l", 38.67, 0, 1.3, 21]] },
     ldl: { n: "LDL-Cholesterin", s: "Das „schlechte“ Cholesterin", w: ["ldl", "ldl-cholesterin", "ldl-chol"], d: 0, u: [["mg/dl", 1, 0, 15, 500], ["mmol/l", 38.67, 0, 0.4, 13]] },
     hdl: { n: "HDL-Cholesterin", s: "Das „gute“ Cholesterin", w: ["hdl", "hdl-cholesterin", "hdl-chol"], d: 0, u: [["mg/dl", 1, 0, 14, 200], ["mmol/l", 38.67, 0, 0.3, 5]] },
+    nhdl: { n: "Non-HDL-Cholesterin", s: "Alles Cholesterin außer dem „guten“", w: ["nhdl", "nonhdl-cholesterin", "non-hdl-cholesterin", "nonhdl", "non-hdl"], d: 0, u: [["mg/dl", 1, 0, 20, 700], ["mmol/l", 38.67, 0, 0.5, 18]] },
     tri: { n: "Triglyzeride", s: "Blutfette", w: ["tri", "trig", "triglyzeride", "triglyceride"], d: 0, u: [["mg/dl", 1, 0, 25, 3000], ["mmol/l", 88.57, 0, 0.2, 24]] },
     egfr: { n: "Nierenwert (eGFR, GFR)", s: "Wie gut die Nieren filtern", w: ["ckdepi", "egfr", "gfr", "egfr(ckd-epi)"], d: 0, u: [["ml/min", 1, 0, 3, 200]] },
     krea: { n: "Kreatinin", s: "Auch ein Nierenwert", w: ["krea", "kreatinin", "creatinin"], d: 2, u: [["mg/dl", 1, 0, 0.2, 14], ["µmol/l", 0.01131, 0, 18, 1300]] },
@@ -15,6 +17,8 @@
     gpt: { n: "Leberwert (GPT, ALAT)", s: "", w: ["gpt", "alat", "alat(gpt)", "alt"], d: 0, u: [["U/l", 1, 0, 3, 3000]] },
     hb: { n: "Hämoglobin", s: "Roter Blutfarbstoff", w: ["hämoglobin", "haemoglobin"], d: 1, u: [["g/dl", 1, 0, 4, 24], ["mmol/l", 1.611, 0, 2.5, 15]] },
     b12: { n: "Vitamin B12", s: "", w: ["b12", "vitb12", "vitamin-b12"], d: 0, u: [["pg/ml", 1, 0, 50, 2000], ["pmol/l", 1.355, 0, 37, 1476]] },
+    vitd: { n: "Vitamin D", s: "25-OH-Vitamin D", w: ["vitd", "25-oh", "vit-d", "vitamin-d"], d: 1, ganz: true, u: [["µg/l", 1, 0, 3, 200], ["nmol/l", 0.4, 0, 8, 500]] },
+    psa: { n: "PSA (Prostata)", s: "Nur für Männer", w: ["psa"], d: 2, u: [["ng/ml", 1, 0, 0.01, 100]], mann: true },
   };
   /* ---------- Bild ---------- */
   /** Schatten entfernen: Helligkeit durch das Papier dahinter teilen */
@@ -37,11 +41,18 @@
     let a = 0, b = 0, wt = P.map((p) => p[2]); for (let r = 0; r < 6; r++) { let S = 0, X = 0, Y = 0, XX = 0, XY = 0; P.forEach(([x, y], i) => { const c = wt[i]; S += c; X += c * x; Y += c * y; XX += c * x * x; XY += c * x * y; }); if (!S) return { a: 0, b: 0, P }; const D = S * XX - X * X; b = Math.abs(D) > 1e-6 * S * S ? (S * XY - X * Y) / D : 0; a = (Y - b * X) / S; wt = P.map((p) => p[2] / (1 + ((p[1] - a - b * p[0]) / 0.012) ** 2)); }
     return { a, b: b / s, P };
   }
-  /** Zeilen waagerecht ziehen */
+  /** Zeilen waagerecht ziehen und die Ziffern dabei wieder aufrichten; das Bild wird dafür seitlich breiter */
   function straight(g, w, h, { a, b }) {
-    const o = new Uint8Array(w * h).fill(255);
-    for (let y = 0; y < h; y++) { const m = a + b * y; for (let x = 0; x < w; x++) { const v = y + m * (x - w / 2), yi = Math.floor(v); if (yi < 0 || yi >= h - 1) continue; const t = v - yi, p = yi * w + x; o[y * w + x] = g[p] * (1 - t) + g[p + w] * t; } }
-    return o;
+    const off = (y) => a * (y - h / 2) + (b * (y * y - (h * h) / 4)) / 2, pad = Math.ceil(Math.max(Math.abs(off(0)), Math.abs(off(h - 1)), Math.abs(off(h / 4)))), W = w + 2 * pad, o = new Uint8Array(W * h).fill(255);
+    for (let y = 0; y < h; y++) { const m = a + b * y, d = off(y) + pad; for (let x = 0; x < W; x++) { const u = x - d, xi = Math.floor(u); if (xi < 0 || xi >= w - 1) continue; const v = y + m * (u - w / 2), yi = Math.floor(v); if (yi < 0 || yi >= h - 1) continue; const t = v - yi, s = u - xi, p = yi * w + xi; o[y * W + x] = (g[p] * (1 - s) + g[p + 1] * s) * (1 - t) + (g[p + w] * (1 - s) + g[p + w + 1] * s) * t; } }
+    return { g: o, w: W, h };
+  }
+  /** Im Zahlenausschnitt nur die Gruppe in der Mitte behalten, Striche und Nachbarn daneben löschen */
+  function mitte(c, H) {
+    const { g, w, h } = c, on = new Uint8Array(w); for (let x = 0; x < w; x++) { let n = 0; for (let y = 0; y < h; y++) if (g[y * w + x] < 175) n++; on[x] = n > H * 0.05 ? 1 : 0; }
+    const G = []; for (let x = 0, s = -1, e = -1; x <= w; x++) { if (x < w && on[x]) { if (s < 0) s = x; e = x; } else if (s >= 0 && (x === w || x - e > H * 0.42)) { G.push([s, e]); s = -1; } }
+    const k = G.filter((q) => q[1] - q[0] > H * 0.25).sort((p, q) => Math.abs((p[0] + p[1]) / 2 - w / 2) - Math.abs((q[0] + q[1]) / 2 - w / 2))[0]; if (!k) return c;
+    const o = g.slice(), z = Math.round(H * 0.15); for (let x = 0; x < w; x++) if (x < k[0] - z || x > k[1] + z) for (let y = 0; y < h; y++) o[y * w + x] = 255; return { g: o, w, h };
   }
   /** Ausschnitt vergrößern (für das zweite Lesen und für die Kontrolle am Bildschirm) */
   function crop(g, w, h, x0, y0, x1, y1, z) {
@@ -63,8 +74,9 @@
   /** Welcher Wert steht in dieser Zeile? Punktzahl, höher ist sicherer */
   function which(words) {
     const t = words.map((x) => norm(x)).filter(Boolean), all = t.join(" "); let best = null;
-    if (/urin|clearance|quotient|ratio|\/hdl|mchc?\b|non.?hdl|nhdl|vldl/.test(all)) return null;
-    for (const [k, l] of Object.entries(LAB)) for (const n of l.w) for (const x of [...t, ...t.map((y, i) => y + "-" + (t[i + 1] || ""))]) {
+    if (/urin|clearance|quotient|ratio|\/hdl|mchc?\b|vldl|kom\s?psa|frei/.test(all)) return null;
+    const muss = { hdl: /hdl/, ldl: /ldl/, vitd: /25.{0,2}oh|vit\w*[.\s-]*d(?![a-z])/, b12: /12/, hba1c: /a1/, psa: /psa/ }, nh = /non.?hdl|nhdl/.test(all), fett = /[hl]dl/.test(all);
+    for (const [k, l] of Object.entries(LAB)) if (k === "chol" ? !fett && !nh : k === "nhdl" ? nh : !(nh && (k === "hdl" || k === "ldl")) && (!muss[k] || muss[k].test(all))) for (const n of l.w) for (const x of [...t, ...t.map((y, i) => y + "-" + (t[i + 1] || ""))]) {
       const d = dist(x, n), ok = n.length <= 4 ? d === 0 : d <= Math.floor(n.length * 0.25); if (!ok) continue; let s = n.length - d * 1.5; if (k === "egfr") s = /ckd/.test(all) ? 20 : /bis1|mdrd|bis\b/.test(all) ? 4 : 10; if (!best || s > best.s) best = { k, s };
     }
     return best;
@@ -72,9 +84,9 @@
   const NUM = /^[<>]?\d{1,5}(?:[.,]\d{1,3})?[*+\-!hl]?$/i, clean = (s) => s.replace(/[|_„“"'‚\\/()\[\]{}!]/g, "").replace(/^[-—–.,:;]+|[-—–.,:;*+]+$/g, "").replace(/(?<=\d)[oO]|[oO](?=\d)/g, "0");
   /** Zahl deuten: fehlt das Komma, wird es nur gesetzt, wenn genau eine Stelle passt */
   function value(k, s, unit = "") {
-    s = clean(s); const m = s.match(/\d{1,5}(?:[.,]\d{1,3})?/); if (!m) return null; const raw = m[0].replace(",", "."), l = LAB[k], us = /pmol/i.test(unit) ? "pmol/l" : /mmol\/?m[o0]l/i.test(unit) ? "mmol/mol" : /[µuyp]m[o0]l/i.test(unit) ? "µmol/l" : /mm[o0]/i.test(unit) ? "mmol/l" : "", U = l.u.find((u) => u[0] === us) || l.u[0];
+    s = clean(s); const m = s.match(/\d{1,5}(?:[.,]\d{1,3})?/); if (!m) return null; const raw = m[0].replace(",", "."), l = LAB[k], us = /pmol/i.test(unit) ? "pmol/l" : /nm[o0]l/i.test(unit) ? "nmol/l" : /mmol\/?m[o0]l/i.test(unit) ? "mmol/mol" : /[µuyp]m[o0]l/i.test(unit) ? "µmol/l" : /mm[o0]/i.test(unit) ? "mmol/l" : "", U = l.u.find((u) => u[0] === us) || l.u[0];
     const fit = (v, u) => v >= u[3] && v <= u[4]; const v = +raw;
-    if (raw.includes(".") ? fit(v, U) : fit(v, U) && !(l.d && u0(raw) && U === l.u[0])) return { v, u: U[0], ok: true };
+    if (raw.includes(".") ? fit(v, U) : fit(v, U) && !(l.d && !l.ganz && u0(raw) && U === l.u[0])) return { v, u: U[0], ok: true };
     if (!raw.includes(".") && l.d && U === l.u[0]) { const c = [1, 2].map((d) => v / 10 ** d).filter((x, i) => fit(x, U) && raw.length > i + 1); const w = c.find((x) => Math.abs(x * 10 ** l.d - v) < 1e-9) ?? c[0]; if (w) return { v: w, u: U[0], ok: false }; }
     const o = l.u.find((u) => u !== U && fit(v, u)); if (o) return { v, u: o[0], ok: false };
     return fit(v, U) ? { v, u: U[0], ok: false } : null;
@@ -93,11 +105,11 @@
   }
   /** Kern: bekommt Graubild und eine Lesefunktion ocr(bild, zahlen) -> [{t,x0,y0,x1,y1,c}] */
   async function read(g0, w, h, ocr, say = () => {}) {
-    say("Das Foto wird aufbereitet …"); let f = flat(g0, w, h); f = straight(f, w, h, slope(f, w, h)); say("Der Text wird gelesen …");
+    say("Das Foto wird aufbereitet …"); let f = flat(g0, w, h); { const q = straight(f, w, h, slope(f, w, h)); f = q.g; w = q.w; } say("Der Text wird gelesen …");
     let q0 = lines(await ocr({ g: f, w, h }, false)), H = q0.H; const L1 = q0.L; f = rules(f, w, h, H);
     { const z = Math.max(1, Math.min(1.7, 30 / H)), W = await ocr(z > 1.05 ? crop(f, w, h, 0, 0, w, h, z) : { g: f, w, h }, false); if (z > 1.05) W.forEach((x) => { x.x0 /= z; x.x1 /= z; x.y0 /= z; x.y1 /= z; }); q0 = lines(W); }
     const L = q0.L, F = {}; H = q0.H;
-    for (const l of L) { const i = l.words.findIndex((x) => /\d/.test(x.t) && NUM.test(clean(x.t)) && !/b.?12|a1c/i.test(x.t)), left = l.words.slice(0, Math.max(3, i < 0 ? 6 : i)).map((x) => x.t), m = which(left); if (!m) continue; if (!F[m.k] || F[m.k].s < m.s) F[m.k] = { s: m.s, l }; }
+    for (const l of L) { const i = l.words.findIndex((x) => /\d/.test(x.t) && NUM.test(clean(x.t)) && !/b.?12|a1c|25.?oh/i.test(x.t)), left = l.words.slice(0, Math.max(3, i < 0 ? 6 : i)).map((x) => x.t), m = which(left); if (!m) continue; if (!F[m.k] || F[m.k].s < m.s) F[m.k] = { s: m.s, l }; }
     const top = Math.min(h, ...Object.values(F).map((x) => x.l.c)), D = [...dates(L), ...dates(L1)].filter((d) => d.y < top + H * 6);
     // Spalte der Werte: rechteste Zahl jeder Tabellenzeile, robuste Gerade
     const cand = []; for (const l of L) { const n = l.words.filter((x) => NUM.test(clean(x.t)) && x.x0 > w * 0.3), t = l.words.map((x) => x.t).join(" "); if (l.words.length < 3 || !RANGE.test(t)) continue; const e = n[n.length - 1]; if (e) cand.push([l.c, (e.x0 + e.x1) / 2]); }
@@ -111,7 +123,7 @@
       say(`Werte werden geprüft: ${++i} von ${K.length}`); const l = F[k].l, x = at(l.c), nums = l.words.filter((z) => NUM.test(clean(z.t)) && z.x0 > w * 0.25), text = l.words.map((z) => z.t).join(" "), name = l.words.slice(0, 5).map((z) => z.t).join(" ").replace(/b\s?12/i, "");
       const pickN = x === null ? nums[nums.length - 1] : nums.filter((z) => Math.abs((z.x0 + z.x1) / 2 - x) < w * 0.05).sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - x) - Math.abs((b.x0 + b.x1) / 2 - x))[0], cx = pickN ? (pickN.x0 + pickN.x1) / 2 : x; if (cx === null || cx === undefined) continue;
       const cy = pickN ? (pickN.y0 + pickN.y1) / 2 : l.c, first = pickN ? value(k, pickN.t, text) : null, reads = [];
-      for (const [pad, z] of [[1, 3], [0.85, 4]]) { const c = crop(f, w, h, cx - H * 3.2, cy - H * pad, cx + H * 2.8, cy + H * pad, z * (20 / Math.max(12, H)) * 0.9); const r = (await ocr(c, true)).map((z) => z.t).join(" ").match(/\d{1,5}(?:[.,]\d{1,3})?/g); const v = r && value(k, r.sort((a, b) => b.length - a.length)[0], text); if (v) reads.push(v); }
+      for (const [pad, z] of [[1, 3], [0.85, 4]]) { const c = crop(f, w, h, cx - H * 3, cy - H * pad, cx + H * 3, cy + H * pad, z * (20 / Math.max(12, H)) * 0.9); const r = (await ocr(mitte(c, H * z * (20 / Math.max(12, H)) * 0.9), true)).map((z) => z.t).join(" ").match(/\d{1,5}(?:[.,]\d{1,3})?/g); const v = r && value(k, r.sort((a, b) => b.length - a.length)[0], text); if (v) reads.push(v); }
       const all = [first, ...reads].filter(Boolean); if (!all.length) continue; const n = {}; all.forEach((v) => { const s = v.v + v.u; (n[s] ||= { ...v, c: 0, ok: false }).c += v.ok ? 1.5 : 1; n[s].ok ||= v.ok; }); const b = Object.values(n).sort((a, c) => c.c - a.c)[0];
       const x0 = Math.min(...l.words.slice(0, 2).map((z) => z.x0)); out.push({ k, v: b.v, u: b.u, r: range(k, l.words.filter((z) => z.x1 < cx - H).map((z) => z.t).join(" ").slice(name.length > 3 ? 4 : 0), b.u), sicher: b.ok && b.c >= 3 && Object.keys(n).length === 1, box: [Math.max(0, x0 - H * 0.5), l.c - H * 1.05, Math.max(0, x0 - H * 0.5) + H * 11, l.c + H * 1.05], zahl: [cx - H * 3, cy - H * 1.05, cx + H * 3, cy + H * 1.05] });
     }

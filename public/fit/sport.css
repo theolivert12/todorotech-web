@@ -76,6 +76,7 @@ h1 { font-size: 1.95rem; } h2 { font-size: 1.45rem; } h3 { font-size: 1.2rem; }
 .camwrap { border-radius: 18px; max-height: 50dvh; }
 .camnum { left: 0; right: 0; top: 6px; text-align: center; font-size: clamp(7rem, 40vw, 11rem); line-height: .95; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.75), 0 0 3px rgba(0,0,0,.6); pointer-events: none; }
 .camfb, [data-theme="light"] .camfb { background: rgba(9,11,14,.86); color: #fff; } .camflip, [data-theme="light"] .camflip { background: rgba(9,11,14,.78); color: #fff; display: grid; place-items: center; }
+.camnum.time { font-size: clamp(4.5rem, 24vw, 7rem); } .ch-go { grid-column: 1 / -1; } .ch .chips { padding: 2px 0 6px; } .ch .chip { min-height: 44px; }
 .ct-lbl { font-size: .88rem; color: var(--muted); text-align: center; } .ct-lbl:empty { display: none; }
 @media (max-height: 760px) { .counter .big { min-height: 150px; } .counter .num { font-size: clamp(6.5rem, 26dvh, 11rem); } .counter .btn { min-height: 52px; } }
 .counter > .big { overflow: hidden; align-content: center; } .counter .num.long { font-size: clamp(5rem, min(33vw, 24dvh), 9.5rem); }

@@ -523,7 +523,12 @@ function origin_ok(string $origin): bool { global $CFG; $u = parse_url($CFG['bas
 
 /* ---------------- Wettbewerbe (gemeinsam für alle Konten, in accounts.sqlite) ----------------
    Gezählt wird aus den eigenen Einträgen jeder Person – sichtbar ist nur der Tageswert der gewählten Kennzahl, und nur für Teilnehmende. */
-const EV_METRICS = ['pushups' => ['Liegestütze', ''], 'steps' => ['Schritte', ''], 'runkm' => ['Lauf-Kilometer', 'km'], 'activemin' => ['Aktive Minuten', 'min']];
+const EV_METRICS = ['pushups' => ['Liegestütze', ''], 'steps' => ['Schritte', ''], 'runkm' => ['Lauf-Kilometer', 'km'], 'activemin' => ['Aktive Minuten', 'min'],
+    'plank' => ['Plank: längste Zeit', ''], 'back' => ['Superman und Schulterbrücke', '']];
+function ev_num(string $metric, float $v): string {
+    if ($metric === 'plank') return sprintf('%d:%02d min', intdiv((int)round($v), 60), (int)round($v) % 60);
+    $unit = EV_METRICS[$metric][1]; return number_format($v, $metric === 'runkm' ? 1 : 0, ',', '.') . ($unit ? " $unit" : '');
+}
 function edb(): PDO {
     static $ok = false; $a = adb();
     if (!$ok) { $a->exec("CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, metric TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sum', start TEXT NOT NULL, end TEXT NOT NULL, goal REAL, created_by INTEGER NOT NULL, created TEXT NOT NULL);
@@ -551,6 +556,9 @@ function ev_daily(int $u, string $metric, string $from, string $to): array {
         $sql = match ($metric) {
             // Liegestütze: alles, was mit Kamera- oder Sensor-Zähler aufgenommen wurde (auch Tippen/+1 dort) – nur reine Handeingaben zählen nicht
             'pushups' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='pushups' AND source IN ('camera','sensor','counter') AND v1 > 0 AND v1 <= 500 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            // Plank: längste Zeit am Stück je Tag, gemessen mit Kamera oder Bewegungssensor
+            'plank' => "SELECT substr(ts,1,10) d, MAX(v1) v FROM entries WHERE type='hold' AND json_extract(meta,'$.ex')='plank' AND source IN ('camera','sensor') AND v1 > 0 AND v1 <= 7200 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
+            'back' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='strength' AND json_extract(meta,'$.ex') IN ('superman','bridge') AND source='camera' AND v1 > 0 AND v1 <= 500 AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'steps' => "SELECT substr(ts,1,10) d, MAX(v1) v FROM entries WHERE type='steps' AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             'runkm' => "SELECT substr(ts,1,10) d, SUM(v1) v FROM entries WHERE type='activity' AND json_extract(meta,'$.sport') IN ('Run','TrailRun','VirtualRun','Laufen') AND substr(ts,1,10) BETWEEN ? AND ? GROUP BY d",
             // aktive Minuten: max(Workouts, Trainingsminuten von Uhr/Handy) + Mobilität
@@ -673,7 +681,7 @@ function event_messages(): array {
     foreach ($q->fetchAll() as $ev) {
         $board = ev_board($ev); if (count($board) < 2) continue;
         $me = current(array_filter($board, fn($r) => $r['me'])); if (!$me) continue;
-        $unit = EV_METRICS[$ev['metric']][1]; $u = fn($v) => number_format($v, $ev['metric'] === 'runkm' ? 1 : 0, ',', '.') . ($unit ? " $unit" : '');
+        $u = fn($v) => ev_num($ev['metric'], (float)$v);
         $state = ev_state($ev);
         if ($state === 'done' || (date('Y-m-d') === $ev['end'] && (int)date('G') >= 23)) {
             if (setting("ev_done_{$ev['id']}")) continue; setting("ev_done_{$ev['id']}", now());
@@ -995,6 +1003,7 @@ function ext_route(string $r): void {
         $metric = (string)($b['metric'] ?? ''); $mode = ($b['mode'] ?? 'sum') === 'day' ? 'day' : 'sum';
         $start = (string)($b['start'] ?? ''); $end = (string)($b['end'] ?? '');
         if ($title === '') fail('Bitte einen Namen eingeben.');
+        if ($metric === 'plank') $mode = 'day'; // Summen aus Bestzeiten wären sinnlos
         if (!isset(EV_METRICS[$metric])) fail('Unbekannte Kennzahl.');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) || $end < $start) fail('Bitte gültige Daten wählen (Ende nach Start).');
         if ($end < date('Y-m-d')) fail('Das Enddatum liegt in der Vergangenheit.');
@@ -1005,7 +1014,7 @@ function ext_route(string $r): void {
         $id = (int)edb()->lastInsertId();
         edb()->prepare('INSERT OR IGNORE INTO event_members(event_id, uid, joined) VALUES(?,?,?)')->execute([$id, uid(), now()]);
         $me = account()['name'] ?? 'Jemand';
-        if (!empty($b['notify'])) push_others(['title' => "$me fordert dich heraus", 'body' => "„{$title}“ – " . EV_METRICS[$metric][0] . ($mode === 'day' ? ' (bester Tag)' : '') . ' bis ' . date('d.m.', strtotime($end)) . '. Machst du mit?', 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id", 'kind' => 'ev-invite']);
+        if (!empty($b['notify'])) push_others(['title' => "$me fordert dich heraus", 'body' => "„{$title}“ – " . EV_METRICS[$metric][0] . ($mode === 'day' && $metric !== 'plank' ? ' (bester Tag)' : '') . ' bis ' . date('d.m.', strtotime($end)) . '. Machst du mit?', 'url' => "/fit/#wettbewerbe/$id", 'tag' => "ev-$id", 'kind' => 'ev-invite']);
         out(['ok' => true, 'id' => $id]);
 
     case 'POST event_join':

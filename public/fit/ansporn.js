@@ -114,7 +114,7 @@
 
   /* ---------- Rekord in Reichweite (Zähler ruft das bei jeder Wiederholung auf) ---------- */
   F.recordHint = (key, count) => {
-    const grp = ["pushups"].includes(key) ? "pushups" : ["squats", "lunges"].includes(key) ? "lower" : ["dips", "pullups"].includes(key) ? "upper" : ["situps"].includes(key) ? "core" : "all";
+    const grp = ["pushups"].includes(key) ? "pushups" : ["squats", "lunges"].includes(key) ? "lower" : ["dips", "pullups"].includes(key) ? "upper" : ["situps", "plank", "superman", "bridge", "legraise"].includes(key) ? "core" : "all";
     if (!count || F.injuryBlock?.(grp) || (key === "pushups" && F.injuryBlock?.("upper"))) return null;
     const best = Math.max(0, ...E().filter((e) => ["pushups", "strength"].includes(e.type) && exKey(e) === key && (e.v1 || 0) <= 500).map((e) => e.v1 || 0)); if (best < 8) return null;
     const d = best - count; return d > 3 ? null : d > 0 ? { t: `Noch ${d} bis zu deinem Rekord (${best})`, say: d === 3 ? "Noch drei bis zum Rekord" : "" } : d === 0 ? { t: `Rekord eingestellt: ${best}`, say: "" } : { t: `Neuer Rekord: ${count}`, say: d === -1 ? "Neuer Rekord" : "", hi: true };

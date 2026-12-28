@@ -476,6 +476,10 @@
     const suppDays = new Set(E().filter((e) => e.type === "supp" && In(e)).map((e) => dayKey(e.ts))).size;
     const moods = E().filter((e) => e.type === "mood" && In(e) && !e.meta?.breath).length;
     const sets = E().filter((e) => e.type === "strength" && In(e)).length;
+    // Rumpf: Rückenübungen aus dem Kamera-Zähler; Plank gegen die eigene Bestzeit vor diesem Monat (mindestens 1 Minute)
+    const back = E().filter((e) => e.type === "strength" && e.source === "camera" && ["superman", "bridge"].includes(e.meta?.ex) && In(e)).reduce((s, e) => s + (e.v1 || 0) * (e.v3 || 1), 0);
+    const planks = E().filter((e) => e.type === "hold" && e.source !== "manual" && F.exKey(e) === "plank"), best = (L) => Math.max(0, ...L.map((e) => e.v1 || 0));
+    const plankTo = Math.max(60, best(planks.filter((e) => dayKey(e.ts) < from)) + 5);
     const r = (v, s) => Math.max(s, Math.round(v / s) * s);
     return [
       ["pulse", "Liegestütze", push, r(g.pushups * dim * 0.9, 100), ""],
@@ -484,6 +488,8 @@
       ["dumbbell", "Kraftsätze", sets, 120, ""],
       ["pill", "Supplement-Tage", suppDays, dim - 2, ""],
       ["smile", "Check-ins", moods, 20, ""],
+      ["dumbbell", "Starker Rücken", back, 500, "", ["superman", "bridge"]],
+      ["timer", "Plank-Duell gegen dich selbst", best(planks.filter(In)), plankTo, " s", ["plank"]],
     ];
   }
   F.hook("heute-mid", async (el) => {
@@ -514,15 +520,17 @@
     const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
     const all = await Promise.all(months.map((x) => challenges(x)));
     const xd = xpByDay(), last30 = [...Array(30)].map((_, i) => { const d = addDays(today(), -29 + i); return [tsNum(d), Math.round(xd.get(d) || 0)]; });
-    const st = F.streak?.() || { current: 0, best: 0 };
+    const st = F.streak?.() || { current: 0, best: 0 }, hurt = F.injuryBlock?.("core");
     root.innerHTML = `<section class="card lvl"><div class="lvl-row"><div class="lvl-badge big">${lv.n}</div><div style="flex:1;min-width:0"><span class="l">${lv.name}</span><b style="font-family:var(--display);font-size:1.4rem">${fmt(xp)} XP gesamt</b>
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">noch ${fmt(lv.need - lv.cur)} XP bis Level ${lv.n + 1}</span></div></div>
         ${chart([{ name: "XP pro Tag", color: "#FBBF24", bars: true, zero: true, pts: last30 }])}
         <p class="small muted" style="margin:0">XP gibt es für alles: ½ pro Liegestütz, 5 pro Kraftsatz, 10 pro Laufkilometer, 5 pro Messung/Supplement-Gruppe, 10 pro Check-in, 15 pro Atemübung, 50 pro Überraschungsaufgabe.</p></section>
-      <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
+      <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u, cams]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u === " km" ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div>${!cams ? "" : hurt ? `<span class="small muted ch-go">Pausiert: ${esc(hurt.label)}</span>` : `<span class="chips ch-go">${cams.map((k) => `<button class="chip" data-chcam="${k}">${esc(F.EX[k].name)} starten</button>`).join("")}</span>`}</div>`).join("")}
+        <p class="small muted" style="margin:10px 0 0">Starker Rücken: Superman und Schulterbrücke mit der Kamera, zusammen 500 im Monat. Beides geht auch gegen andere: <a href="#wettbewerbe">Wettbewerbe</a>.</p></section>
       <section class="card"><h2>Abzeichen</h2><div class="badges">${months.map((x, i) => { const done = all[i].filter(([, , v, t]) => v >= t); return done.map(([ic, n]) => `<span class="badge on">${F.ic(ic, "inl")} ${n} · ${new Date(x + "-15").toLocaleDateString("de-DE", { month: "short", year: "2-digit" })}</span>`).join(""); }).join("") || `<span class="small muted">Schließe eine Monats-Challenge ab, um dein erstes Abzeichen zu bekommen.</span>`}
         ${st.best >= 7 ? `<span class="badge on">${F.ic("flame", "inl")} ${st.best}-Tage-Serie</span>` : ""}${lv.n >= 5 ? `<span class="badge on">${F.ic("star", "inl")} Level 5</span>` : ""}${lv.n >= 10 ? `<span class="badge on">🌟 Level 10</span>` : ""}</div></section>
       <a class="card wrappedlink" href="#rueckblick"><b>${F.ic("calendar", "inl")} Dein Jahresrückblick ${F.reviewYear?.() || ""}</b><span class="s">Kilometer, Liegestütze, Bestleistungen und mehr →</span></a>`;
+    $$("[data-chcam]", root).forEach((b) => b.onclick = () => F.openCam(b.dataset.chcam));
   } };
 
   /* =====================================================================

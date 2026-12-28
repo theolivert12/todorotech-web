@@ -331,7 +331,7 @@
       ${plans.length ? "" : `<div class="empty">Noch kein Plan. Ein Plan gibt dir für jede Einheit konkrete Sätze vor und steigert sie automatisch, sobald du sie schaffst.</div>`}
       <form id="planForm" hidden>
         <div class="seg" id="pk"><button type="button" data-k="ex" class="on">Übung</button><button type="button" data-k="run">Laufumfang</button></div>
-        <div data-pk="ex"><label>Übung<select name="ex">${Object.entries(EX).filter(([, x]) => !x.test).map(([k, x]) => `<option value="${k}">${esc(x.name)}</option>`).join("")}</select></label>
+        <div data-pk="ex"><label>Übung<select name="ex">${Object.entries(EX).filter(([, x]) => !x.test && x.modes.length).map(([k, x]) => `<option value="${k}">${esc(x.name)}</option>`).join("")}</select></label>
           <div class="row"><label>Aktuell am Stück<input name="level" type="number" inputmode="numeric" min="1"></label><label>Ziel am Stück<input name="goal" type="number" inputmode="numeric" min="2"></label></div>
           <div class="seg" id="pdays">${DAYS.map((d, i) => `<button type="button" data-d="${i + 1}" class="${[1, 3, 5].includes(i + 1) ? "on" : ""}">${d}</button>`).join("")}</div></div>
         <div data-pk="run" hidden><div class="row"><label>Aktuell km/Woche<input name="base" type="number" inputmode="decimal" value="${Math.round(runWeeks(5).slice(0, 4).reduce((a, [, v]) => a + v, 0) / 4)}"></label><label>Ziel km/Woche<input name="rgoal" type="number" inputmode="decimal"></label></div>

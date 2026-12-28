@@ -570,6 +570,14 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Kumpels:** Tabellen `crew` und `cheers` in der Konten-Datenbank, beides freiwillig je Person. Teamziel zeigt nur das bewegte Gesamtgewicht, Anfeuern nur Art und Tatsache des heutigen Trainings. Routen `crew`, `crew_set`, `crew_cheer`, `crew_invite`, Push über `crew_messages()` im Cron (Rubrik „Kumpels“).
 - **Rekord in Reichweite:** `F.recordHint(key, count)` ab 3 Wiederholungen vor dem Rekord, in allen Zählern.
 
+### 12.χ Rumpf und Rücken mit Kamera
+- **Übungen:** Plank (`hold`, Sekunden), Superman, Schulterbrücke (`bridge`) und Beinheben (`legraise`) stehen in `CAM` (`pose.js`) mit `lie: true`. Die drei letzten gibt es nur mit Kamera, deshalb `modes: []` in `EX` (`app.js`). Das Handy lehnt seitlich am Boden, 2–3 m entfernt.
+- **Erkennung:** `holdTracker` misst den Abstand der Hüfte von der Linie Schulter–Knöchel. Die Zeit startet erst in der Plank, warnt nach 0,4 s und stoppt nach 1,5 s falscher Haltung (gewertet bis zum Beginn des Fehlers), unter 5 s wird nichts gespeichert. `liftTracker` vergleicht mit der eigenen Ruhelage; beim Superman müssen Arme und Beine hoch.
+- **Handy quer:** Die App bleibt hochkant. Bei Übungen im Liegen dreht `pose.js` das Bild auf Android nach der Schwerkraft (`onTilt`), bevor es erkannt wird.
+- **Allein:** Monats-Challenges „Starker Rücken“ (Superman + Schulterbrücke, 500) und „Plank-Duell gegen dich selbst“ (Bestzeit vor dem Monat + 5 s, mindestens 60 s) in `challenges()`.
+- **Wettbewerb:** Kennzahlen `plank` (längste Zeit am Stück, Kamera oder Sensor, immer Wertung `day`) und `back` (Superman + Schulterbrücke, nur Kamera, Ziel in `events.goal`).
+- **Test:** `node tools/tests/fit/rumpf.js` prüft die Zählung mit einem gerechneten Körper.
+
 ## 13. Immerjung (todorotech.de/immerjung)
 Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (eigene Datenbank, eigene Konten, eigene Sitzung).
 - **Dateien:** `public/immerjung/` – `app.js` (Daten, Speichern, Navigation, Heute), `seiten.js` (Seiten der Eltern), `kind.js` (Ansicht des Kindes), `bilder.js` (Zeichnungen, Diagramme, PDF), `api/` (PHP + SQLite). Daten liegen in `immerjung-data` neben `httpdocs`, für Tests per `IJ_DATA_DIR` umstellbar.

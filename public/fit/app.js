@@ -376,7 +376,7 @@
       <section class="sgrp"><div class="sgrp-h"><h2>Training</h2></div><div class="sgrp-b">
       ${card("train", "push", "Zähler", "Handy zählt mit: Kamera oder Sensor", `
         <div data-hook="erf-cam"></div>
-        <h4 class="exh">Mit Bewegungssensor</h4><div class="exgrid">${Object.entries(EX).map(([k, x]) => `<button class="exbtn" data-ex="${k}"><b>${esc(x.name)}</b><span>${x.modes.map((m) => MODE_LABEL[m]).join(" · ")}</span></button>`).join("")}</div>
+        <h4 class="exh">Mit Bewegungssensor</h4><div class="exgrid">${Object.entries(EX).filter(([, x]) => x.modes.length).map(([k, x]) => `<button class="exbtn" data-ex="${k}"><b>${esc(x.name)}</b><span>${x.modes.map((m) => MODE_LABEL[m]).join(" · ")}</span></button>`).join("")}</div>
         <p class="hint"><b>Automatik:</b> Ansage jeder Wiederholung, Satz endet nach 9 s ohne Bewegung von selbst, danach läuft der Pausentimer und der nächste Satz startet automatisch.</p>`)}
       <div data-hook="erf-kraft"></div>
       ${card("push", "push", "Liegestütze nachtragen", "von Hand", `
@@ -452,6 +452,10 @@
     jacks:    { name: "Hampelmänner", modes: ["peak", "tap"], peak: 1.9, minGap: 380, place: { peak: "Handy in die Hosentasche oder fest in die Hand." } },
     rope:     { name: "Seilspringen", modes: ["peak", "tap"], peak: 1.7, minGap: 220, place: { peak: "Handy in eine eng anliegende Tasche." } },
     kbswing:  { name: "Kettlebell-Swings", modes: ["angle", "tap"], deep: 45, top: 20, place: { angle: "Handy in die vordere Hosentasche (Hüftbeugung wird gemessen)." } },
+    // nur mit Kamera (pose.js), deshalb ohne Sensor-Verfahren
+    superman: { name: "Superman", modes: [], place: {} },
+    bridge:   { name: "Schulterbrücke", modes: [], place: {} },
+    legraise: { name: "Beinheben", modes: [], place: {} },
     plank:    { name: "Plank", modes: ["hold"], hold: true, place: { hold: "Handy flach auf den unteren Rücken legen: Timer stoppt automatisch, wenn die Hüfte absackt oder du ablegst." } },
     sideplank:{ name: "Seitstütz", modes: ["hold"], hold: true, place: { hold: "Handy auf die Hüfte legen: stoppt automatisch beim Absacken." } },
     wallsit:  { name: "Wandsitz", modes: ["hold"], hold: true, place: { hold: "Handy in die vordere Hosentasche: stoppt automatisch beim Aufstehen." } },
@@ -477,7 +481,7 @@
   // Rest: Richtwerte aus den Anteilen der Körperteile (de Leva 1996), z. B. Kniebeuge = Körper ohne Unterschenkel/Füße und halbe Oberschenkel.
   // Sprung- und Schwungübungen (Hampelmann, Seil, Kettlebell) haben bewusst keinen Anteil: dort wird nichts weggedrückt.
   const BW = { pushups: 0.72, pushup_w: 0.72, squats: 0.75, lunges: 0.75, lunge: 0.75, bulgarian: 0.75, step_up: 0.75, burpees: 0.75, dips: 0.95, pullups: 0.95, pullup: 0.95, chinup: 0.95, muscle_up: 0.95,
-    situps: 0.3, crunch: 0.2, hyper: 0.5, nordic: 0.6, glute_bridge: 0.5, hanging_raise: 0.35, ab_wheel: 0.5 };
+    situps: 0.3, bridge: 0.5, legraise: 0.3, crunch: 0.2, hyper: 0.5, nordic: 0.6, glute_bridge: 0.5, hanging_raise: 0.35, ab_wheel: 0.5 };
   let bwRef = null, bwL = [];
   // Körpergewicht zum Zeitpunkt des Satzes: letzter Wert davor, sonst der erste danach
   function bodyKg(ts) {
@@ -513,7 +517,7 @@
     return `${reps ? `<b>≈ ${kgT(r * reps)}</b> bewegt · ` : ""}${fmt(Math.round(r))} kg pro Wdh.`;
   };
   const MODE_LABEL = { tap: "Tippen", accel: "Bewegung", angle: "Winkel", peak: "Sprünge", hold: "Zeit", jump: "Flugzeit" };
-  const exKey = (e) => e.meta?.ex || (e.type === "pushups" ? "pushups" : Object.keys(EX).find((k) => EX[k].name.toLowerCase().startsWith(String(e.note || "").toLowerCase().split(" ")[0])) || null);
+  const exKey = (e) => e.meta?.ex || (e.type === "pushups" ? "pushups" : Object.keys(EX).find((k) => EX[k].modes.length && EX[k].name.toLowerCase().startsWith(String(e.note || "").toLowerCase().split(" ")[0])) || null);
   const prefs = () => JSON.parse(localStorage.getItem("fitPrefs") || '{"voice":true,"autoEnd":true,"rest":90}');
   const savePrefs = (p) => localStorage.setItem("fitPrefs", JSON.stringify(p));
 
@@ -552,7 +556,8 @@
 
   function openTrainer(key, mode, opts = {}) {
     unlockAudio();
-    const ex = EX[key]; mode = mode || opts.mode || ex.modes[0];
+    const ex = EX[key]; if (!ex.modes.length) return window.FIT.openCam(key);
+    mode = mode || opts.mode || ex.modes[0];
     const plan = opts.targets ? { targets: opts.targets, idx: 0, onDone: opts.onDone, label: opts.label } : null;
     const P = prefs();
     const sensKey = `fitSens:${key}:${mode}`;
@@ -566,7 +571,7 @@
     let stopPrep = null;
     el.innerHTML = `
       <div class="ct-top"><div class="card-head"><h2>${esc(ex.name)}</h2><button class="x" data-close aria-label="Schließen">✕</button></div>
-        <div class="seg modes" data-modes>${window.FIT.camFor?.(key) ? `<button data-cam>Kamera</button>` : ""}${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${MODE_LABEL[m]}</button>`).join("")}</div>
+        <div class="seg modes" data-modes>${window.FIT.camFor?.(key) ? `<button data-cam>Kamera</button>` : ""}${ex.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${m === "hold" && window.FIT.camFor?.(key) ? "Bewegung" : MODE_LABEL[m]}</button>`).join("")}</div>
         <p class="small muted">${esc(ex.place[mode] || "Bei jeder Wiederholung auf die große Fläche tippen.")}</p>
       </div>
       <div class="big" data-area><div><div class="num" data-num>${ex.hold ? "0:00" : ex.test ? "–" : "0"}</div><div class="ct-sub" data-sub></div><div class="ct-kg" data-kgl></div><div class="ct-rec" data-rec aria-live="polite"></div><div class="ct-sets" data-sets></div></div></div>
@@ -581,7 +586,7 @@
         ${mode !== "tap" ? `<button class="btn block" data-go>${goLabel()}</button>` : ""}
         <div class="btns">${isRep ? `<button class="btn ghost" data-minus>−1</button><button class="btn ghost" data-plus>+1</button>` : ""}<button class="btn" style="flex:1" data-save>${ex.test ? "Besten Wert speichern" : "Satz speichern"}</button></div>
       </div>`;
-    { const p = prefs(); if (window.FIT.camFor?.(key)) { p.cmode = mode; savePrefs(p); } }
+    { const p = prefs(); if (window.FIT.camFor?.(key) && !ex.hold) { p.cmode = mode; savePrefs(p); } }
     document.body.appendChild(el);
     keepAwake(true);
     const num = $("[data-num]", el), sub = $("[data-sub]", el), setsEl = $("[data-sets]", el), meter = () => $("[data-meter]", el);
@@ -751,7 +756,7 @@
       countdown(() => { startSensors(); if (mode === "jump") { num.textContent = "Spring!"; say("Springen"); } });
     });
     $("[data-prep]", el).onclick = (e) => { e.target.textContent = `Vorlauf ${nextPrep()} s`; const go = $("[data-go]", el); if (go && !stopPrep) go.textContent = goLabel(); };
-    $("[data-cam]", el) && ($("[data-cam]", el).onclick = () => { if (count && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); window.FIT.openCam(key); });
+    $("[data-cam]", el) && ($("[data-cam]", el).onclick = () => { if ((count || running) && !confirm("Aktuellen Satz verwerfen?")) return; cleanup(); window.FIT.openCam(key); });
     $("[data-save]", el).onclick = () => { if (ex.hold && running) return stopHold(false); cancelPrep(); saveSet(false); };
     $$("[data-pref]", el).forEach((b) => b.onclick = () => { const p = prefs(); p[b.dataset.pref] = !p[b.dataset.pref]; savePrefs(p); b.classList.toggle("on"); });
     $("[data-rest]", el).onclick = (e) => { const opts = [45, 60, 90, 120, 180]; const p = prefs(); p.rest = opts[(opts.indexOf(p.rest) + 1) % opts.length]; savePrefs(p); e.target.textContent = `Pause ${p.rest} s`; };
@@ -953,8 +958,8 @@
       case "weight": return [`${fmt(e.v1, 1)} kg`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "sleep": return [`${fmt(e.v1, 1)} h Schlaf`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "steps": return [`${fmt(e.v1)} Schritte`, e.source === "import" ? "Import" : ""];
-      case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : "", moved(e) ? `≈ ${kgT(moved(e))} bewegt` : ""].filter(Boolean).join(" · ")];
-      case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, "Sensor"];
+      case "strength": return [`${esc(e.note)}: ${(e.v3 || 1) > 1 ? fmt(e.v3) + " × " : ""}${fmt(e.v1)} Wdh.${e.v2 ? ` · ${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode === "camera" ? "Kamera" : e.meta?.mode ? "Sensor: " + (MODE_LABEL[e.meta.mode] || e.meta.mode) : "", e.meta?.rep_s ? `Ø ${fmt(e.meta.rep_s, 1)} s/Wdh.` : "", moved(e) ? `≈ ${kgT(moved(e))} bewegt` : ""].filter(Boolean).join(" · ")];
+      case "hold": return [`${esc(e.note)}: ${Math.floor(e.v1 / 60)}:${pad(Math.round(e.v1 % 60))} min`, e.source === "camera" ? "Kamera" : "Sensor"];
       case "test": return [`${esc(e.note)}: ${fmt(e.v1, 1)} ${esc(e.meta?.unit || "")}`, e.meta?.tries ? `${e.meta.tries.length} Versuche` : ""];
       case "supp": return [`${esc(e.meta?.groupName || "Supplements")} genommen`, esc((e.meta?.items || []).join(", "))];
       case "mood": return e.meta?.breath ? [`Atemübung ${Math.round(e.meta.breath / 60)} Min.`, e.meta?.rmssd ? `HRV ${fmt(e.meta.rmssd)} ms` : ""] : [`Stimmung ${e.v1}/5 · Energie ${e.v2}/5 · Stress ${e.v3}/5`, esc(e.note || "")];

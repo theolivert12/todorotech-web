@@ -10,7 +10,7 @@
   const blut = (p) => {
     const L = p.entries.filter((e) => e.type === "lab" && LAB[e.meta?.w]), T = [...new Set(L.map((e) => e.ts.slice(0, 10)))].sort();
     const G = GR.map(([t, K]) => ({ t, z: K.map((k) => { const E = L.filter((e) => e.meta.w === k).sort((a, b) => (a.ts < b.ts ? -1 : 1)); if (!E.length) return null; const r = [...E].reverse().find((e) => e.meta.r)?.meta.r || "";
-      return { k, n: LAB[k].n, u: LAB[k].u[0][0], d: LAB[k].d, r, E, c: T.map((d) => { const e = E.filter((x) => x.ts.startsWith(d)).pop(); if (!e) return null; const x = IJ.raus(e); return { v: +e.v1, t: num(e.v1, LAB[k].d), x: x === "über" ? "hoch" : x === "unter" ? "niedrig" : "" }; }) }; }).filter(Boolean) })).filter((g) => g.z.length);
+      return { k, n: LAB[k].n, u: LAB[k].u[0][0], d: LAB[k].d, r, E, c: T.map((d) => { const e = E.filter((x) => x.ts.startsWith(d)).pop(); if (!e) return null; const x = IJ.raus(e, r); return { v: +e.v1, t: num(e.v1, LAB[k].d), x: x === "über" ? "hoch" : x === "unter" ? "niedrig" : "" }; }) }; }).filter(Boolean) })).filter((g) => g.z.length);
     return { T, kopf: T.map(kurz), G };
   };
   /** Selbst gemessen: Spalten sind Monate, Werte sind Durchschnitte */
@@ -25,11 +25,7 @@
   const tab = (X, titel, id) => `${X.T.length > 3 ? '<p class="mut sm">Für ältere Werte die Tabelle nach rechts schieben.</p>' : ""}<div class="tw" tabindex="0" role="region" aria-label="${titel}"><table class="tf"><thead><tr><th scope="col">${id ? "Wert" : "Durchschnitt"}</th>${X.T.map((t) => `<th scope="col">${t.length > 7 ? `${t.slice(8)}.${t.slice(5, 7)}.` : dt(`${t}-15`, { month: "short" })}<br>${t.slice(0, 4)}</th>`).join("")}</tr></thead>${X.G.map((g) => `<tbody>${g.t ? `<tr class="gr"><th scope="rowgroup" colspan="${X.T.length + 1}"><span>${g.t}</span></th></tr>` : ""}${g.z.map((z) => `<tr><th scope="row">${id ? `<a href="#laborwert/${z.k}${id === "x" ? "" : "-" + id}">${z.n.replace("Langzeitzucker", "Langzeit&shy;zucker").replace("cholesterin", "&shy;cholesterin")}</a>` : z.n}<small>${z.u}${z.r ? `<br>${id ? "normal" : "Richtwert"} <span style="white-space:nowrap">${esc(z.r.replace(" - ", "–"))}</span>` : ""}</small></th>${z.c.map((c) => (c ? `<td${c.x ? ' class="hi"' : ""}>${c.t}${c.x ? `<small>${c.x}</small>` : ""}</td>` : '<td class="mut">–</td>')).join("")}</tr>`).join("")}</tbody>`).join("")}</table></div>`;
 
   /** Kurve mit echtem Zeitabstand, der Normalbereich vom Zettel ist grün hinterlegt */
-  IJ.kurve = (E, r, d = 0) => {
-    const P = E.map((e) => ({ t: Date.parse(e.ts.slice(0, 10)), v: +e.v1 })), [lo, hi] = IJ.grenze(r), v = P.map((p) => p.v), a0 = Math.min(...v, ...(lo != null ? [lo] : []), ...(hi != null ? [hi] : [])), b0 = Math.max(...v, ...(lo != null ? [lo] : []), ...(hi != null ? [hi] : [])), s = (b0 - a0 || Math.abs(b0) || 1) * 0.18, a = a0 - s, b = b0 + s, t0 = P[0].t, tr = P[P.length - 1].t - t0 || 1;
-    const X = (p) => (P.length === 1 ? 155 : 24 + ((p.t - t0) / tr) * 262), Y = (x) => 122 - ((x - a) / (b - a)) * 96, y1 = hi != null ? Y(hi) : 14, y2 = lo != null ? Y(lo) : 126, f = P[0], l = P[P.length - 1], ty = (p) => { const q = P[P.length - 2], u = p === l && P.length > 2 && q.v > l.v && X(l) - X(q) < 50; return Y(p.v) < 34 || (u && Y(p.v) < 104) ? Y(p.v) + 22 : Y(p.v) - (u ? 24 : 11); }, tx = (p) => dt(new Date(p.t).toISOString().slice(0, 10), { month: "short", year: "2-digit" });
-    return `<svg class="svgw" viewBox="0 0 310 150" role="img" aria-label="Verlauf von ${num(f.v, d)} auf ${num(l.v, d)}">${lo != null || hi != null ? `<rect x="0" y="${y1.toFixed(1)}" width="310" height="${Math.max(2, y2 - y1).toFixed(1)}" fill="#E0EFE4"></rect>` : ""}${P.length > 1 ? `<path d="M${P.map((p) => `${X(p).toFixed(1)} ${Y(p.v).toFixed(1)}`).join("L")}" fill="none" stroke="#1F5B3F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>` : ""}${P.map((p) => `<circle cx="${X(p).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="6" fill="${(hi != null && p.v > hi) || (lo != null && p.v < lo) ? "#A93220" : "#1F5B3F"}" stroke="#fff" stroke-width="2"></circle>`).join("")}<g font-size="17" font-weight="700" fill="#17251D">${P.length > 1 ? `<text x="${Math.max(4, X(f) - 16).toFixed(1)}" y="${ty(f).toFixed(1)}">${num(f.v, d)}</text><text x="306" y="${ty(l).toFixed(1)}" text-anchor="end">${num(l.v, d)}</text>` : `<text x="155" y="${ty(l).toFixed(1)}" text-anchor="middle">${num(l.v, d)}</text>`}</g><g font-size="15" fill="#46574C"><text x="4" y="146">${tx(f)}</text>${P.length > 1 ? `<text x="306" y="146" text-anchor="end">${tx(l)}</text>` : ""}</g></svg>`;
-  };
+  IJ.kurve = (E, r, k) => { const [lo, hi] = IJ.grenze(r); return B.line(E.map((e) => ({ v: +e.v1, x: Date.parse(e.ts.slice(0, 10)), t: dt(e.ts, { day: "numeric", month: "numeric", year: "2-digit" }) })), { y: LAB[k].u[0][0], x: "Tag der Blutabnahme", d: LAB[k].d, lo, hi }); };
 
   V.tafel = (id) => {
     const p = wer(id); if (!p) return V.kind_heute(); const kid = isKid(), B1 = blut(p), M1 = selbst(p), Z = B1.G.flatMap((g) => g.z), last = (z) => z.c.filter(Boolean).pop(), hi = Z.filter((z) => last(z).x), W = Z.filter((z) => z.E.length > 1);
@@ -38,7 +34,7 @@
       <h2>Blutwerte</h2>${tab(B1, "Blutwerte nach Tagen", kid ? p.id : "x")}` : ""}
       ${M1.T.length ? `<h2>Selbst gemessen, je Monat</h2>${tab(M1, "Selbst gemessene Werte nach Monaten", "")}` : ""}
       <button class="btn" data-a="tafpdf" data-id="${p.id}">Als PDF</button><button class="btn o" data-a="tafxls" data-id="${p.id}">Als Excel-Tabelle</button>
-      ${W.length ? `<h2>Kurven</h2><p class="mut">Grün hinterlegt ist der Normalwert vom Zettel.</p>${W.map((z) => `<section class="card"><h3>${z.n} <span class="mut" style="font-weight:400">${z.u}</span></h3>${IJ.kurve(z.E, z.r, z.d)}</section>`).join("")}` : ""}` };
+      ${W.length ? `<h2>Kurven</h2>${W.map((z) => `<section class="card"><h3>${z.n}</h3>${IJ.kurve(z.E, z.r, z.k)}</section>`).join("")}` : ""}` };
   }; V.tafel.kid = true;
 
   /* ---------- Ausgabe ---------- */

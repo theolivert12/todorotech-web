@@ -181,12 +181,16 @@ function entries_of(int $uid, ?array $viewer, int $days, int $limit = 12000): ar
 }
 /** Gemeinsames Ziel: Kilometer aus Schritten (0,7 m je Schritt), nur wer seine Bewegung mit allen/zu zweit teilt. */
 function family_goal(array $viewer): array {
-    $g = setting('ziel') ? json_decode(setting('ziel'), true) : ['km' => 60, 'reward' => 'ein schönes Essen zusammen', 'from' => date('Y-m-01')]; $km = [];
+    $g = setting('ziel') ? json_decode(setting('ziel'), true) : ['km' => 60, 'reward' => 'ein schönes Essen zusammen', 'from' => date('Y-m-01')]; return $g + km_since($viewer, $g['from']);
+}
+/** Kilometer je Elternteil seit einem Tag */
+function km_since(array $viewer, string $from): array {
+    $km = [];
     foreach (accounts() as $a) if (is_parent($a) && can_see((int)$a['id'], $viewer, 'bewegung')) {
-        $s = (float)q("SELECT COALESCE(SUM(m), 0) FROM (SELECT MAX(v1) m FROM entries WHERE uid = ? AND type = 'steps' AND ts >= ? GROUP BY substr(ts, 1, 10))", [$a['id'], $g['from']])->fetchColumn();
+        $s = (float)q("SELECT COALESCE(SUM(m), 0) FROM (SELECT MAX(v1) m FROM entries WHERE uid = ? AND type = 'steps' AND ts >= ? GROUP BY substr(ts, 1, 10))", [$a['id'], $from])->fetchColumn();
         $km[$a['id']] = round($s * 0.0007, 1);
     }
-    return $g + ['by' => (object)$km, 'sum' => round(array_sum($km), 1)];
+    return ['by' => (object)$km, 'sum' => round(array_sum($km), 1)];
 }
 /** Plan für die Anzeige: je Tageszeit nur Kennungen der Tabletten, keine Namen */
 function slots_out(int $uid): array {
@@ -197,6 +201,7 @@ const KV_OK = ['treffs', 'frei', 'uebungen', 'tabletten', 'ziele', 'teilen', 'vo
 
 require __DIR__ . '/push.php';
 require __DIR__ . '/cron.php';
+require __DIR__ . '/reise.php';
 
 // Plesk → Geplante Aufgaben → PHP-Skript ausführen: httpdocs/immerjung/api/index.php
 if (PHP_SAPI === 'cli') { $_GET['r'] = 'cron'; $_SERVER['REQUEST_METHOD'] = 'GET'; }
@@ -266,7 +271,7 @@ case 'POST password':
 
 case 'GET data':
     $m = need(); $id = (int)$m['id']; background();
-    $d = ['me' => $m, 'today' => today(), 'now' => now(), 'people' => [], 'family' => family_goal($m), 'wohnung' => (object)(json_decode(setting('wohnung') ?? '{}', true) ?: []), 'push' => (int)q('SELECT COUNT(*) FROM subs WHERE uid = ?', [$id])->fetchColumn()];
+    $d = ['me' => $m, 'today' => today(), 'now' => now(), 'people' => [], 'family' => family_goal($m), 'reise' => reise($m), 'wohnung' => (object)(json_decode(setting('wohnung') ?? '{}', true) ?: []), 'push' => (int)q('SELECT COUNT(*) FROM subs WHERE uid = ?', [$id])->fetchColumn()];
     foreach (accounts() as $a) {
         if (!is_parent($a)) { $d['child'] = ['id' => $a['id'], 'name' => $a['name'], 'tel' => kv((int)$a['id'], 'tel', '')]; continue; }
         $o = (int)$a['id']; $own = $o === $id; $see = fn($x) => can_see($o, $m, $x);
@@ -364,6 +369,8 @@ case 'POST wohnung': // gemeinsame Liste: 0 offen, 1 erledigt, 2 passt nicht, 3 
     if ($v === 3 && $old !== 3 && is_parent($m)) foreach (accounts() as $a) if (!is_parent($a)) push_to((int)$a['id'], ['title' => $m['name'] . ' wünscht sich Hilfe in der Wohnung', 'body' => str_of($b['t'] ?? '', 80), 'tag' => "wohnung-$k", 'url' => '/immerjung/#wohnung']);
     out(['ok' => true]);
 
+case 'POST reise_neu': // erst nach der Ankunft
+    $m = need(); $r = reise($m); if (reise_ort($r['sum']) < count($r['orte']) - 1) fail('Ihr seid noch unterwegs.'); setting('reise', json_encode(['from' => date('Y-m-d', strtotime('+1 day'))])); out(['ok' => true]);
 case 'POST family_goal':
     need(); $b = body(); $km = (int)($b['km'] ?? 0); if ($km < 5 || $km > 2000) fail('Bitte 5 bis 2000 Kilometer.');
     $old = setting('ziel') ? json_decode(setting('ziel'), true) : null;

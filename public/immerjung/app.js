@@ -196,7 +196,7 @@
   if (store.get("xl", false)) document.documentElement.classList.add("xl");
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); IJ.inst = e; });
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "neu") refresh(true); }); }
-  const LIVE = ["heute", "kind_heute", "familie", "zuzweit", "bewegen", "schritte"];
+  const LIVE = ["heute", "kind_heute", "familie", "zuzweit", "bewegen", "schritte", "reise", "challenges"];
   async function refresh(force) { if (!S.d || document.hidden || (!force && Date.now() - (S.at || 0) < 60000)) return; await load(true).catch(() => {}); if (cur && LIVE.includes(cur.name) && !cur.busy?.() && !$("#dlg").open) render(true); }
   document.addEventListener("visibilitychange", () => refresh()); addEventListener("online", () => refresh(true)); setInterval(refresh, 120000);
   document.addEventListener("DOMContentLoaded", async () => {

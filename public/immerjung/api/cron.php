@@ -60,6 +60,7 @@ function run_due(): void {
         }
         if ($due('10:00')) foreach (kv($u, 'tabletten', [])['drugs'] ?? [] as $d) { $n = stock_days($u, $d); if ($n !== null && $n <= 7 && once($u, 'stock:' . ($d['id'] ?? '') . ':' . ($d['since'] ?? '') . ($n <= 2 ? ':2' : ''))) push_to($u, ['title' => ($d['name'] ?? 'Tabletten') . ' geht zu Ende', 'body' => "Reicht noch für etwa $n Tage. Bitte ein neues Rezept bestellen.", 'tag' => 'stock', 'url' => '/immerjung/#tabletten']); }
     }
+    reise_melden();
     if (once(0, "backup:$day")) {
         $f = $GLOBALS['DIR'] . "/backups/immerjung-$day.sqlite"; if (!is_file($f)) db()->exec('VACUUM INTO ' . db()->quote($f));
         foreach (array_slice(array_reverse(glob($GLOBALS['DIR'] . '/backups/*.sqlite')), 14) as $o) @unlink($o);

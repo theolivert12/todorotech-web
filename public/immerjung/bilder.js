@@ -138,17 +138,18 @@
   }
 
   /* Kleines PDF (A4, Helvetica) ohne Bibliothek. rows: {t, s, b, x, cols:[[x,text]…], gap} */
-  function pdf(rows) {
+  function pdf(rows, quer) {
     const lat = (s) => String(s).replace(/[–—]/g, "-").replace(/[„“”]/g, '"').replace(/…/g, "...").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[^\x20-\xff]/g, (c) => c.normalize("NFD")[0]).replace(/[^\x20-\xff]/g, "?").replace(/[\\()]/g, "\\$&");
-    const pages = [[]]; let y = 790;
+    const top = quer ? 545 : 790, W = quer ? 842 : 595, H = quer ? 595 : 842, pages = [[]]; let y = top;
     for (const r of rows) {
-      const s = r.s || 11, h = (r.gap || 0) + s * 1.45; if (y - h < 50) { pages.push([]); y = 790; } y -= h;
-      for (const [x, t] of r.cols || [[r.x || 50, r.t]]) pages[pages.length - 1].push(`BT /F${r.b ? 2 : 1} ${s} Tf ${x} ${y.toFixed(1)} Td (${lat(t)}) Tj ET`);
-      if (r.line) pages[pages.length - 1].push(`0.6 w 50 ${(y - 5).toFixed(1)} m 545 ${(y - 5).toFixed(1)} l S`);
+      const s = r.s || 11, h = (r.gap || 0) + s * 1.45; if (y - Math.max(h, r.frei || 0) < 50) { pages.push([]); y = top; } y -= h;
+      for (const [x, w] of r.fill || []) pages[pages.length - 1].push(`0.973 0.855 0.827 rg ${x} ${(y - 4).toFixed(1)} ${w} ${(s * 1.4).toFixed(1)} re f 0 g`);
+      for (const [x, t, fett] of r.cols || [[r.x || 50, r.t]]) pages[pages.length - 1].push(`BT /F${r.b || fett ? 2 : 1} ${s} Tf ${x} ${y.toFixed(1)} Td (${lat(t)}) Tj ET`);
+      if (r.line) pages[pages.length - 1].push(`0.6 w 50 ${(y - 5).toFixed(1)} m ${W - 50} ${(y - 5).toFixed(1)} l S`);
     }
     const o = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] >>`,
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
-    pages.forEach((p, i) => { p.push(`BT /F1 9 Tf 50 30 Td (Immerjung, Seite ${i + 1} von ${pages.length}) Tj ET`); const c = p.join("\n"); o.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${6 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); });
+    pages.forEach((p, i) => { p.push(`BT /F1 9 Tf 50 30 Td (Immerjung, Seite ${i + 1} von ${pages.length}) Tj ET`); const c = p.join("\n"); o.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents ${6 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); });
     let out = "%PDF-1.4\n"; const off = []; o.forEach((x, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${x}\nendobj\n`; }); const at = out.length;
     out += `xref\n0 ${o.length + 1}\n0000000000 65535 f \n${off.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${o.length + 1} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF`;
     return new Blob([Uint8Array.from(out, (c) => c.charCodeAt(0) & 255)], { type: "application/pdf" });

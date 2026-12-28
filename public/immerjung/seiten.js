@@ -74,8 +74,12 @@
     const LB = see("labor") ? IJ.labRows(m) : []; if (LB.length) { R.push({ t: "Blutwerte (eigene Angaben)", s: 14, b: 1, gap: 14 }); LB.forEach((x) => R.push({ cols: [[50, x[0]], [250, x[1]], [410, x[2]]], gap: 2 })); }
     if (l.length) { R.push({ t: "Messungen", s: 14, b: 1, gap: 14 }); R.push({ cols: [[50, "Datum"], [160, "Uhrzeit"], [250, "Oben"], [330, "Unten"], [410, "Puls"]], b: 1, line: 1 }); l.forEach((e) => R.push({ cols: [[50, dt(e.ts, { day: "2-digit", month: "2-digit", year: "numeric" })], [160, e.ts.slice(11, 16)], [250, num(e.v1)], [330, num(e.v2)], [410, e.v3 ? num(e.v3) : "-"]], gap: 1 })); }
     const f = new File([B.pdf(R)], `${bpOk ? "Blutdruck" : "Blutwerte"}-${kind ? `${m.name.normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-")}-` : ""}${day()}.pdf`, { type: "application/pdf" });
-    if (navigator.canShare?.({ files: [f] }) && await ask("PDF ist fertig", "", [["t", "Schicken oder drucken"], ["d", "Auf dem Handy speichern", "o"]]).then((x) => { if (!x) throw new Error("Abgebrochen."); return x === "t"; })) { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== "AbortError") throw e; } return; }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast("PDF gespeichert, unter Downloads");
+    await teile(f, "PDF");
+  };
+  /** Fertige Datei schicken oder speichern */
+  const teile = IJ.teile = async (f, was) => {
+    if (navigator.canShare?.({ files: [f] }) && await ask(`${was} ist fertig`, "", [["t", "Schicken oder drucken"], ["d", "Auf dem Handy speichern", "o"]]).then((x) => { if (!x) throw new Error("Abgebrochen."); return x === "t"; })) { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== "AbortError") throw e; } return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast(`${was} gespeichert, unter Downloads`);
   };
 
   const tests = (p) => p.entries.filter((e) => e.type === "test").sort((a, b) => (a.ts < b.ts ? -1 : 1));

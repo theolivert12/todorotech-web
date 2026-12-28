@@ -8,7 +8,7 @@
   async function toggle(e, msg) { const x = has(e.ext_id); if (x) { await remove(x); toast("Haken entfernt"); } else await save(e, msg); render(true); }
 
   /* ---------- 1 Ausdauer: 150 Minuten je Woche ---------- */
-  // Eingetragene Minuten; Schritte über 4.000 zählen mit (etwa 100 Schritte je Minute). Spaziergang und Schritte werden nicht doppelt gezählt.
+  // Gehminuten vom Handy (meta.exerciseMin) oder eingetragener Spaziergang, der größere Wert zählt; dazu Rad, Garten, Schwimmen.
   const dayMin = (p, d) => { const s = (t) => p.entries.filter((e) => e.type === t && e.ts.startsWith(d)).reduce((a, e) => a + +e.v1, 0); // Das Handy schickt die Gehminuten des Tages mit; nur von Hand eingetragene Schritte haben keine
     const S1 = p.entries.filter((e) => e.type === "steps" && e.ts.startsWith(d)), geh = Math.max(0, ...S1.map((e) => +e.meta?.exerciseMin || 0)); return Math.round(Math.max(s("walk"), geh || Math.max(0, (stepsOf(p, d) - 4000) / 100)) + s("act")); };
   const weekMin = (IJ.weekMin = (p) => week().reduce((a, d) => a + dayMin(p, d), 0));

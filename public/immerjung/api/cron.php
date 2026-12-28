@@ -64,6 +64,6 @@ function run_due(): void {
     if (once(0, "backup:$day")) {
         $f = $GLOBALS['DIR'] . "/backups/immerjung-$day.sqlite"; if (!is_file($f)) db()->exec('VACUUM INTO ' . db()->quote($f));
         foreach (array_slice(array_reverse(glob($GLOBALS['DIR'] . '/backups/*.sqlite')), 14) as $o) @unlink($o);
-        q('DELETE FROM sent WHERE at < ?', [time() - 60 * 86400]); q('DELETE FROM sessions WHERE seen < ?', [time() - DAYS * 86400]);
+        q('DELETE FROM log WHERE at < ?', [date('Y-m-d', time() - 30 * 86400)]); q('DELETE FROM sent WHERE at < ?', [time() - 60 * 86400]); q('DELETE FROM sessions WHERE seen < ?', [time() - DAYS * 86400]);
     }
 }

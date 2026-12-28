@@ -40,6 +40,8 @@ function db(): PDO {
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_uid INTEGER NOT NULL, to_uid INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT, photo TEXT, created TEXT NOT NULL, heart TEXT, ext_id TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS stories (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, question TEXT, text TEXT, file TEXT, mime TEXT, secs INTEGER, created TEXT NOT NULL, ext_id TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS subs (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, meta TEXT);
+      CREATE INDEX IF NOT EXISTS log_uid ON log(uid, at);
       CREATE TABLE IF NOT EXISTS sent (uid INTEGER NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, k));");
     return $GLOBALS['DBH'] = $p;
 }
@@ -116,6 +118,8 @@ function clean(array $e, bool $strict): ?array {
     $ext = str_of($e['ext_id'] ?? '', 120); if ($ext === '') return $bad('Kennung fehlt.');
     return [$t, substr($ts, 0, 19), $v[0], $v[1], $v[2], str_of($e['note'] ?? '', 300) ?: null, $meta, str_of($e['source'] ?? 'app', 20), $ext];
 }
+/** Protokoll für „Aktivität“ in der Ansicht des Kindes. Bereich (t) bestimmt, ob es sichtbar ist. */
+function logge(int $uid, string $k, array $m): void { q('INSERT INTO log(uid, at, k, meta) VALUES(?,?,?,?)', [$uid, now(), $k, json_encode($m, JSON_UNESCAPED_UNICODE)]); }
 function save_entries(int $uid, array $items, bool $device): array {
     $added = 0; $updated = 0; $days = []; $strict = count($items) === 1 && !$device;
     db()->beginTransaction();
@@ -303,15 +307,35 @@ case 'POST entries':
         $uid = (int)($b['id'] ?? 0); $a = account($uid);
         if (!$a || !is_parent($a) || !$items || array_filter($items, fn($x) => !is_array($x) || ($x['type'] ?? '') !== 'lab')) fail('Einträge machen nur die Eltern.', 403);
         if (!kv($uid, 'hilfe', false) || shares($uid)['labor'] < 2) fail($a['name'] . ' hat das noch nicht erlaubt.', 403);
-        $r = save_entries($uid, $items, false); if ($r['added'] + $r['updated']) push_to($uid, ['title' => 'Neue Blutwerte eingetragen', 'body' => $m['name'] . ' hat deinen Laborzettel eingetragen.', 'tag' => 'labor', 'url' => '/immerjung/#labor']);
+        foreach ($items as &$it) $it['source'] = 'kind'; unset($it); $r = save_entries($uid, $items, false); if ($r['added'] + $r['updated']) push_to($uid, ['title' => 'Neue Blutwerte eingetragen', 'body' => $m['name'] . ' hat deinen Laborzettel eingetragen.', 'tag' => 'labor', 'url' => '/immerjung/#labor']);
         out($r);
     }
     if ($dev) { kv_put($uid, 'device_last', now()); if (is_array($b['app'] ?? null)) kv_put($uid, 'device_app', ['v' => (int)($b['app']['v'] ?? 0), 'bg' => !empty($b['app']['bg']), 'akku' => !empty($b['app']['akku']), 'sturz' => !empty($b['app']['sturz'])]); background(true); }
-    out(save_entries($uid, $items, (bool)$dev));
+    $r = save_entries($uid, $items, (bool)$dev); if ($dev) logge($uid, 'sync', ['t' => 'steps', 's' => steps_on($uid, today()), 'neu' => $r['added']]); out($r);
 
 case 'POST entry_delete':
-    $m = need(); $b = body(); $e = q('SELECT id, ts, ext_id FROM entries WHERE uid = ? AND (id = ? OR ext_id = ?)', [$m['id'], (int)($b['id'] ?? 0), (string)($b['ext_id'] ?? '')])->fetch();
-    if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); brick_day((int)$m['id'], preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e['ext_id'], $x) ? $x[1] : substr($e['ts'], 0, 10)); } out(['ok' => true]);
+    $m = need(); $b = body(); $e = q('SELECT id, type, ts, ext_id FROM entries WHERE uid = ? AND (id = ? OR ext_id = ?)', [$m['id'], (int)($b['id'] ?? 0), (string)($b['ext_id'] ?? '')])->fetch();
+    if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); logge((int)$m['id'], 'weg', ['t' => $e['type'], 'ts' => $e['ts']]); brick_day((int)$m['id'], preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e['ext_id'], $x) ? $x[1] : substr($e['ts'], 0, 10)); } out(['ok' => true]);
+
+case 'GET speicher': // Größe auf dem Server, nur für das Kind
+    $m = need(); if (is_parent($m)) fail('Das ist nicht erlaubt.', 403);
+    $sum = function (string $d) { $n = 0; if (is_dir($d)) foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS)) as $f) if ($f->isFile()) $n += $f->getSize(); return $n; };
+    $db = 0; foreach (glob($DIR . '/immerjung.sqlite*') as $f) $db += filesize($f); $all = $sum($DIR); $bak = $sum($DIR . '/backups'); $app = $sum(dirname(__DIR__)); $apk = $sum(dirname(__DIR__) . '/download');
+    out(['app' => $app - $apk, 'apk' => $apk, 'db' => $db, 'sicherung' => $bak, 'medien' => max(0, $all - $db - $bak), 'gesamt' => $app + $all, 'eintraege' => (int)q('SELECT COUNT(*) FROM entries')->fetchColumn()]);
+
+case 'GET protokoll': // nur für das Kind: was zuletzt eingetragen oder übertragen wurde, soweit freigegeben
+    $m = need(); $o = (int)($_GET['id'] ?? 0); $a = account($o); if (is_parent($m) || !$a || !is_parent($a)) fail('Das ist nicht erlaubt.', 403);
+    $von = date('Y-m-d', strtotime('-13 day')); $see = fn($t) => isset(TYPES[$t]) && can_see($o, $m, TYPES[$t][0]); $L = [];
+    foreach (q("SELECT type, ts, v1, v2, v3, meta, source, created FROM entries WHERE uid = ? AND created >= ? AND type <> 'steps' ORDER BY created DESC, id DESC LIMIT 600", [$o, $von]) as $e) {
+        if (!$see($e['type'])) continue; $x = json_decode((string)$e['meta'], true) ?: []; $w = array_intersect_key($x, array_flip(['slot', 'ex', 'w', 'wer', 'm', 'g', 'art', 'ort', 'wann']));
+        $L[] = ['at' => $e['created'], 'k' => 'neu', 't' => $e['type'], 'ts' => $e['ts'], 'v' => [$e['v1'], $e['v2'], $e['v3']], 'm' => (object)$w, 'q' => $e['source']];
+    }
+    foreach (q('SELECT at, k, meta FROM log WHERE uid = ? AND at >= ? ORDER BY id DESC LIMIT 1500', [$o, $von]) as $e) { $x = json_decode((string)$e['meta'], true) ?: []; if ($see($x['t'] ?? '')) $L[] = ['at' => $e['at'], 'k' => $e['k']] + $x; }
+    foreach (q('SELECT created, photo IS NOT NULL p FROM messages WHERE from_uid = ? AND to_uid = ? AND created >= ?', [$o, $m['id'], $von]) as $e) $L[] = ['at' => $e['created'], 'k' => 'gruss', 'foto' => (bool)$e['p']];
+    foreach (q('SELECT created FROM stories WHERE uid = ? AND created >= ?', [$o, $von]) as $e) $L[] = ['at' => $e['created'], 'k' => 'story'];
+    if (can_see($o, $m, 'bewegung')) foreach (q("SELECT created, v1, source FROM entries WHERE uid = ? AND type = 'steps' AND source = 'app' AND created >= ?", [$o, $von]) as $e) $L[] = ['at' => $e['created'], 'k' => 'neu', 't' => 'steps', 'v' => [$e['v1']], 'm' => (object)[], 'q' => 'app'];
+    usort($L, fn($x, $y) => strcmp($y['at'], $x['at'])); $n = ['tabletten' => 'Tabletten', 'bewegung' => 'Bewegung', 'uebungen' => 'Übungen', 'stimmung' => 'Stimmung', 'blutdruck' => 'Blutdruck und Puls', 'gewicht' => 'Gewicht', 'schlaf' => 'Schlaf', 'trinken' => 'Trinken', 'beschwerden' => 'Beschwerden', 'blutzucker' => 'Blutzucker', 'labor' => 'Blutwerte', 'alltag' => 'Alltag', 'frei' => 'Eigene Haken'];
+    out(['liste' => array_slice($L, 0, 1200), 'privat' => array_values(array_filter($n, fn($k) => !can_see($o, $m, $k), ARRAY_FILTER_USE_KEY))]);
 
 case 'POST kv':
     $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $id = (int)$m['id'];

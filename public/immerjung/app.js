@@ -68,7 +68,7 @@
 
   /* ---------- Navigation ---------- */
   const TABS = [["heute", "home", "Heute"], ["bewegen", "walk", "Bewegen"], ["familie", "heart", "Familie"], ["vorsorge", "shield", "Vorsorge"]];
-  const KTABS = [["heute", "eye", "Überblick"], ["gruss", "pen", "Schreiben"], ["geschichten", "mic", "Erzählt"], ["einrichten", "gear", "Einrichten"]];
+  const KTABS = [["heute", "eye", "Überblick"], ["aktivitaet", "uhr", "Aktivität"], ["gruss", "pen", "Schreiben"], ["geschichten", "mic", "Erzählt"], ["einrichten", "gear", "Einrichten"]];
   const go = (h) => { if (location.hash === "#" + h) render(); else location.hash = h; };
   let cur = null;
   function render(keep) {
@@ -81,6 +81,7 @@
     if (!V[name] || (isKid() && !V[name].kid)) name = isKid() ? "kind_heute" : "heute";
     const y = keep ? scrollY : 0; if (cur?.leave && !keep) cur.leave();
     const v = V[name](arg); cur = { ...v, name };
+    document.documentElement.classList.toggle("kid", isKid()); // kompakte Ansicht für das Kind
     const tabs = $("#tabs"), show = !!S.d && !v.bare; tabs.hidden = !show; document.body.classList.toggle("notabs", !show);
     app.innerHTML = (v.title ? `<header class="hd">${v.back ? `<a class="ib bk" href="#${v.back}" aria-label="Zurück">${ic("back", 34, 2.5)}</a>` : ""}<h1>${esc(v.title)}</h1>${v.right || ""}</header>` : "") + (S.off && S.d ? `<p class="off">Gerade ohne Internet. Eintragen geht trotzdem.</p>` : "") + v.html;
     if (show) {
@@ -196,7 +197,7 @@
   if (store.get("xl", false)) document.documentElement.classList.add("xl");
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); IJ.inst = e; });
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "neu") refresh(true); }); }
-  const LIVE = ["heute", "kind_heute", "familie", "zuzweit", "bewegen", "schritte", "reise", "challenges"];
+  const LIVE = ["heute", "kind_heute", "familie", "zuzweit", "bewegen", "schritte", "reise", "challenges", "aktivitaet"];
   async function refresh(force) { if (!S.d || document.hidden || (!force && Date.now() - (S.at || 0) < 60000)) return; await load(true).catch(() => {}); if (cur && LIVE.includes(cur.name) && !cur.busy?.() && !$("#dlg").open) render(true); }
   document.addEventListener("visibilitychange", () => refresh()); addEventListener("online", () => refresh(true)); setInterval(refresh, 120000);
   document.addEventListener("DOMContentLoaded", async () => {

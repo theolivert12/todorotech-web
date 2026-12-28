@@ -274,13 +274,14 @@ case 'GET data':
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
             'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own || !is_parent($m) ? 400 : 100),
             'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
+        if ($own || (!is_parent($m) && $see('bewegung'))) $x['device'] = ['active' => (bool)kv($o, 'device_hash'), 'last' => kv($o, 'device_last'), 'app' => kv($o, 'device_app')];
         if ($own || !is_parent($m)) { $bt = kv($o, 'bitte'); $x['bitte'] = $bt ? ['offen' => !empty($bt['offen']), 'heute' => ($bt['at'] ?? 0) > time() - 86400, 'a' => $bt['a'] ?? []] : null; }
         if ($see('bewegung')) { // Schritte je Monat (Summe, Tage) ohne heute; heute rechnet die App dazu
             $x['gang'] = (object)[]; $x['gang_von'] = null;
             foreach (q("SELECT substr(d, 1, 7) m, SUM(s) s, COUNT(*) n, MIN(d) v FROM (SELECT substr(ts, 1, 10) d, MAX(v1) s FROM entries WHERE uid = ? AND type = 'steps' AND v1 > 0 AND ts >= ? AND ts < ? GROUP BY 1) GROUP BY 1 ORDER BY 1", [$o, substr(today(), 0, 4) . '-01-01', today()]) as $r) { $x['gang']->{$r['m']} = [(int)$r['s'], (int)$r['n']]; $x['gang_von'] ??= $r['v']; }
         }
         if ($own || (!is_parent($m) && $x['help'])) $x['tabletten'] = $pl ?: null;
-        if ($own) { $x['kv'] = []; foreach (KV_OK as $k) $x['kv'][$k] = kv($o, $k); $x['device'] = ['active' => (bool)kv($o, 'device_hash'), 'last' => kv($o, 'device_last')]; }
+        if ($own) { $x['kv'] = []; foreach (KV_OK as $k) $x['kv'][$k] = kv($o, $k); }
         if (!is_parent($m)) $x['linked'] = (bool)q('SELECT 1 FROM sessions WHERE uid = ? LIMIT 1', [$o])->fetchColumn();
         $d['people'][] = $x;
     }
@@ -299,7 +300,7 @@ case 'POST entries':
         $r = save_entries($uid, $items, false); if ($r['added'] + $r['updated']) push_to($uid, ['title' => 'Neue Blutwerte eingetragen', 'body' => $m['name'] . ' hat deinen Laborzettel eingetragen.', 'tag' => 'labor', 'url' => '/immerjung/#labor']);
         out($r);
     }
-    if ($dev) { kv_put($uid, 'device_last', now()); background(true); }
+    if ($dev) { kv_put($uid, 'device_last', now()); if (is_array($b['app'] ?? null)) kv_put($uid, 'device_app', ['v' => (int)($b['app']['v'] ?? 0), 'bg' => !empty($b['app']['bg']), 'akku' => !empty($b['app']['akku'])]); background(true); }
     out(save_entries($uid, $items, (bool)$dev));
 
 case 'POST entry_delete':
@@ -402,7 +403,7 @@ case 'POST push_test': $m = need(); out(['sent' => push_to((int)$m['id'], ['titl
 
 case 'POST device_token':
     $m = need(); if (!is_parent($m)) fail('Nur für die Eltern.', 403); $t = 'ijdev_' . $m['id'] . '_' . b64u(random_bytes(24)); kv_put((int)$m['id'], 'device_hash', hash('sha256', $t)); out(['token' => $t]);
-case 'POST device_revoke': $m = need(); q("DELETE FROM kv WHERE uid = ? AND k IN ('device_hash','device_last')", [$m['id']]); out(['ok' => true]);
+case 'POST device_revoke': $m = need(); q("DELETE FROM kv WHERE uid = ? AND k IN ('device_hash','device_last','device_app')", [$m['id']]); out(['ok' => true]);
 case 'GET device_plan': // Begleit-App: Uhrzeiten für die Wecker im Handy
     $u = device_uid() ?? fail('Bitte neu verbinden.', 401); $o = []; $L = ['morgens' => 'am Morgen', 'mittags' => 'am Mittag', 'abends' => 'am Abend', 'nachts' => 'zur Nacht'];
     foreach (active_slots($u) as $k => $s) if (preg_match('/^(\d{2}):(\d{2})$/', $s['time'] ?? '', $x)) $o[] = ['h' => (int)$x[1], 'm' => (int)$x[2], 'title' => 'Tabletten ' . $L[$k]];

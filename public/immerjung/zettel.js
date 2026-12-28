@@ -15,19 +15,19 @@
     gluk: { n: "Nüchternzucker", s: "Blutzucker ohne Frühstück", w: ["glukose", "glucose", "nüchternglukose"], d: 0, u: [["mg/dl", 1, 0, 31, 800], ["mmol/l", 18.02, 0, 1.5, 30]] },
     hba1c: { n: "Langzeitzucker (HbA1c)", s: "Durchschnitt der letzten 2 bis 3 Monate", w: ["hba1c", "hba1"], d: 1, u: [["%", 1, 0, 3.5, 18], ["mmol/mol", 0.09148, 2.152, 18.1, 175]] },
     gpt: { n: "Leberwert (GPT, ALAT)", s: "", w: ["gpt", "alat", "alat(gpt)", "alt"], d: 0, u: [["U/l", 1, 0, 3, 3000]] },
-    hb: { n: "Hämoglobin", s: "Roter Blutfarbstoff", w: ["hämoglobin", "haemoglobin"], d: 1, u: [["g/dl", 1, 0, 4, 24], ["mmol/l", 1.611, 0, 2.5, 15]] },
+    hb: { n: "Hämoglobin", s: "Roter Blutfarbstoff", w: ["hämoglobin", "haemoglobin", "hb"], d: 1, u: [["g/dl", 1, 0, 4, 24], ["mmol/l", 1.611, 0, 2.5, 15]] },
     b12: { n: "Vitamin B12", s: "", w: ["b12", "vitb12", "vitamin-b12"], d: 0, u: [["pg/ml", 1, 0, 50, 2000], ["pmol/l", 1.355, 0, 37, 1476]] },
     vitd: { n: "Vitamin D", s: "25-OH-Vitamin D", w: ["vitd", "25-oh", "vit-d", "vitamin-d"], d: 1, ganz: true, u: [["µg/l", 1, 0, 3, 200], ["nmol/l", 0.4, 0, 8, 500]] },
     psa: { n: "PSA (Prostata)", s: "Nur für Männer", w: ["psa"], d: 2, u: [["ng/ml", 1, 0, 0.01, 100]], mann: true },
   };
   /* ---------- Bild ---------- */
   /** Schatten entfernen: Helligkeit durch das Papier dahinter teilen */
-  function flat(g, w, h) {
+  function flat(g, w, h, weich) {
     const c = 24, W = Math.ceil(w / c), H = Math.ceil(h / c), m = new Float32Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const hist = new Uint16Array(256); let n = 0; for (let j = y * c; j < Math.min(h, y * c + c); j += 2) for (let i = x * c; i < Math.min(w, x * c + c); i += 2) { hist[g[j * w + i]]++; n++; } let s = 0, v = 255; while (v > 0 && (s += hist[v]) < n * 0.12) v--; m[y * W + x] = v; }
     let b = m; for (let r = 0; r < 2; r++) { const o = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, n = 0; for (let j = Math.max(0, y - 1); j <= Math.min(H - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(W - 1, x + 1); i++) { s += b[j * W + i]; n++; } o[y * W + x] = s / n; } b = o; }
     const o = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) { const fy = Math.min(H - 1.001, Math.max(0, y / c - 0.5)), yi = fy | 0, ty = fy - yi; for (let x = 0; x < w; x++) { const fx = Math.min(W - 1.001, Math.max(0, x / c - 0.5)), xi = fx | 0, tx = fx - xi, p = yi * W + xi, q = H > 1 ? p + W : p, bg = (b[p] * (1 - tx) + b[p + 1] * tx) * (1 - ty) + (b[q] * (1 - tx) + b[q + 1] * tx) * ty, v = ((g[y * w + x] / Math.max(20, bg)) * 255 - 120) * 2.2; o[y * w + x] = v < 0 ? 0 : v > 255 ? 255 : v; } }
+    for (let y = 0; y < h; y++) { const fy = Math.min(H - 1.001, Math.max(0, y / c - 0.5)), yi = fy | 0, ty = fy - yi; for (let x = 0; x < w; x++) { const fx = Math.min(W - 1.001, Math.max(0, x / c - 0.5)), xi = fx | 0, tx = fx - xi, p = yi * W + xi, q = H > 1 ? p + W : p, bg = (b[p] * (1 - tx) + b[p + 1] * tx) * (1 - ty) + (b[q] * (1 - tx) + b[q + 1] * tx) * ty, v = ((g[y * w + x] / Math.max(20, bg)) * 255 - (weich ? 60 : 120)) * (weich ? 1.31 : 2.2); o[y * w + x] = v < 0 ? 0 : v > 255 ? 255 : v; } }
     return o;
   }
   /** Schräge der Zeilen, in waagerechten Streifen gemessen; Ergebnis: Steigung = a + b * y */
@@ -51,8 +51,8 @@
   function mitte(c, H) {
     const { g, w, h } = c, on = new Uint8Array(w); for (let x = 0; x < w; x++) { let n = 0; for (let y = 0; y < h; y++) if (g[y * w + x] < 175) n++; on[x] = n > H * 0.05 ? 1 : 0; }
     const G = []; for (let x = 0, s = -1, e = -1; x <= w; x++) { if (x < w && on[x]) { if (s < 0) s = x; e = x; } else if (s >= 0 && (x === w || x - e > H * 0.42)) { G.push([s, e]); s = -1; } }
-    const k = G.filter((q) => q[1] - q[0] > H * 0.25).sort((p, q) => Math.abs((p[0] + p[1]) / 2 - w / 2) - Math.abs((q[0] + q[1]) / 2 - w / 2))[0]; if (!k) return c;
-    const o = g.slice(), z = Math.round(H * 0.15); for (let x = 0; x < w; x++) if (x < k[0] - z || x > k[1] + z) for (let y = 0; y < h; y++) o[y * w + x] = 255; return { g: o, w, h };
+    const k = G.filter((q) => q[1] - q[0] > H * 0.25).sort((p, q) => Math.abs((p[0] + p[1]) / 2 - w / 2) - Math.abs((q[0] + q[1]) / 2 - w / 2))[0]; if (!k) return { ...c, voll: false }; if (k[0] < 2 || k[1] > w - 3) return { ...c, voll: false }; /* angeschnittene Zahl nicht deuten */
+    const o = g.slice(), z = Math.round(H * 0.15); for (let x = 0; x < w; x++) if (x < k[0] - z || x > k[1] + z) for (let y = 0; y < h; y++) o[y * w + x] = 255; return { g: o, w, h, voll: true };
   }
   /** Ausschnitt vergrößern (für das zweite Lesen und für die Kontrolle am Bildschirm) */
   function crop(g, w, h, x0, y0, x1, y1, z) {
@@ -67,6 +67,8 @@
     for (let y = 0; y < h; y++) for (let x = 0, s = -1, k = 0; x <= w; x++) { const d = x < w && dark(g[y * w + x]); if (d) { if (s < 0) s = x; k = 0; } else if (s >= 0 && (++k > 2 || x === w)) { if (x - s > L) for (let i = s; i < x && i < w; i++) wipe(i, y); s = -1; } }
     return o;
   }
+  /** blasse Schrift kräftiger machen */
+  function kontrast(c) { const n = new Uint32Array(256); for (const v of c.g) n[v]++; let s = 0, a = 0, b = 255; while (a < 254 && (s += n[a]) < c.g.length * 0.008) a++; s = 0; while (b > a + 1 && (s += n[b]) < c.g.length * 0.4) b--; const k = 255 / Math.max(24, b - 6 - a), g = c.g.map((v) => Math.max(0, Math.min(255, (v - a) * k))); return { ...c, g }; }
   const pgm = ({ g, w, h }) => { const t = `P5\n${w} ${h}\n255\n`, o = new Uint8Array(t.length + g.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); o.set(g, t.length); return o; };
   /* ---------- Text ---------- */
   const dist = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; };
@@ -75,7 +77,7 @@
   function which(words) {
     const t = words.map((x) => norm(x)).filter(Boolean), all = t.join(" "); let best = null;
     if (/urin|clearance|quotient|ratio|\/hdl|mchc?\b|vldl|kom\s?psa|frei/.test(all)) return null;
-    const muss = { hdl: /hdl/, ldl: /ldl/, vitd: /25.{0,2}oh|vit\w*[.\s-]*d(?![a-z])/, b12: /12/, hba1c: /a1/, psa: /psa/ }, nh = /non.?hdl|nhdl/.test(all), fett = /[hl]dl/.test(all);
+    const muss = { hdl: /hdl/, ldl: /ldl/, vitd: /25.{0,2}oh|vit\w*[.\s-]*d(?![a-z])/, b12: /12/, hba1c: /a1/, hb: /^(?!.*(a1|glyk)).*$/, psa: /psa/ }, nh = /non.?hdl|nhdl/.test(all), fett = /[hl]dl/.test(all);
     for (const [k, l] of Object.entries(LAB)) if (k === "chol" ? !fett && !nh : k === "nhdl" ? nh : !(nh && (k === "hdl" || k === "ldl")) && (!muss[k] || muss[k].test(all))) for (const n of l.w) for (const x of [...t, ...t.map((y, i) => y + "-" + (t[i + 1] || ""))]) {
       const d = dist(x, n), ok = n.length <= 4 ? d === 0 : d <= Math.floor(n.length * 0.25); if (!ok) continue; let s = n.length - d * 1.5; if (k === "egfr") s = /ckd/.test(all) ? 20 : /bis1|mdrd|bis\b/.test(all) ? 4 : 10; if (!best || s > best.s) best = { k, s };
     }
@@ -96,7 +98,7 @@
   /** Normalbereich nur übernehmen, wenn er zu dem Wert passt */
   function range(k, s, unit) { const m = s.replace(/[|_]/g, " ").replace(/\s+/g, " ").match(RANGE); if (!m) return ""; const U = LAB[k].u.find((u) => u[0] === unit) || LAB[k].u[0], n = m[0].match(/\d+(?:[.,]\d+)?/g).map((x) => +x.replace(",", ".")); if (n.some((x) => x > U[4] || x < U[3] / 4) || (n[1] !== undefined && n[1] <= n[0])) return ""; return m[0].replace(/\s/g, "").replace(/[-–—]/, " bis ").replace(/([<>])/, (c) => (c === "<" ? "unter " : "über ")).replace(/\./g, ","); }
   /** Datum der Blutabnahme: nicht Geburtstag, nicht Druckdatum */
-  function dates(lines) { const o = [], now = new Date(); for (const l of lines) { const t = l.words.map((w) => w.t).join(" "); for (const w of l.words) { const m = w.t.match(/(\d{1,2})\.(\d{1,2})\.(20\d\d|\d\d)(?!\d)/); if (!m) continue; const y = m[3].length === 2 ? 2000 + +m[3] : +m[3], d = new Date(y, m[2] - 1, +m[1]); if (d.getMonth() !== m[2] - 1 || d > now || y < 2005) continue; const s = `${y}-${String(m[2]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`; o.push({ s, x: (w.x0 + w.x1) / 2, y: w.y0, schlecht: /geb|druck|geboren/i.test(t) }); } } return o; }
+  function dates(lines) { const o = [], now = new Date(); for (const l of lines) { const t = l.words.map((w) => w.t).join(" "); for (let i = 0; i < l.words.length; i++) for (let n = 1; n <= 3 && i + n <= l.words.length; n++) { const W = l.words.slice(i, i + n), m = W.map((w) => w.t).join(" ").match(n === 1 ? /(\d{1,2})[.,](\d{1,2})[.,](20\d\d|\d\d)(?!\d)/ : /^\D?(\d\d)[.,\s]{1,2}(\d\d)[.,\s]{1,2}(20\d\d)\D?$/); if (!m) continue; const y = m[3].length === 2 ? 2000 + +m[3] : +m[3], d = new Date(y, m[2] - 1, +m[1]); if (d.getMonth() !== m[2] - 1 || d.getDate() !== +m[1] || d > now || y < 2005) continue; const s = `${y}-${String(m[2]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`; o.push({ s, x: (W[0].x0 + W[n - 1].x1) / 2, y: W[0].y0, schlecht: /geb|druck|geboren/i.test(t) }); break; } } return o; }
   /** Wörter in Zeilen ordnen (die Zeilen von Tesseract zerfallen bei Tabellen) */
   function lines(words) {
     const W = words.filter((w) => w.t.trim() && w.y1 - w.y0 > 5), hs = W.map((w) => w.y1 - w.y0).sort((a, b) => a - b), H = hs[hs.length >> 1] || 20, L = [];
@@ -105,29 +107,44 @@
   }
   /** Kern: bekommt Graubild und eine Lesefunktion ocr(bild, zahlen) -> [{t,x0,y0,x1,y1,c}] */
   async function read(g0, w, h, ocr, say = () => {}) {
-    say("Das Foto wird aufbereitet …"); let f = flat(g0, w, h); { const q = straight(f, w, h, slope(f, w, h)); f = q.g; w = q.w; } say("Der Text wird gelesen …");
+    say("Das Foto wird aufbereitet …"); let f = flat(g0, w, h), blass; { const n = slope(f, w, h), q = straight(f, w, h, n); blass = straight(flat(g0, w, h, true), w, h, n).g; f = q.g; w = q.w; } say("Der Text wird gelesen …");
     let q0 = lines(await ocr({ g: f, w, h }, false)), H = q0.H; const L1 = q0.L; f = rules(f, w, h, H);
     { const z = Math.max(1, Math.min(1.7, 30 / H)), W = await ocr(z > 1.05 ? crop(f, w, h, 0, 0, w, h, z) : { g: f, w, h }, false); if (z > 1.05) W.forEach((x) => { x.x0 /= z; x.x1 /= z; x.y0 /= z; x.y1 /= z; }); q0 = lines(W); }
     const L = q0.L, F = {}; H = q0.H;
     for (const l of L) { const i = l.words.findIndex((x) => /\d/.test(x.t) && NUM.test(clean(x.t)) && !/b.?12|a1c|25.?oh/i.test(x.t)), left = l.words.slice(0, Math.max(3, i < 0 ? 6 : i)).map((x) => x.t), m = which(left); if (!m) continue; if (!F[m.k] || F[m.k].s < m.s) F[m.k] = { s: m.s, l }; }
     const top = Math.min(h, ...Object.values(F).map((x) => x.l.c)), D = [...dates(L), ...dates(L1)].filter((d) => d.y < top + H * 6);
-    // Spalte der Werte: rechteste Zahl jeder Tabellenzeile, robuste Gerade
-    const cand = []; for (const l of L) { const n = l.words.filter((x) => NUM.test(clean(x.t)) && x.x0 > w * 0.3), t = l.words.map((x) => x.t).join(" "); if (l.words.length < 3 || !RANGE.test(t)) continue; const e = n[n.length - 1]; if (e) cand.push([l.c, (e.x0 + e.x1) / 2]); }
-    if (cand.length > 3 && !D.some((d) => !d.schlecht)) { // Datum steht über der Spalte: Kopfbereich vergrößert nachlesen
-      const cx = cand.slice(0, 5).reduce((a, c) => a + c[1], 0) / Math.min(5, cand.length), z = Math.min(3, 44 / H); for (const y of [cand[0][0] - H * 0.8, top]) { const y0 = Math.max(0, y - H * 9), x0 = Math.max(0, cx - H * 9), W = await ocr(crop(f, w, h, x0, y0, cx + H * 7, y, z), false); D.push(...dates(lines(W.map((q) => ({ ...q, x0: q.x0 / z + x0, x1: q.x1 / z + x0, y0: q.y0 / z + y0, y1: q.y1 / z + y0 }))).L)); if (D.some((d) => !d.schlecht)) break; }
+    /* Spalten: eine je Untersuchungstag. Zahlen rechts vom Normalwert werden von oben nach unten der nächsten Spalte zugeordnet. */
+    const mitX = (z) => (z.x0 + z.x1) / 2, rows = []; let re = [];
+    for (const l of L) { const t = l.words; let e = null; for (let i = 0; i < t.length && e === null; i++) for (let j = i; j < Math.min(t.length, i + 4); j++) { const q = t.slice(i, j + 1).map((z) => z.t).join(" ").replace(/[|_]/g, ""); if (t[i].x0 > w * 0.25 && RANGE.test(q) && /^\s*[<>\d]/.test(q)) { e = t[j].x1; if (/[-–—]\s*$/.test(q)) continue; const n = t[j + 1]; if (n && /^\d/.test(n.t) && /[-–—]$/.test(t[j].t)) e = n.x1; break; } } if (e !== null) re.push([l.c, e]); rows.push({ l, e }); }
+    const ro = re.map((x) => x[0]).sort((a, b) => a - b), kw = L.find((l) => l.words.some((z) => dist(norm(z.t), "normalwert") <= 3 || dist(norm(z.t), "referenzbereich") <= 4 || dist(norm(z.t), "einheit") <= 2)), obn = kw && kw.c < top ? kw.c + H * 0.9 : ro.length ? ro[0] : top, rm = re.map((x) => x[1]).sort((a, b) => a - b), rx = rm.length ? rm[rm.length >> 1] : w * 0.55, T = rows.map(({ l, e }) => ({ c: l.c, n: l.words.filter((z) => /\d/.test(z.t) && NUM.test(clean(z.t)) && z.x0 > (e ?? rx) + H * 0.8 && z.x1 - z.x0 > H * 0.7 && z.y1 - z.y0 < H * 1.6 && /^[<>]?\d/.test(z.t)).filter((z, i, a) => !i || mitX(z) - mitX(a[i - 1]) > H * 2.2) })).filter((x) => x.n.length && l0(x.c));
+    function l0(c) { return c >= obn - H * 0.5; }
+    const kopf = D.filter((d) => !d.schlecht && d.x > rx).sort((a, b) => a.x - b.x).filter((d, i, l) => !i || d.x - l[i - 1].x > H * 2.5);
+    const viele = (n) => T.filter((x) => x.n.length >= n).length >= Math.max(3, T.length * 0.3); let N = Math.max(1, kopf.length); while (N < 6 && viele(N + 1)) N++;
+    let sp = null; { const st = T.find((x) => x.n.length >= N && x.c > (kopf[0]?.y ?? 0)) || T[0]; if (st) { sp = kopf.length === N ? kopf.map((d) => d.x + H * 1.5) : st.n.slice(-N).map(mitX); } }
+    const lin = []; if (sp) {
+      const gap = N > 1 ? Math.min(...sp.slice(1).map((x, i) => x - sp[i])) : H * 9, z0 = sp.map(() => []), lauf = [...sp]; let von = kopf.length === N ? kopf[0].y : (T.find((x) => x.n.length >= N) || T[0]).c;
+      const geh = (R) => { const cur = [...lauf]; for (const x of R) for (const n of x.n) { const p = mitX(n); let i = 0; cur.forEach((c, j) => { if (Math.abs(c - p) < Math.abs(cur[i] - p)) i = j; }); const d = p - cur[i]; if (Math.abs(d) > gap * 0.5) continue; z0[i].push([x.c, p]); cur.forEach((c, j) => { cur[j] = c + d * (j === i ? 0.5 : 0.35); }); } };
+      geh(T.filter((x) => x.c >= von)); geh(T.filter((x) => x.c < von).reverse());
+      const steig = []; z0.forEach((P) => P.forEach((a, i) => P.slice(i + 1).forEach((b) => { if (Math.abs(b[0] - a[0]) > h * 0.06) steig.push((b[1] - a[1]) / (b[0] - a[0])); }))); steig.sort((a, b) => a - b); const mm = steig.length ? steig[steig.length >> 1] : 0;
+      z0.forEach((P, i) => { let m = mm; const e = []; P.forEach((a, k) => P.slice(k + 1).forEach((b) => { if (Math.abs(b[0] - a[0]) > h * 0.08) e.push((b[1] - a[1]) / (b[0] - a[0])); })); if (P.length > 5 && e.length) { e.sort((a, b) => a - b); m = e[e.length >> 1]; } const q = P.map((p) => p[1] - m * p[0]).sort((a, b) => a - b); const gr = (y) => q[q.length >> 1] + m * y; lin.push({ n: P.length, at: P.length ? (y) => { let S = 0, W = 2; for (const [py, px] of P) { const t = Math.exp(-(((py - y) / (H * 4)) ** 2)); S += t * (px - gr(py)); W += t; } return gr(y) + S / W; } : /* gewölbtes Papier: örtlich nachführen */ (y) => sp[i] + m * (y - von), datum: "" }); });
+      // Datum je Spalte: aus dem ersten Lesen, sonst den Kopf der Spalte vergrößert nachlesen
+      const gd = N > 1 ? gap : H * 14, nah = (l, L2) => l.filter((d) => !d.schlecht && Math.abs(d.x + H * 1.2 - L2.at(d.y)) < gd * 0.55).sort((a, b) => Math.abs(a.x + H * 1.2 - L2.at(a.y)) - Math.abs(b.x + H * 1.2 - L2.at(b.y)))[0];
+      for (const c of lin) c.datum = nah(D, c)?.s || "";
+      if (kw && kw.c < top) for (const c of lin) { if (c.datum) continue; const x = c.at(kw.c) - H * 1.2, hb = Math.min(H * 5, gd * 0.56), S = {}; // Kopfzeile, nur Ziffern, mehrfach
+        for (const [z, p] of [[52, 0.9], [66, 0.8], [80, 0.9], [66, 1.1]]) for (const dx of [0, -H * 0.8, H * 0.8]) { const t = (await ocr(kontrast(crop(blass, w, h, x + dx - hb, kw.c - H * p, x + dx + hb, kw.c + H * p, z / H)), true)).map((q) => q.t).join(" "), m = t.replace(/[^\d]/g, "").match(/^\d?([0-3]\d)([01]\d)(20\d\d)\d?$/); if (!m) continue; const e = dates([{ words: [{ t: `${m[1]}.${m[2]}.${m[3]}`, x0: 0, x1: 0, y0: 0 }] }])[0]; if (e) S[e.s] = (S[e.s] || 0) + 1; }
+        const q = Object.entries(S).sort((a, b) => b[1] - a[1]); if (q[0] && q[0][1] >= 2 && q[0][1] > 2 * (q[1]?.[1] || 0)) c.datum = q[0][0]; }
+      for (const y of [obn + H * 0.5, (ro[0] ?? top) - H * 0.4, (ro[1] ?? top) - H * 0.4, top - H * 0.5]) { if (lin.every((c) => c.datum)) break; const y0 = Math.max(0, y - H * 7), x0 = Math.max(0, lin[0].at(y) - H * 7), x1 = lin[N - 1].at(y) + H * 6; for (const z of [2, 3]) { const W = await ocr(kontrast(crop(blass, w, h, x0, y0, x1, y, (z * 24) / H)), false), k = (z * 24) / H, E = dates(lines(W.map((q) => ({ ...q, x0: q.x0 / k + x0, x1: q.x1 / k + x0, y0: q.y0 / k + y0, y1: q.y1 / k + y0 }))).L); for (const c of lin) c.datum ||= nah(E, c)?.s || ""; if (lin.every((c) => c.datum)) break; } }
     }
-    const good = D.filter((d) => !d.schlecht), col = good.length ? good[good.length - 1] : null; let m = 0, q = null;
-    if (cand.length > 3) { const sl = []; cand.forEach((a, i) => cand.slice(i + 1).forEach((b) => { if (Math.abs(b[0] - a[0]) > h * 0.08) sl.push((b[1] - a[1]) / (b[0] - a[0])); })); sl.sort((a, b) => a - b); m = sl.length ? sl[sl.length >> 1] : 0; const r = cand.map((c) => c[1] - m * c[0]).sort((a, b) => a - b); q = r[r.length >> 1]; }
-    const at = (y) => (q === null ? null : q + m * y), out = [], K = Object.keys(F); let i = 0;
-    for (const k of Object.keys(LAB).filter((x) => K.includes(x))) {
-      say(`Werte werden geprüft: ${++i} von ${K.length}`); const l = F[k].l, x = at(l.c), nums = l.words.filter((z) => NUM.test(clean(z.t)) && z.x0 > w * 0.25), text = l.words.map((z) => z.t).join(" "), name = l.words.slice(0, 5).map((z) => z.t).join(" ").replace(/b\s?12/i, "");
-      const pickN = x === null ? nums[nums.length - 1] : nums.filter((z) => Math.abs((z.x0 + z.x1) / 2 - x) < w * 0.05).sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - x) - Math.abs((b.x0 + b.x1) / 2 - x))[0], cx = pickN ? (pickN.x0 + pickN.x1) / 2 : x; if (cx === null || cx === undefined) continue;
-      const cy = pickN ? (pickN.y0 + pickN.y1) / 2 : l.c, first = pickN ? value(k, pickN.t, text) : null, reads = [];
-      for (const [pad, z] of [[1, 3], [0.85, 4]]) { const c = crop(f, w, h, cx - H * 3, cy - H * pad, cx + H * 3, cy + H * pad, z * (20 / Math.max(12, H)) * 0.9); const r = (await ocr(mitte(c, H * z * (20 / Math.max(12, H)) * 0.9), true)).map((z) => z.t).join(" ").match(/\d{1,5}(?:[.,]\d{1,3})?/g); const v = r && value(k, r.sort((a, b) => b.length - a.length)[0], text); if (v) reads.push(v); }
-      const all = [first, ...reads].filter(Boolean); if (!all.length) continue; const n = {}; all.forEach((v) => { const s = v.v + v.u; (n[s] ||= { ...v, c: 0, ok: false }).c += v.ok ? 1.5 : 1; n[s].ok ||= v.ok; }); const b = Object.values(n).sort((a, c) => c.c - a.c)[0];
-      const x0 = Math.min(...l.words.slice(0, 2).map((z) => z.x0)); out.push({ k, v: b.v, u: b.u, r: range(k, l.words.filter((z) => z.x1 < cx - H).map((z) => z.t).join(" ").slice(name.length > 3 ? 4 : 0), b.u), sicher: b.ok && b.c >= 3 && Object.keys(n).length === 1, box: [Math.max(0, x0 - H * 0.5), l.c - H * 1.05, Math.max(0, x0 - H * 0.5) + H * 11, l.c + H * 1.05], zahl: [cx - H * 3, cy - H * 1.05, cx + H * 3, cy + H * 1.05] });
+    const K = Object.keys(LAB).filter((x) => F[x]), S = lin.map((c) => ({ datum: c.datum, werte: [] })); let i = 0;
+    for (const k of K) for (const [si, c] of lin.entries()) {
+      say(`Werte werden geprüft: ${++i} von ${K.length * lin.length}`); const l = F[k].l, x = c.at(l.c), text = l.words.map((z) => z.t).join(" "), gd = N > 1 ? Math.min(...lin.filter((o) => o !== c).map((o) => Math.abs(o.at(l.c) - x))) : w * 0.12;
+      const nums = l.words.filter((z) => /\d/.test(z.t) && NUM.test(clean(z.t)) && Math.abs(mitX(z) - x) < Math.min(gd * 0.42, w * 0.06)).sort((a, b) => Math.abs(mitX(a) - x) - Math.abs(mitX(b) - x)), pickN = nums[0], cx = pickN ? mitX(pickN) : x, cy = pickN ? (pickN.y0 + pickN.y1) / 2 : l.c, first = pickN ? value(k, pickN.t, text) : null, reads = [], hb = Math.min(H * 3, gd * 0.62);
+      for (const [pad, z] of [[1, 3], [0.85, 4]]) { const zz = z * (20 / Math.max(12, H)) * 0.9, b = mitte(crop(f, w, h, cx - hb, cy - H * pad, cx + hb, cy + H * pad, zz), H * zz); if (!b.voll) continue; const r = (await ocr(b, true)).map((q) => q.t).join(" ").match(/\d{1,5}(?:[.,]\d{1,3})?/g), v = r && value(k, r.sort((a, b) => b.length - a.length)[0], text); if (v) reads.push(v); }
+      const all = [first, ...reads].filter(Boolean); if (!all.length || (!first && reads.length < 2)) continue; const n = {}; all.forEach((v) => { const s = v.v + v.u; (n[s] ||= { ...v, c: 0, ok: false }).c += v.ok ? 1.5 : 1; n[s].ok ||= v.ok; }); const b = Object.values(n).sort((a, c) => c.c - a.c)[0], x0 = Math.min(...l.words.slice(0, 2).map((z) => z.x0)), nm = l.words.filter((z) => z.x1 < lin[0].at(l.c) - H && z.x0 > w * 0.25).map((z) => z.t).join(" ");
+      S[si].werte.push({ k, v: b.v, u: b.u, r: range(k, nm, b.u), sicher: b.ok && b.c >= 3 && Object.keys(n).length === 1, rx: rm.length ? rx : 0, c: l.c, box: [Math.max(0, x0 - H * 0.5), l.c - H * 1.05, Math.max(0, x0 - H * 0.5) + H * 11, l.c + H * 1.05], zahl: [cx - hb, cy - H * 1.05, cx + hb, cy + H * 1.05] });
     }
-    return { werte: out, datum: col ? col.s : "", daten: [...new Set(good.map((d) => d.s))], bild: { g: f, w, h }, H };
+    for (const k of K) { const W = S.flatMap((s) => s.werte.filter((x) => x.k === k)); if (!W.length || !W[0].rx || W.some((x) => x.r)) continue; const e = W[0], z = 40 / H, t = (await ocr(kontrast(crop(blass, w, h, e.rx - H * 7, e.c - H * 0.95, e.rx + H * 2.5, e.c + H * 0.95, z)), false)).map((q) => q.t).join(" "); for (const x of W) x.r = range(k, t, x.u); }
+    return { spalten: S.filter((s) => s.werte.length), bild: { g: f, w, h }, H };
   }
   const X = { LAB, read, pgm, crop, flat, slope, straight, value, which, range, lines };
   if (typeof module !== "undefined") module.exports = X; else window.ZET = X;

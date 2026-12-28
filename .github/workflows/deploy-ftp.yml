@@ -23,6 +23,15 @@ jobs:
             test -f "$f" || { echo "::error::Fehlt: $f"; exit 1; }
           done
 
+      - name: Beide Apps auf Syntaxfehler prüfen (sonst wird nichts hochgeladen)
+        run: |
+          F=0
+          for f in $(find public -name '*.php'); do php -l "$f" > /dev/null || { echo "::error file=$f::PHP-Fehler"; F=1; }; done
+          for f in $(find public/fit public/immerjung -maxdepth 1 -name '*.js'); do node --check "$f" || { echo "::error file=$f::JavaScript-Fehler"; F=1; }; done
+          # Jede Datei aus der Offline-Liste muss es geben, sonst startet die App ohne Internet nicht
+          for a in fit immerjung; do for f in $(grep -o 'const SHELL = \[[^]]*' public/$a/sw.js | grep -o '"[^"]*"' | tr -d '"' | grep -v '^\./$\|^/\|^http\|?'); do test -e "public/$a/$f" || { echo "::error::public/$a/$f fehlt, steht aber in sw.js"; F=1; }; done; done
+          exit $F
+
       - name: lftp installieren
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 

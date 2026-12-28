@@ -25,7 +25,7 @@ class Takt : BroadcastReceiver() {
 
     override fun onReceive(c: Context, i: Intent) {
         val app = c.applicationContext; stellen(app); SturzService.starten(app)
-        if (System.currentTimeMillis() - HealthSync.prefs(app).getLong("last", 0) < 10 * 60_000L) return // gerade erst übertragen
+        if (!(BuildConfig.DEBUG && i.hasExtra("sofort")) && System.currentTimeMillis() - HealthSync.prefs(app).getLong("last", 0) < 10 * 60_000L) return // gerade erst übertragen
         val fertig = goAsync(); val wach = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "immerjung:takt").apply { acquire(50_000) }
         CoroutineScope(Dispatchers.Default).launch {
             try { withTimeoutOrNull(45_000) { HealthSync.log(app, "Takt: " + HealthSync.run(app)) } } catch (e: Exception) { HealthSync.log(app, "Takt-Fehler: ${e.message}") }

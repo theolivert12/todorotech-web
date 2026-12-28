@@ -211,38 +211,45 @@
   }
 
   /* ================= Diagramm ================= */
-  function chart(series, { target = null, unit = "", height = 190, dec = 0, yMin = null, yMax = null } = {}) {
-    const W = 360, H = height, P = { l: 38, r: 12, t: 14, b: 26 };
+  /** Runde Teilstriche zwischen a und b */
+  function niceTicks(a, b, n = 4) { const r = (b - a || 1) / n, p = 10 ** Math.floor(Math.log10(r)), st = [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= r - 1e-9), o = []; for (let v = Math.floor(a / st + 1e-6) * st; v <= Math.ceil(b / st - 1e-6) * st + st / 1e3; v += st) o.push(+v.toFixed(6)); return { t: o, dec: st % 1 ? (String(+st.toFixed(6)).split(".")[1] || "").length : 0 }; }
+  /** Welche Punkte beschriftet werden: letzter, höchster, tiefster, bei wenigen alle */
+  const labelIdx = (v, low = true) => { const n = v.length; return [...new Set([n - 1, v.indexOf(Math.max(...v)), ...(low ? [v.indexOf(Math.min(...v)), 0] : []), ...(n <= 7 ? v.keys() : [])])]; };
+  /** Beschriftung der Zeitachse ohne Überlappung; der jüngste Tag steht immer da */
+  function axisLabels(tk, X, l, r, max = 7) { let out = []; for (let every = Math.max(1, Math.ceil(tk.length / max)); every <= Math.max(1, tk.length); every++) { let ok = true, prev = Infinity; out = []; for (let i = tk.length - 1; i >= 0; i -= every) { const x = X(tk[i].x), w = String(tk[i].l).length * 6.9, a = x < l + 22 ? "start" : x > r - 22 ? "end" : "middle", q = a === "start" ? x : a === "end" ? x - w : x - w / 2; if (q + w > prev - 6) { if (i >= every) { ok = false; break; } continue; } prev = q; out.push({ ...tk[i], px: x, a }); } if (ok) break; } return out; }
+  /** Zahl an einen Punkt setzen, ohne andere Zahlen zu überdecken. used: Liste belegter Flächen */
+  function putLabel(used, x, y, txt, { l = 0, r = 360, top = 0, bot = 999, size = 11, up = true } = {}) { const w = String(txt).length * size * 0.62, cx = Math.min(r - w / 2, Math.max(l + w / 2, x)); for (const yy of up ? [y - 8, y + size + 8] : [y + size + 8, y - 8]) { const q = [cx - w / 2 - 2, yy - size, cx + w / 2 + 2, yy + 2]; if (q[1] < top || q[3] > bot || used.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1])) continue; used.push(q); return `<text x="${cx.toFixed(1)}" y="${yy.toFixed(1)}" text-anchor="middle" class="cv" font-size="${size}">${txt}</text>`; } return ""; }
+  function chart(series, { target = null, unit = "", height = 190, dec = 0, yMin = null, yMax = null, x: xName = "Datum" } = {}) {
+    const W = 360, H = height + 26, P = { l: 44, r: 10, t: 24, b: 38 };
     const pts = series.flatMap((s) => s.pts);
     if (pts.length < 1) return `<div class="empty">Noch keine Daten in diesem Zeitraum.</div>`;
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]).concat(target != null ? [target] : []);
     let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
-    let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * 0.12 || Math.abs(y1) * 0.1 || 1; y0 -= pad; y1 += pad;
-    if (series.some((s) => s.zero || s.bars)) y0 = Math.min(0, y0); // Balken immer ab 0
-    if (y0 < 0 && Math.min(...ys) >= 0) y0 = 0; // keine negativen Achsenwerte bei nur positiven Daten
+    const raw0 = Math.min(...ys), raw1 = Math.max(...ys), pad = (raw1 - raw0) * 0.1 || Math.abs(raw1) * 0.1 || 1; let y0 = raw0 - pad, y1 = raw1 + pad;
+    if (series.some((s) => s.zero || s.bars)) y0 = Math.min(0, raw0); // Balken immer ab 0
+    if (y0 < 0 && raw0 >= 0) y0 = 0; // keine negativen Achsenwerte bei nur positiven Daten
     if (yMin != null) y0 = yMin; if (yMax != null) y1 = yMax;
-    const X = (x) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r), Y = (y) => H - P.b - ((y - y0) / (y1 - y0)) * (H - P.t - P.b);
-    let g = "";
-    for (let i = 0; i <= 4; i++) {
-      const yv = y0 + ((y1 - y0) * i) / 4, yy = Y(yv);
-      g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="rgba(148,163,184,.2)"/>`;
-      g += `<text x="${P.l - 6}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#8A94A6" font-family="JetBrains Mono">${fmt(yv, y1 - y0 < 10 ? 1 : 0)}</text>`;
-    }
-    const tk = dayTicks(x0, x1), every = Math.max(1, Math.ceil(tk.length / 9));
-    tk.forEach((t, i) => { const xx = X(t.x); if (t.strong) g += `<line x1="${xx}" x2="${xx}" y1="${P.t}" y2="${H - P.b}" stroke="rgba(148,163,184,.12)"/>`;
-      if (i % every === 0) g += `<text x="${xx}" y="${H - 8}" text-anchor="${xx < P.l + 22 ? "start" : xx > W - P.r - 22 ? "end" : "middle"}" font-size="9" fill="#8A94A6" font-family="JetBrains Mono" font-weight="${t.strong ? 700 : 400}">${t.l}</text>`; });
-    if (target != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W - P.r}" y="${Y(target) - 5}" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".7" font-family="JetBrains Mono">Ziel ${fmt(target, dec)}</text>`;
+    const T = niceTicks(y0, y1, yMax != null ? Math.min(5, yMax - y0) : height < 150 ? 3 : 4); y0 = T.t[0]; y1 = T.t[T.t.length - 1];
+    const bw = Math.max(3, Math.min(22, ((W - P.l - P.r) / Math.max(1, ...series.filter((s) => s.bars).map((s) => s.pts.length))) * 0.62)), inn = series.some((s) => s.bars) ? bw / 2 + 2 : 5;
+    const X = (x) => P.l + inn + ((x - x0) / (x1 - x0)) * (W - P.l - P.r - 2 * inn), Y = (y) => H - P.b - ((y - y0) / (y1 - y0)) * (H - P.t - P.b);
+    let g = `<text x="2" y="12" font-size="11" class="ct">${esc(unit || (series.length === 1 ? series[0].name : ""))}</text><text x="${(P.l + W - P.r) / 2}" y="${H - 4}" text-anchor="middle" font-size="11" class="ct">${xName}</text>`, lab = "";
+    T.t.forEach((yv) => { const yy = Y(yv); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="rgba(148,163,184,.28)"/><text x="${P.l - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#8A94A6" font-family="JetBrains Mono">${fmt(yv, T.dec)}</text>`; });
+    const tk = dayTicks(x0, x1), xl = axisLabels(tk, X, P.l, W - P.r);
+    tk.forEach((t) => { const xx = X(t.x); if (t.strong) g += `<line x1="${xx}" x2="${xx}" y1="${P.t}" y2="${H - P.b}" stroke="rgba(148,163,184,.14)"/>`; });
+    xl.forEach((t) => { g += `<text x="${t.px}" y="${H - P.b + 15}" text-anchor="${t.a}" font-size="11" fill="#8A94A6" font-family="JetBrains Mono" font-weight="${t.strong ? 700 : 400}">${t.l}</text>`; });
+    const used = [];
+    if (target != null) { g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="5 5"/>`; const z = `Ziel ${fmt(target, dec)}`; lab += `<text x="${P.l + 4}" y="${Y(target) - 5}" font-size="11" class="ct">${z}</text>`; used.push([P.l, Y(target) - 17, P.l + 10 + z.length * 6.8, Y(target) + 2]); }
     series.forEach((s) => {
       const sp = [...s.pts].sort((a, b) => a[0] - b[0]);
       const path = sp.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
       if (s.area && sp.length > 1) g += `<path d="${path} L${X(sp[sp.length - 1][0])} ${H - P.b} L${X(sp[0][0])} ${H - P.b}Z" fill="${s.color}" fill-opacity=".12"/>`;
-      if (s.bars) sp.forEach((p) => { g += `<rect x="${X(p[0]) - 3}" y="${Y(p[1])}" width="6" height="${Math.max(0, H - P.b - Y(p[1]))}" rx="2" fill="${s.color}" fill-opacity=".85"/>`; });
+      if (s.bars) sp.forEach((p) => { g += `<rect x="${X(p[0]) - bw / 2}" y="${Y(p[1])}" width="${bw}" height="${Math.max(0, H - P.b - Y(p[1]))}" rx="2" fill="${s.color}" fill-opacity=".85"/>`; });
       else g += `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-      const last = sp[sp.length - 1];
-      if (!s.bars) g += `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="${sp.length === 1 ? 5 : 4}" fill="${s.color}"/>`;
+      if (!s.bars) (sp.length <= 14 ? sp : [sp[sp.length - 1]]).forEach((p, i, a) => { g += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${i === a.length - 1 ? 4.5 : 3}" fill="${s.color}"/>`; });
+      if (sp.length) for (const i of series.length > 1 && !s.bars ? [sp.length - 1] : labelIdx(sp.map((p) => p[1]), !s.bars)) if (!s.bars || sp[i][1] > 0) lab += putLabel(used, X(sp[i][0]), Y(sp[i][1]), fmt(sp[i][1], sp[i][1] % 1 ? Math.max(dec, 1) : 0), { l: P.l, r: W, top: 12, bot: H - P.b, up: s.bars || i === 0 || i === sp.length - 1 || sp[i][1] >= (sp[i - 1][1] + sp[i + 1][1]) / 2 });
     });
-    const legend = series.length > 1 ? `<div class="btns small muted">${series.map((s) => `<span><i style="display:inline-block;width:10px;height:3px;background:${s.color};vertical-align:middle;margin-right:5px"></i>${esc(s.name)}</span>`).join(" ")}</div>` : "";
-    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${esc(unit)}">${g}</svg>${legend}</div>`;
+    const legend = series.length > 1 ? `<div class="btns small muted">${series.map((s) => `<span><i style="display:inline-block;width:12px;height:${s.bars ? 10 : 3}px;border-radius:2px;background:${s.color};vertical-align:middle;margin-right:5px"></i>${esc(s.name)}</span>`).join(" ")}</div>` : "";
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${esc(unit || series.map((s) => s.name).join(", "))}">${g}${lab}</svg>${legend}</div>`;
   }
   // Zeitachse: Wochentage bzw. Montage/Monate – je nach Zeitraum
   const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -1136,7 +1143,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, vergleich, nextVgl, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
+    niceTicks, labelIdx, putLabel, axisLabels, dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, vergleich, nextVgl, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

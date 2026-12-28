@@ -15,7 +15,7 @@
      panels: [{ title, unit, fmt(v), invert, target, height, series: [{ name, color, kind: line|area|dots|bars, pts: [[x,y,meta]] }] }]
      ===================================================================== */
   function zchart(el, cfg) {
-    const W = el.clientWidth || 360, PAD_L = 40, PAD_R = 10;
+    const W = el.clientWidth || 360, PAD_L = 44, PAD_R = 10;
     const allX = cfg.panels.flatMap((p) => p.series.flatMap((s) => s.pts.map((q) => q[0])));
     if (!allX.length) { el.innerHTML = `<div class="empty">Noch keine Daten.</div>`; return; }
     const X0 = Math.min(...allX), X1 = Math.max(...allX) === X0 ? X0 + 1 : Math.max(...allX);
@@ -25,35 +25,38 @@
     el.innerHTML = `<div class="zc-read"></div><div class="zc-panels"></div><div class="zc-bar"><span class="zc-range"></span><span><button data-z="out" aria-label="Herauszoomen">−</button><button data-z="in" aria-label="Hineinzoomen">+</button><button data-z="reset" aria-label="Zurücksetzen">↺</button></span></div>`;
     const P = $(".zc-panels", el), R = $(".zc-read", el), RG = $(".zc-range", el);
     const near = (pts, x) => { let lo = 0, hi = pts.length - 1; if (hi < 0) return null; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m][0] < x) lo = m; else hi = m; } return Math.abs(pts[lo][0] - x) <= Math.abs(pts[hi][0] - x) ? pts[lo] : pts[hi]; };
-    const sx = (x) => PAD_L + ((x - v0) / (v1 - v0)) * (W - PAD_L - PAD_R);
-    const ix = (px) => v0 + ((px - PAD_L) / (W - PAD_L - PAD_R)) * (v1 - v0);
+    const IN = cfg.panels.some((p) => p.series.some((s) => s.kind === "bars")) ? 11 : 0, sx = (x) => PAD_L + IN + ((x - v0) / (v1 - v0)) * (W - PAD_L - PAD_R - 2 * IN);
+    const ix = (px) => v0 + ((px - PAD_L - IN) / (W - PAD_L - PAD_R - 2 * IN)) * (v1 - v0);
     function draw() {
       P.innerHTML = cfg.panels.map((p, pi) => {
-        const H = p.height || 140, top = 8, bot = 18;
+        const last_ = pi === cfg.panels.length - 1, H = (p.height || 140) + 22 + (last_ ? 16 : 0), top = 14, bot = last_ ? 38 : 10, kopf = `${esc(p.title)}${p.unit && !p.title.includes(p.unit) ? `, ${esc(p.unit)}` : ""}`;
         const vis = p.series.map((s) => s.pts.filter((q) => q[0] >= v0 - (v1 - v0) * 0.02 && q[0] <= v1 + (v1 - v0) * 0.02));
         let ys = vis.flat().map((q) => q[1]).filter((y) => y != null && isFinite(y)); if (p.target != null) ys.push(p.target);
-        if (!ys.length) return `<div class="zc-p"><span class="zc-t">${esc(p.title)}</span><div class="empty small">keine Werte im Ausschnitt</div></div>`;
-        let y0 = Math.min(...ys), y1 = Math.max(...ys); if (p.zero) y0 = Math.min(0, y0); const pad_ = (y1 - y0) * 0.1 || Math.abs(y1) * 0.05 || 1; y0 -= pad_; y1 += pad_; if (p.zero) y0 = Math.max(y0, 0);
+        if (!ys.length) return `<div class="zc-p"><span class="zc-t">${kopf}</span><div class="empty small">keine Werte im Ausschnitt</div></div>`;
+        let y0 = Math.min(...ys), y1 = Math.max(...ys); const nul = p.zero || p.series.some((s) => s.kind === "bars"), pos = y0 >= 0; if (nul) { y0 = Math.min(0, y0); y1 = Math.max(0, y1); } const pad_ = (y1 - y0) * 0.1 || Math.abs(y1) * 0.05 || 1; y0 -= pad_; y1 += pad_; if (nul && pos) y0 = 0;
         const sy = (y) => { const r = (y - y0) / (y1 - y0); return top + (p.invert ? r : 1 - r) * (H - top - bot); };
-        const grid = [0, 0.5, 1].map((r) => { const y = y0 + (y1 - y0) * r; return `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${sy(y)}" y2="${sy(y)}" class="zc-g"/><text x="${PAD_L - 6}" y="${sy(y) + 3}" text-anchor="end" class="zc-l">${(p.fmt || ((v) => fmt(v, 0)))(y)}</text>`; }).join("");
+        const T = p.invert || /pace/.test(String(p.fmt)) ? [0, 0.33, 0.67, 1].map((r) => y0 + (y1 - y0) * r) : F.niceTicks(y0, y1, H < 130 ? 2 : 4).t; if (!p.invert && T.length > 1) { y0 = T[0]; y1 = T[T.length - 1]; }
+        const grid = T.map((y) => { return `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${sy(y)}" y2="${sy(y)}" class="zc-g"/><text x="${PAD_L - 6}" y="${sy(y) + 3}" text-anchor="end" class="zc-l">${(p.fmt || ((v) => fmt(v, 0)))(y)}</text>`; }).join("");
         const ser = p.series.map((s, si) => {
           const pts = vis[si].filter((q) => q[1] != null && isFinite(q[1])); if (!pts.length) return "";
-          if (s.kind === "bars") { const bw = Math.max(2, Math.min(18, ((W - PAD_L - PAD_R) / Math.max(1, pts.length)) * 0.7)); return pts.map((q) => `<rect x="${sx(q[0]) - bw / 2}" y="${sy(Math.max(q[1], y0))}" width="${bw}" height="${Math.max(1, sy(y0) - sy(Math.max(q[1], y0)))}" rx="2" fill="${s.color}" opacity=".85"/>`).join(""); }
+          if (s.kind === "bars") { const bw = Math.max(2, Math.min(18, ((W - PAD_L - PAD_R) / Math.max(1, pts.length)) * 0.7)); return pts.map((q) => `<rect x="${sx(q[0]) - bw / 2}" y="${Math.min(sy(q[1]), sy(Math.max(0, y0)))}" width="${bw}" height="${Math.max(1, Math.abs(sy(Math.max(0, y0)) - sy(q[1])))}" rx="2" fill="${s.color}" opacity=".85"/>`).join(""); }
           if (pts.length === 1) return `<circle cx="${sx(pts[0][0])}" cy="${sy(pts[0][1])}" r="5" fill="${s.color}"/>`; // einzelner Messwert
           if (s.kind === "dots") return pts.map((q) => `<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="${pts.length > 60 ? 3 : 4.5}" fill="${s.color}" opacity=".9"/>`).join("");
           const d = pts.map((q, i) => `${i ? "L" : "M"}${sx(q[0]).toFixed(1)} ${sy(q[1]).toFixed(1)}`).join(" ");
           return (s.kind === "area" ? `<path d="${d} L${sx(pts[pts.length - 1][0])} ${H - bot} L${sx(pts[0][0])} ${H - bot}Z" fill="${s.color}" opacity=".15"/>` : "") + `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
         }).join("");
-        const tgt = p.target != null ? `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${sy(p.target)}" y2="${sy(p.target)}" class="zc-tg"/>` : "";
+        const tgt = p.target != null ? `<line x1="${PAD_L}" x2="${W - PAD_R}" y1="${sy(p.target)}" y2="${sy(p.target)}" class="zc-tg"/>${p.target ? `<text x="${PAD_L + 4}" y="${sy(p.target) - 5}" class="ct" font-size="11">Ziel ${(p.fmt || ((v) => fmt(v, 0)))(p.target)}</text>` : ""}` : "";
         const tk = dateAxis ? F.dayTicks(v0, v1) : null, ev = tk ? Math.max(1, Math.ceil(tk.length / 7)) : 1;
-        const xl = pi !== cfg.panels.length - 1 ? "" : tk ? tk.map((t, i) => (t.strong ? `<line x1="${sx(t.x)}" x2="${sx(t.x)}" y1="${top}" y2="${H - bot}" class="zc-g" opacity=".5"/>` : "") + (i % ev === 0 ? `<text x="${sx(t.x)}" y="${H - 4}" text-anchor="${sx(t.x) < PAD_L + 22 ? "start" : sx(t.x) > W - PAD_R - 22 ? "end" : "middle"}" class="zc-l"${t.strong ? ' font-weight="700"' : ""}>${esc(t.l)}</text>` : "")).join("") : [0, 0.5, 1].map((r) => { const x = v0 + (v1 - v0) * r; return `<text x="${sx(x)}" y="${H - 4}" text-anchor="${r === 0 ? "start" : r === 1 ? "end" : "middle"}" class="zc-l">${esc(xfmt(x))}</text>`; }).join("");
+        const xl = pi !== cfg.panels.length - 1 ? "" : tk ? tk.map((t) => (t.strong ? `<line x1="${sx(t.x)}" x2="${sx(t.x)}" y1="${top}" y2="${H - bot}" class="zc-g" opacity=".5"/>` : "")).join("") + F.axisLabels(tk, sx, PAD_L, W - PAD_R).map((t) => `<text x="${t.px}" y="${H - bot + 15}" text-anchor="${t.a}" class="zc-l"${t.strong ? ' font-weight="700"' : ""}>${esc(t.l)}</text>`).join("") : [0, 0.5, 1].map((r) => { const x = v0 + (v1 - v0) * r; return `<text x="${sx(x)}" y="${H - bot + 15}" text-anchor="${r === 0 ? "start" : r === 1 ? "end" : "middle"}" class="zc-l">${esc(xfmt(x))}</text>`; }).join("");
+        // Zahlen am letzten, höchsten und tiefsten Wert; beim Ablesen mit dem Finger ausgeblendet
+        const zahlen = () => { const used = []; return p.series.map((s, si) => { if (s.name === "Trend" || s.name === "Plan") return ""; const q = vis[si].filter((z) => z[1] != null && isFinite(z[1])); if (!q.length) return ""; const f = p.fmt || ((v) => fmt(v, 0)), v = q.map((z) => z[1]); return (p.series.length > 1 && s.kind !== "dots" && s.kind !== "bars" ? [q.length - 1] : F.labelIdx(v, s.kind !== "bars")).map((i) => (s.kind === "bars" && !(v[i] > 0) ? "" : F.putLabel(used, sx(q[i][0]), sy(v[i]), f(v[i]), { l: PAD_L, r: W, top: 2, bot: H - bot }))).join(""); }).join(""); };
         const cx = cross != null ? `<line x1="${sx(cross)}" x2="${sx(cross)}" y1="${top}" y2="${H - bot}" class="zc-x"/>` + p.series.map((s) => { const q = near(s.pts, cross); return q && q[1] != null && q[0] >= v0 && q[0] <= v1 ? `<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="5" fill="${s.color}" stroke="#0B1120" stroke-width="2"/>` : ""; }).join("") : "";
-        return `<div class="zc-p"><span class="zc-t">${esc(p.title)}</span><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}${tgt}${ser}${xl}${cx}</svg></div>`;
+        return `<div class="zc-p"><span class="zc-t">${kopf}</span><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}${tgt}${ser}${xl}${last_ ? `<text x="${(PAD_L + W - PAD_R) / 2}" y="${H - 4}" text-anchor="middle" class="ct" font-size="11">${esc(cfg.xname || (dateAxis ? "Datum" : "Kilometer"))}</text>` : ""}${cx || zahlen()}</svg></div>`;
       }).join("");
       RG.textContent = `${xfmt(v0)} – ${xfmt(v1)}${v0 > X0 || v1 < X1 ? " · gezoomt" : ""}`;
       if (cross != null) {
         R.innerHTML = `<b>${esc(xfmt(cross))}</b>` + cfg.panels.flatMap((p) => p.series.map((s) => { const q = near(s.pts, cross); return q && q[1] != null ? `<span style="--c:${s.color}">${esc(s.name || p.title)} <b>${(p.fmt || ((v) => fmt(v, 1)))(q[1])}</b>${p.unit ? " " + esc(p.unit) : ""}</span>` : ""; })).join("");
-      } else R.innerHTML = `<span class="muted small">${cfg.hint || "Finger ziehen = Werte ablesen · zwei Finger = zoomen · doppelt tippen = zurück"}</span>`;
+      } else R.innerHTML = (cfg.panels.some((p) => p.series.length > 1) ? cfg.panels.flatMap((p) => (p.series.length > 1 ? p.series.map((s) => `<span style="--c:${s.color}">${esc(s.name || p.title)}</span>`) : [])).join("") : "") + `<span class="muted small zc-hint">${cfg.hint || "Finger ziehen = Werte ablesen · zwei Finger = zoomen · doppelt tippen = zurück"}</span>`;
     }
     const clamp = () => { const span = Math.max((X1 - X0) / 200, v1 - v0); if (span >= X1 - X0) { v0 = X0; v1 = X1; return; } v1 = v0 + span; if (v0 < X0) { v1 += X0 - v0; v0 = X0; } if (v1 > X1) { v0 -= v1 - X1; v1 = X1; } };
     const zoom = (f, cx) => { cx = cx ?? (v0 + v1) / 2; v0 = cx - (cx - v0) * f; v1 = cx + (v1 - cx) * f; clamp(); draw(); };

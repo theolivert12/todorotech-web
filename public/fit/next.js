@@ -373,7 +373,7 @@
     const main = ["bench", "squat", "deadlift", "ohp", "pullup", "bb_row"].filter((k) => lifts(k).length);
     const cols = ["#FB3B63", "#34D399", "#38BDF8", "#FBBF24", "#A78BFA", "#F97316"];
     root.innerHTML = `<section class="card"><div class="card-head"><h2>Muskel-Heatmap</h2><a class="small" href="#w">Training →</a></div>${heatmap(muscleSets(ws0))}</section>
-      <section class="card"><div><h2>Volumen pro Woche</h2><p class="small muted">Körpergewicht anteilig mitgerechnet</p></div>${chart([{ name: "kg", color: "#FB3B63", bars: true, zero: true, pts: weeks }])}</section>
+      <section class="card"><div><h2>Volumen pro Woche</h2><p class="small muted">Körpergewicht anteilig mitgerechnet</p></div>${chart([{ name: "Kilogramm pro Woche", color: "#FB3B63", bars: true, zero: true, pts: weeks }])}</section>
       ${main.length ? `<section class="card"><h2>1RM-Verlauf</h2>${chart(main.map((k, i) => ({ name: LIBK[k].n, color: cols[i], pts: dailyAgg(lifts(k), "max", (e) => e.meta?.e1rm || e1rm(e.v2 || 0, e.v1 || 0)).sort((a, b) => a[0] - b[0]) })), { dec: 0 })}</section>` : `<section class="card"><p class="empty">Logge Trainings mit Gewicht über „Krafttraining“, dann siehst du hier deinen 1RM-Verlauf.</p></section>`}`;
   } };
 
@@ -435,7 +435,7 @@
     const lbl = { v1: "Stimmung", v2: "Energie", v3: "Stress" };
     const s = (k) => dailyAgg(M_.filter((e) => dayKey(e.ts) >= addDays(today(), -60)), "avg", (e) => e[k]).sort((a, b) => a[0] - b[0]);
     root.innerHTML = `<section class="card"><div class="card-head"><h2>Stimmung · Energie · Stress</h2><a class="small" href="#q/mood">Check-in →</a></div>
-      ${M_.length ? chart([{ name: "Stimmung", color: "#FBBF24", pts: s("v1") }, { name: "Energie", color: "#34D399", pts: s("v2") }, { name: "Stress", color: "#FB3B63", pts: s("v3") }], { dec: 0, yMin: 1, yMax: 5 }) : `<p class="empty">Noch keine Check-ins. Abends 10 Sekunden reichen.</p>`}</section>
+      ${M_.length ? chart([{ name: "Stimmung", color: "#FBBF24", pts: s("v1") }, { name: "Energie", color: "#34D399", pts: s("v2") }, { name: "Stress", color: "#FB3B63", pts: s("v3") }], { dec: 0, yMin: 1, yMax: 5, unit: "Bewertung von 1 bis 5" }) : `<p class="empty">Noch keine Check-ins. Abends 10 Sekunden reichen.</p>`}</section>
       <section class="card"><h2>Was dir guttut</h2>${res.length ? `<ul class="ins">${res.slice(0, 6).map(([n, k, d, c]) => `<li>${n}: <b>${lbl[k]} ${d > 0 ? "+" : "−"}${Math.round(Math.abs(d) * 100)} %</b> <span class="muted small">(${c} Tage)</span>${k === "v3" ? (d < 0 ? " – weniger Stress 👍" : "") : ""}</li>`).join("")}</ul><p class="small muted" style="margin:0">Zusammenhänge aus deinen eigenen Daten – keine Beweise für Ursache und Wirkung.</p>`
         : `<p class="small muted">Nach etwa 2–3 Wochen täglicher Check-ins zeige ich hier, was deine Stimmung, Energie und deinen Stress beeinflusst – z. B. Läufe, Schlaf oder Atemübungen.</p>`}</section>
       <section class="card"><h2>Atemübung</h2><p class="small muted" style="margin:0">${E().filter((e) => e.meta?.breath).length} Übungen bisher.</p><a class="btn ghost" href="#atem">Jetzt 2 Minuten</a></section>
@@ -517,7 +517,7 @@
     const st = F.streak?.() || { current: 0, best: 0 };
     root.innerHTML = `<section class="card lvl"><div class="lvl-row"><div class="lvl-badge big">${lv.n}</div><div style="flex:1;min-width:0"><span class="l">${lv.name}</span><b style="font-family:var(--display);font-size:1.4rem">${fmt(xp)} XP gesamt</b>
         <div class="bar"><i style="width:${(lv.cur / lv.need) * 100}%"></i></div><span class="s">noch ${fmt(lv.need - lv.cur)} XP bis Level ${lv.n + 1}</span></div></div>
-        ${chart([{ name: "XP", color: "#FBBF24", bars: true, zero: true, pts: last30 }])}
+        ${chart([{ name: "XP pro Tag", color: "#FBBF24", bars: true, zero: true, pts: last30 }])}
         <p class="small muted" style="margin:0">XP gibt es für alles: ½ pro Liegestütz, 5 pro Kraftsatz, 10 pro Laufkilometer, 5 pro Messung/Supplement-Gruppe, 10 pro Check-in, 15 pro Atemübung, 50 pro Überraschungsaufgabe.</p></section>
       <section class="card"><h2>Challenges ${new Date().toLocaleDateString("de-DE", { month: "long" })}</h2>${all[0].map(([ic, n, v, tgt, u]) => `<div class="ch"><span>${F.ic(ic, "inl")} ${n}</span><span class="mono">${fmt(v, u ? 1 : 0)}/${fmt(tgt)}${u} ${v >= tgt ? "✅" : ""}</span><div class="bar"><i style="width:${Math.min(100, (v / tgt) * 100)}%"></i></div></div>`).join("")}</section>
       <section class="card"><h2>Abzeichen</h2><div class="badges">${months.map((x, i) => { const done = all[i].filter(([, , v, t]) => v >= t); return done.map(([ic, n]) => `<span class="badge on">${F.ic(ic, "inl")} ${n} · ${new Date(x + "-15").toLocaleDateString("de-DE", { month: "short", year: "2-digit" })}</span>`).join(""); }).join("") || `<span class="small muted">Schließe eine Monats-Challenge ab, um dein erstes Abzeichen zu bekommen.</span>`}

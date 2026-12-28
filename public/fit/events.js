@@ -102,15 +102,15 @@
 
   // Einfaches Liniendiagramm mehrerer Personen (SVG), Wochentage auf der Achse
   function drawLines(el, series, e) {
-    const W = 340, H = 170, L = 34, R = 8, T = 10, B = 24;
+    const W = 340, H = 206, L = 44, R = 10, T = 24, B = 40, used = [];
     const xs = series[0].pts.map((p) => p[0]), x0 = xs[0], x1 = xs[xs.length - 1] || x0 + 1;
-    const ymax = Math.max(1, ...series.flatMap((s) => s.pts.map((p) => p[1]))) * 1.08;
+    const NT = F.niceTicks(0, Math.max(1, ...series.flatMap((s) => s.pts.map((p) => p[1]))) * 1.05), ymax = NT.t[NT.t.length - 1];
     const X = (t) => L + ((t - x0) / Math.max(1, x1 - x0)) * (W - L - R), Y = (v) => T + (1 - v / ymax) * (H - T - B);
-    const ticks = (F.dayTicks ? F.dayTicks(x0, x1) : xs.map((t) => ({ x: t, l: new Date(t).toLocaleDateString("de-DE", { weekday: "short" }) }))).filter((t, i, a) => a.length <= 8 || i % Math.ceil(a.length / 7) === 0);
-    const g = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${Y(ymax / 1.08 * f)}" y2="${Y(ymax / 1.08 * f)}" class="ev-grid"/><text x="${L - 4}" y="${Y(ymax / 1.08 * f) + 3}" text-anchor="end" class="ev-ax">${val(e.metric, ymax / 1.08 * f).replace(/ (km|min)$/, "")}</text>`).join("");
-    const tk = ticks.map((t, i, a) => `<text x="${X(t.x)}" y="${H - 6}" text-anchor="${a.length > 1 && i === 0 ? "start" : a.length > 1 && i === a.length - 1 ? "end" : "middle"}" class="ev-ax">${esc(t.l)}</text>`).join("");
+    const ticks = F.axisLabels(F.dayTicks(x0, x1), X, L, W - R);
+    const g = NT.t.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="ev-grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" class="ev-ax">${fmt(v, NT.dec)}</text>`).join("") + `<text x="2" y="12" class="ct" font-size="11">${esc(METRIC[e.metric][0])}${METRIC[e.metric][1] ? ` (${METRIC[e.metric][1]})` : ""}</text><text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" class="ct" font-size="11">Tag</text>`;
+    const tk = ticks.map((t) => `<text x="${t.px}" y="${H - B + 15}" text-anchor="${t.a}" class="ev-ax">${esc(t.l)}</text>`).join("");
     const ln = series.map((s) => `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" points="${s.pts.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>${s.pts.length === 1 ? `<circle cx="${X(s.pts[0][0])}" cy="${Y(s.pts[0][1])}" r="3" fill="${s.color}"/>` : ""}`).join("");
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}${tk}${ln}</svg>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf">${g}${tk}${ln}${series.map((s) => { const p = s.pts[s.pts.length - 1]; return p ? F.putLabel(used, X(p[0]), Y(p[1]), val(e.metric, p[1]).replace(/ (km|min)$/, ""), { l: L, r: W, top: 12, bot: H - B }) : ""; }).join("")}</svg>`;
   }
 
   /* ---------- Hinweis: von Hand eingetragene Liegestütze zählen im Wettbewerb nicht ---------- */

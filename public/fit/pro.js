@@ -102,7 +102,7 @@
     const w = acwr(loads);
     root.innerHTML = `<section class="card"><div class="ready-row">${ring(r.score, col, 110)}<div><h2 style="color:${col}">${b}</h2><p class="small">${txt}</p></div></div>
       <div class="list">${r.parts.map(([n, v, z]) => `<div class="li"><span><span class="t">${n}</span><br><span class="s">${esc(v)}</span></span><span class="pill ${z > 0.3 ? "ok" : z < -0.3 ? "warn" : ""}">${z > 0.3 ? "besser" : z < -0.3 ? "schlechter" : "normal"}</span></div>`).join("") || `<div class="empty">Für die Tagesform braucht es einige Morgenmessungen (Ruhepuls/HRV) und Schlafdaten. Nach etwa einer Woche wird der Wert aussagekräftig.</div>`}</div></section>
-      <section class="card"><h2>Verlauf (6 Wochen)</h2>${chart([{ name: "Tagesform", color: "#FB3B63", area: true, pts: hist }], { target: 75 })}</section>
+      <section class="card"><h2>Verlauf (6 Wochen)</h2>${chart([{ name: "Punkte von 100", color: "#FB3B63", area: true, pts: hist }], { target: 75 })}</section>
       <section class="card"><h2>Trainingsbelastung</h2>
         ${chart([{ name: "Belastung pro Tag", color: "#FB3B63", bars: true, zero: true, pts: [...loads].filter(([k]) => k >= addDays(today(), -41)).map(([k, v]) => [tsNum(k), Math.round(v)]) }])}
         <p class="small muted">Akut (7 Tage): ${fmt(w.acute, 0)} · Chronisch (28 Tage): ${fmt(w.chronic, 0)} · Verhältnis ${w.ratio != null ? fmt(w.ratio, 2) : "–"}. ${w.ratio != null ? acwrText(w.ratio) : "Für das Verhältnis braucht es mindestens 3 Wochen Trainingsdaten."}</p></section>
@@ -143,7 +143,7 @@
     const longRuns = runs.filter((e) => e.v1 >= 18 && dayKey(e.ts) >= addDays(today(), -90));
     root.innerHTML = `
       <section class="card"><div class="card-head"><h2>Wochenkilometer</h2><span class="mono muted">16 Wochen</span></div>
-        ${chart([{ name: "km", color: "#FB3B63", bars: true, zero: true, pts: wk }])}
+        ${chart([{ name: "Kilometer pro Woche", color: "#FB3B63", bars: true, zero: true, pts: wk }])}
         <div class="list">
           <div class="li"><span>Diese Woche</span><span class="mono">${fmt(cur, 1)} km</span></div>
           <div class="li"><span>Letzte Woche</span><span class="mono">${fmt(last, 1)} km ${inc != null ? `<span class="pill ${inc > 0.1 ? "warn" : "ok"}">${inc >= 0 ? "+" : ""}${Math.round(inc * 100)} %</span>` : ""}</span></div>
@@ -326,7 +326,7 @@
         return `<div class="plan"><div class="goal-top"><span class="goal-title">Laufumfang: ${fmt(pl.base)} → ${fmt(pl.goal)} km/Woche</span><span class="pill ${cur[3] ? "" : "ok"}">${cur[3] ? "Entlastungswoche" : "Aufbau"}</span></div>
           <div class="bar"><i style="width:${Math.min(100, (cur[1] / cur[2]) * 100)}%"></i></div>
           <div class="goal-meta"><span>Diese Woche ${fmt(cur[1], 1)} von ${fmt(cur[2], 1)} km</span><span>langer Lauf ≈ ${fmt(cur[2] * 0.3, 1)} km</span></div>
-          ${chart([{ name: "gelaufen", color: "#FB3B63", bars: true, zero: true, pts: w.map(([k, km]) => [tsNum(k), Math.round(km * 10) / 10]) }, { name: "Plan", color: "#8A94A6", pts: w.map(([k, , t]) => [tsNum(k), t]) }], { height: 130 })}
+          ${chart([{ name: "gelaufen", color: "#FB3B63", bars: true, zero: true, pts: w.map(([k, km]) => [tsNum(k), Math.round(km * 10) / 10]) }, { name: "Plan", color: "#8A94A6", pts: w.map(([k, , t]) => [tsNum(k), t]) }], { unit: "Kilometer pro Woche", height: 130 })}
           <div class="btns"><button class="x small" data-pdel="${pl.id}">Löschen</button></div></div>`; }).join("")}
       ${plans.length ? "" : `<div class="empty">Noch kein Plan. Ein Plan gibt dir für jede Einheit konkrete Sätze vor und steigert sie automatisch, sobald du sie schaffst.</div>`}
       <form id="planForm" hidden>

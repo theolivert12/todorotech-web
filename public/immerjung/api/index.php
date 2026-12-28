@@ -89,7 +89,7 @@ const TYPES = [
     'tabl' => ['tabletten', []], 'bp' => ['blutdruck', [[50, 260, 1], [30, 180, 1], [25, 250, 0]]], 'hr' => ['blutdruck', [[20, 250, 0]]],
     'weight' => ['gewicht', [[20, 400, 1]]], 'steps' => ['bewegung', [[0, 100000, 1]]], 'walk' => ['bewegung', [[1, 1000, 1]]], 'act' => ['bewegung', [[1, 1000, 1]]],
     'ex' => ['uebungen', [[0, 1000, 0]]], 'test' => ['uebungen', [[0, 60, 1]]], 'mood' => ['stimmung', [[1, 5, 1]]], 'call' => ['stimmung', []], 'treff' => ['stimmung', []],
-    'lab' => ['labor', [[1, 500, 1]]], 'hear' => ['alltag', []], 'prot' => ['alltag', []], 'quiz' => ['alltag', [[0, 100, 0]]], 'frei' => ['frei', []],
+    'lab' => ['labor', [[0.1, 3000, 1]]], 'hear' => ['alltag', []], 'prot' => ['alltag', []], 'quiz' => ['alltag', [[0, 100, 0]]], 'frei' => ['frei', []],
     'sleep' => ['schlaf', [[0, 24, 1]]], 'drink' => ['trinken', [[0, 40, 1]]], 'pain' => ['beschwerden', [[0, 10, 1]]], 'dizzy' => ['beschwerden', []],
     'sugar' => ['blutzucker', [[20, 700, 1]]],
 ];
@@ -291,8 +291,14 @@ case 'GET data':
 
 case 'POST entries':
     $dev = device_uid(); $m = $dev ? null : need(); $uid = $dev ?? (int)$m['id'];
-    if ($m && !is_parent($m)) fail('Einträge machen nur die Eltern.', 403);
     $b = body(); $items = is_array($b['items'] ?? null) ? $b['items'] : [$b]; if (count($items) > 2000) fail('Zu viele Einträge auf einmal.');
+    if ($m && !is_parent($m)) { // Ausnahme: Laborzettel, wenn der Elternteil Einrichten erlaubt und Blutwerte freigegeben hat
+        $uid = (int)($b['id'] ?? 0); $a = account($uid);
+        if (!$a || !is_parent($a) || !$items || array_filter($items, fn($x) => !is_array($x) || ($x['type'] ?? '') !== 'lab')) fail('Einträge machen nur die Eltern.', 403);
+        if (!kv($uid, 'hilfe', false) || shares($uid)['labor'] < 2) fail($a['name'] . ' hat das noch nicht erlaubt.', 403);
+        $r = save_entries($uid, $items, false); if ($r['added'] + $r['updated']) push_to($uid, ['title' => 'Neue Blutwerte eingetragen', 'body' => $m['name'] . ' hat deinen Laborzettel eingetragen.', 'tag' => 'labor', 'url' => '/immerjung/#labor']);
+        out($r);
+    }
     if ($dev) { kv_put($uid, 'device_last', now()); background(true); }
     out(save_entries($uid, $items, (bool)$dev));
 

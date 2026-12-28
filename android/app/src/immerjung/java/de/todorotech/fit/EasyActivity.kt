@@ -85,7 +85,7 @@ class EasyActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); pair(intent) }
-    override fun onResume() { super.onResume(); SturzService.starten(this); fallShow(); refresh(true, 3) }
+    override fun onResume() { super.onResume(); SturzService.starten(this); Takt.stellen(this); fallShow(); refresh(true, 3) }
 
     /** immerjung://verbinden?t=<Schlüssel> aus der Web-App */
     private fun pair(i: Intent?) {

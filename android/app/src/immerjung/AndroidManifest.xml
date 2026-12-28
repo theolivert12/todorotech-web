@@ -29,6 +29,7 @@
         </activity>
         <activity android:name="de.todorotech.fit.AlarmActivity" android:screenOrientation="portrait" android:exported="false" android:launchMode="singleTask" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:taskAffinity="" />
         <service android:name="de.todorotech.fit.SturzService" android:exported="false" android:foregroundServiceType="health" />
+        <receiver android:name="de.todorotech.fit.Takt" android:exported="false" />
         <receiver android:name="de.todorotech.fit.StartReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

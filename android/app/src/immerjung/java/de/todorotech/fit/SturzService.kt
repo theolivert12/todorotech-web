@@ -185,5 +185,5 @@ class SturzService : Service(), SensorEventListener {
 
 /** Nach dem Einschalten des Handys oder einem Update weiterlaufen */
 class StartReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) SturzService.starten(c) }
+    override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { SturzService.starten(c); Takt.stellen(c) } }
 }

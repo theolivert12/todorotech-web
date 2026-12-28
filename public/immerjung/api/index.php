@@ -268,13 +268,14 @@ case 'GET data':
     $m = need(); $id = (int)$m['id']; background();
     $d = ['me' => $m, 'today' => today(), 'now' => now(), 'people' => [], 'family' => family_goal($m), 'wohnung' => (object)(json_decode(setting('wohnung') ?? '{}', true) ?: []), 'push' => (int)q('SELECT COUNT(*) FROM subs WHERE uid = ?', [$id])->fetchColumn()];
     foreach (accounts() as $a) {
-        if (!is_parent($a)) { $d['child'] = ['id' => $a['id'], 'name' => $a['name']]; continue; }
+        if (!is_parent($a)) { $d['child'] = ['id' => $a['id'], 'name' => $a['name'], 'tel' => kv((int)$a['id'], 'tel', '')]; continue; }
         $o = (int)$a['id']; $own = $o === $id; $see = fn($x) => can_see($o, $m, $x);
         $pl = kv($o, 'tabletten', []);
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
             'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own || !is_parent($m) ? 400 : 100),
             'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
         if ($own || (!is_parent($m) && $see('bewegung'))) $x['device'] = ['active' => (bool)kv($o, 'device_hash'), 'last' => kv($o, 'device_last'), 'app' => kv($o, 'device_app')];
+        if ($own || !is_parent($m)) { $x['alarm'] = kv($o, 'alarm'); $x['sturz'] = kv($o, 'device_app')['sturz'] ?? null; }
         if ($own || !is_parent($m)) { $bt = kv($o, 'bitte'); $x['bitte'] = $bt ? ['offen' => !empty($bt['offen']), 'heute' => ($bt['at'] ?? 0) > time() - 86400, 'a' => $bt['a'] ?? []] : null; }
         if ($see('bewegung')) { // Schritte je Monat (Summe, Tage) ohne heute; heute rechnet die App dazu
             $x['gang'] = (object)[]; $x['gang_von'] = null;
@@ -300,7 +301,7 @@ case 'POST entries':
         $r = save_entries($uid, $items, false); if ($r['added'] + $r['updated']) push_to($uid, ['title' => 'Neue Blutwerte eingetragen', 'body' => $m['name'] . ' hat deinen Laborzettel eingetragen.', 'tag' => 'labor', 'url' => '/immerjung/#labor']);
         out($r);
     }
-    if ($dev) { kv_put($uid, 'device_last', now()); if (is_array($b['app'] ?? null)) kv_put($uid, 'device_app', ['v' => (int)($b['app']['v'] ?? 0), 'bg' => !empty($b['app']['bg']), 'akku' => !empty($b['app']['akku'])]); background(true); }
+    if ($dev) { kv_put($uid, 'device_last', now()); if (is_array($b['app'] ?? null)) kv_put($uid, 'device_app', ['v' => (int)($b['app']['v'] ?? 0), 'bg' => !empty($b['app']['bg']), 'akku' => !empty($b['app']['akku']), 'sturz' => !empty($b['app']['sturz'])]); background(true); }
     out(save_entries($uid, $items, (bool)$dev));
 
 case 'POST entry_delete':
@@ -319,6 +320,28 @@ case 'POST kv':
     if (strlen(json_encode($b['v'] ?? null)) > 40000) fail('Zu viel Text.');
     if ($k === 'ziele') $b['v'] = array_merge(kv($id, 'ziele', []) ?: [], is_array($b['v'] ?? null) ? $b['v'] : []); // einzelne Ziele ändern, die übrigen bleiben
     kv_put($id, $k, $b['v'] ?? null); if ($k === 'tabletten' || $k === 'ziele') brick_day($id, today()); out(['ok' => true]);
+
+case 'POST alarm': // Hilfe-Knopf (App) oder Sturz-Alarm (Zusatz-App). art: moeglich, keine, hilfe, ok, probe
+    $dev = device_uid(); $m = $dev ? account($dev) : need(); if (!$m || !is_parent($m)) fail('Nur für die Eltern.', 403); $u = (int)$m['id']; $b = body();
+    $art = (string)($b['art'] ?? ''); $id = str_of($b['id'] ?? '', 40); if (!in_array($art, ['moeglich', 'keine', 'hilfe', 'ok', 'probe'], true) || $id === '') fail('Ungültiger Alarm.');
+    $kind = null; foreach (accounts() as $a) if (!is_parent($a)) $kind ??= $a; $n = $m['name'];
+    $v = kv($u, 'alarm') ?: []; $neu = ($v['id'] ?? '') !== $id; if ($neu) $v = ['id' => $id, 'at' => now(), 'n' => 0, 'gesehen' => null, 'art' => ''];
+    $sent = 0; $T = ['moeglich' => ["Möglicher Sturz: $n", 'Das Handy hat einen harten Aufprall bemerkt und fragt gerade nach. Gleich kommt mehr.'],
+        'keine' => ["$n antwortet nicht", 'Nach einem möglichen Sturz kam keine Antwort. Ruf sofort an. Bei Gefahr 112.'],
+        'hilfe' => ["$n braucht Hilfe!", 'Ruf sofort an. Wenn du niemanden erreichst: 112.'], 'ok' => ["Entwarnung: $n geht es gut", 'Gerade auf „Mir geht es gut“ getippt.'],
+        'probe' => ["Probe-Alarm von $n", 'So sieht es aus, wenn etwas ist. Es ist nichts passiert.']][$art];
+    $zu = $v['art'] === 'ok' && $art !== 'hilfe'; // nach der Entwarnung zählt nur noch ein neuer Hilferuf
+    $stumm = $zu || ($art === 'ok' && $neu) || ($art === $v['art'] && ($v['gesehen'] || $v['n'] >= 12)) || ($art === 'moeglich' && $v['art'] !== '');
+    if (!$zu && !($art === 'moeglich' && $v['art'] !== '')) { if ($art === 'hilfe' && $v['art'] === 'ok') $v['gesehen'] = null; $v['art'] = $art; }
+    if (!$stumm && $kind) { $v['n']++; $sent = push_to((int)$kind['id'], ['title' => $T[0], 'body' => $T[1], 'tag' => "alarm-$u", 'url' => '/immerjung/#heute']); }
+    $v['zuletzt'] = now(); kv_put($u, 'alarm', $v); out(['ok' => true, 'sent' => $sent, 'stumm' => $stumm, 'gesehen' => (bool)$v['gesehen'], 'name' => $kind['name'] ?? '', 'tel' => $kind ? kv((int)$kind['id'], 'tel', '') : '']);
+
+case 'POST alarm_gesehen': // Kind meldet: Ich kümmere mich
+    $m = need_child(); $o = account((int)(body()['id'] ?? 0)); if (!$o || !is_parent($o)) fail('Person nicht gefunden.', 404); $v = kv((int)$o['id'], 'alarm'); if (!$v) fail('Kein Alarm.');
+    if (!$v['gesehen']) { $v['gesehen'] = now(); kv_put((int)$o['id'], 'alarm', $v); push_to((int)$o['id'], ['title' => $m['name'] . ' weiß Bescheid', 'body' => 'Deine Nachricht ist angekommen. Hilfe ist unterwegs oder ruft gleich an.', 'tag' => 'alarm-ok', 'url' => '/immerjung/#hilfe']); } out(['ok' => true]);
+
+case 'POST tel': // Nummer des Kindes für den Hilfe-Knopf
+    $m = need_child(); $t = preg_replace('/[^0-9+]/', '', (string)(body()['tel'] ?? '')); if ($t !== '' && !preg_match('/^\+?\d{6,16}$/', $t)) fail('Die Nummer passt nicht.'); kv_put((int)$m['id'], 'tel', $t); out(['ok' => true]);
 
 case 'POST bitte': // Kind bittet um Einblick; entscheiden kann nur der Elternteil selbst
     $m = need(); if (is_parent($m)) fail('Nur für das Kind.', 403);

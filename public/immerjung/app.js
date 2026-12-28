@@ -170,7 +170,7 @@
     const nt = (S.d.messages || []).find((x) => x.to_uid === m.id && !x.heart && x.id > store.get("gelesen", 0));
     return { tab: "heute", html: `<header class="hd"><div style="flex:1"><p class="mut">${dt(day(), { weekday: "long", day: "numeric", month: "long" })}</p><h1>${h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"}, ${esc(m.name)}</h1></div><a class="ib" href="#lupe" aria-label="Lupe">${ic("lupe", 36)}</a><a class="ib" href="#einstellungen" aria-label="Einstellungen">${ic("gear", 34)}</a></header>
       ${IJ.stepCard(m)}
-      <p class="spruch">${esc(IJ.spruch())}</p>
+      <p class="spruch">${esc(IJ.spruch())}</p>${IJ.hilfeBtn()}
       ${nt ? `<a class="card yl" href="#familie" style="text-decoration:none;color:inherit;font-weight:400"><b>Neue Post von ${esc(nameOf(nt.from_uid))}</b>${nt.text ? `<span>„${esc(nt.text.slice(0, 90))}“</span>` : "<span>Ein Foto ist da.</span>"}</a>` : ""}
       ${IJ.bitteCard(m)}
       <a class="hero hl" href="#haus"><span><b>${n} von ${G.length}</b>${n === G.length ? `Alles geschafft! Dein ${w} wächst.` : n ? `geschafft. Dein ${w} wächst mit jedem Haken.` : `Jeder Haken lässt dein ${w} wachsen.`}</span>${B.brickCard(n, G.length)}</a>

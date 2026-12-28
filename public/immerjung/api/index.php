@@ -144,7 +144,8 @@ function save_entries(int $uid, array $items, bool $device): array {
     if (($fall ?? '') === 'sturz' && shares($uid)['beschwerden'] === 2) foreach (accounts() as $a) if (!is_parent($a)) push_to((int)$a['id'], ['title' => account($uid)['name'] . ' ist gestürzt', 'body' => 'Gerade in Immerjung eingetragen. Ruf am besten gleich an.', 'tag' => 'sturz', 'url' => '/immerjung/']);
     return ['added' => $added, 'updated' => $updated, 'skipped' => count($items) - $added - $updated];
 }
-function goals_of(int $uid): array { $z = kv($uid, 'ziele', []); $a = account($uid); return ['steps' => max(1000, min(30000, (int)($z['steps'] ?? (($a['role'] ?? '') === 'mama' ? 6000 : 7000)))), 'drink' => max(1, min(20, (int)($z['drink'] ?? 6))), 'min' => max(30, min(600, (int)($z['min'] ?? 150)))]; }
+/** Ziele: Schritte, Gläser, Minuten je Woche (min), Minuten am Tag (tag) und Extra-Ziel am Tag (extra) */
+function goals_of(int $uid): array { $z = kv($uid, 'ziele', []); $a = account($uid); $tag = max(10, min(300, (int)($z['tag'] ?? 45))); return ['steps' => max(1000, min(30000, (int)($z['steps'] ?? (($a['role'] ?? '') === 'mama' ? 6000 : 7000)))), 'drink' => max(1, min(20, (int)($z['drink'] ?? 6))), 'min' => max(30, min(600, (int)($z['min'] ?? 150))), 'tag' => $tag, 'extra' => max($tag, min(300, (int)($z['extra'] ?? 60)))]; }
 function steps_on(int $uid, string $d): int { return (int)q("SELECT MAX(v1) FROM entries WHERE uid = ? AND type = 'steps' AND ts >= ? AND ts < ?", [$uid, $d, $d . 'U'])->fetchColumn(); }
 function active_slots(int $uid): array { $p = kv($uid, 'tabletten', []); $o = []; foreach (['morgens', 'mittags', 'abends', 'nachts'] as $s) if (!empty($p['slots'][$s]['on'])) $o[$s] = $p['slots'][$s]; return $o; }
 function has_e(int $uid, string $type, string $d): int { return (int)q('SELECT COUNT(*) FROM entries WHERE uid = ? AND type = ? AND ts >= ? AND ts < ?', [$uid, $type, $d, $d . 'U'])->fetchColumn(); }

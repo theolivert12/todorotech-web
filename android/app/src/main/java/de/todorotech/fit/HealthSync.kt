@@ -79,6 +79,9 @@ object HealthSync {
     private fun iso(i: Instant, z: ZoneId) = ZonedDateTime.ofInstant(i, z).truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
     private fun r1(d: Double) = (d * 10).roundToInt() / 10.0
 
+    /** true, wenn Android die App nicht schlafen legt */
+    fun battery(ctx: Context) = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+
     /** Überträgt die letzten [days] Tage. Gibt eine kurze Zusammenfassung zurück. */
     suspend fun run(ctx: Context, days: Long = 3): String {
         val token = prefs(ctx).getString("token", "")?.trim() ?: ""
@@ -180,11 +183,14 @@ object HealthSync {
         }
 
         prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply()
+        // Lebenszeichen für Immerjung: Version, Erlaubnis im Hintergrund, Akku-Ausnahme. Auch ohne neue Werte.
+        fun body(a: JSONArray) = JSONObject().put("items", a).also { b -> if (BuildConfig.EASY) b.put("app", JSONObject().put("v", BuildConfig.VERSION_CODE).put("bg", BACKGROUND in granted).put("akku", battery(ctx))) }
+        if (BuildConfig.EASY && items.length() == 0) { post(token, body(items).toString()); return "Heute noch keine Werte in Health Connect." }
         if (items.length() == 0) return "Health Connect enthält für diesen Zeitraum keine Werte – siehe „Was liegt in Health Connect?“."
         var added = 0; var updated = 0
         for (chunk in (0 until items.length()).chunked(500)) {
             val arr = JSONArray(); chunk.forEach { arr.put(items.get(it)) }
-            val res = post(token, JSONObject().put("items", arr).toString())
+            val res = post(token, body(arr).toString())
             added += res.optInt("added"); updated += res.optInt("updated")
         }
         prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply()

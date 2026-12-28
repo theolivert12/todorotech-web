@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -19,6 +20,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import androidx.work.Constraints
@@ -42,6 +44,8 @@ class EasyActivity : ComponentActivity() {
     private lateinit var info: TextView
     private lateinit var allow: Button
     private lateinit var now: Button
+    private lateinit var back: Button
+    private lateinit var power: Button
     private lateinit var alarm: Button
     private lateinit var permLauncher: ActivityResultLauncher<Set<String>>
     private var running = false
@@ -57,13 +61,15 @@ class EasyActivity : ComponentActivity() {
         allow = button("Zugriff erlauben", true) { ask() }
         now = button("Jetzt übertragen", true) { refresh(true, 7) }
         alarm = button("Wecker für Tabletten stellen", false) { alarms() }
-        root.addView(allow); root.addView(now); root.addView(alarm)
+        back = button("Auch im Hintergrund erlauben", true) { permLauncher.launch(setOf(HealthSync.BACKGROUND, HealthSync.HISTORY)) }
+        power = button("Nicht vom Akkusparen stoppen lassen", true) { battery() }
+        root.addView(allow); root.addView(back); root.addView(power); root.addView(now); root.addView(alarm)
         root.addView(button("Immerjung öffnen", false) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://todorotech.de/immerjung/"))) })
         root.addView(button("Woher kommen die Schritte?", false) { lifecycleScope.launch { say("Was dein Handy sammelt", try { HealthSync.diagnose(this@EasyActivity) } catch (e: Exception) { "Das ließ sich nicht lesen." }) } })
         root.addView(text("Diese App liest Schritte, Schlaf, Gewicht und Blutdruck aus Health Connect und überträgt sie nur an deine Immerjung-App. Wer sie dort sieht, bestimmst du.", 17f))
         setContentView(ScrollView(this).apply { setBackgroundColor(bg); addView(root) })
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork("hc-sync", ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork("hc-sync", ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
         pair(intent)
     }
@@ -92,11 +98,23 @@ class EasyActivity : ComponentActivity() {
         }
     }
 
+    /** Android fragt selbst nach, ob die App im Hintergrund laufen darf */
+    private fun battery() {
+        try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+        catch (e: Exception) { try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (x: Exception) { say("Das geht hier nicht", "Bitte in den Android-Einstellungen bei „Immerjung Schritte“ unter Akku „Uneingeschränkt“ wählen.") } }
+    }
+
     private fun refresh(sync: Boolean, days: Long) {
         lifecycleScope.launch {
             val ok = HealthConnectClient.getSdkStatus(this@EasyActivity) == HealthConnectClient.SDK_AVAILABLE
             val read = if (ok) HealthConnectClient.getOrCreate(this@EasyActivity).permissionController.getGrantedPermissions().intersect(HealthSync.READ).size else 0
             val linked = token().isNotBlank()
+            // Die Erlaubnis für den Hintergrund ist bei Health Connect eine eigene; ohne sie kommt nur beim Öffnen etwas an
+            val can = ok && HealthConnectClient.getOrCreate(this@EasyActivity).features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+            val bgOk = ok && HealthSync.BACKGROUND in HealthConnectClient.getOrCreate(this@EasyActivity).permissionController.getGrantedPermissions()
+            val akku = HealthSync.battery(this@EasyActivity)
+            back.visibility = if (linked && read > 0 && can && !bgOk) View.VISIBLE else View.GONE
+            power.visibility = if (linked && read > 0 && (bgOk || !can) && !akku) View.VISIBLE else View.GONE
             allow.visibility = if (linked && read < HealthSync.READ.size) View.VISIBLE else View.GONE
             now.visibility = if (linked && read > 0) View.VISIBLE else View.GONE
             alarm.visibility = if (linked) View.VISIBLE else View.GONE
@@ -109,8 +127,8 @@ class EasyActivity : ComponentActivity() {
                 running = false
             }
             val last = HealthSync.prefs(this@EasyActivity).getLong("last", 0)
-            title.text = if (err == null) "Alles verbunden" else "Das hat nicht geklappt"
-            info.text = err ?: ("Deine Schritte kommen von allein in Immerjung an." + if (last > 0) "\nZuletzt: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}" else "")
+            title.text = if (err != null) "Das hat nicht geklappt" else if (!bgOk && can) "Noch ein Schritt" else if (!akku) "Fast fertig" else "Alles verbunden"
+            info.text = err ?: ((if (!bgOk && can) "Gerade übertragen. Damit das auch von allein geht, tippe auf „Auch im Hintergrund erlauben“." else if (!can) "Dieses Handy überträgt nur, wenn du die App öffnest." else if (!akku) "Damit Android die Übertragung nicht anhält, tippe auf den grünen Knopf und dann auf „Zulassen“." else "Deine Schritte kommen etwa alle 15 Minuten von allein in Immerjung an.") + if (last > 0) "\nZuletzt: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}" else "")
         }
     }
 

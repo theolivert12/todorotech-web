@@ -172,6 +172,7 @@
       ${IJ.stepCard(m)}
       <p class="spruch">${esc(IJ.spruch())}</p>
       ${nt ? `<a class="card yl" href="#familie" style="text-decoration:none;color:inherit;font-weight:400"><b>Neue Post von ${esc(nameOf(nt.from_uid))}</b>${nt.text ? `<span>„${esc(nt.text.slice(0, 90))}“</span>` : "<span>Ein Foto ist da.</span>"}</a>` : ""}
+      ${IJ.bitteCard(m)}
       <a class="hero hl" href="#haus"><span><b>${n} von ${G.length}</b>${n === G.length ? `Alles geschafft! Dein ${w} wächst.` : n ? `geschafft. Dein ${w} wächst mit jedem Haken.` : `Jeder Haken lässt dein ${w} wachsen.`}</span>${B.brickCard(n, G.length)}</a>
       ${IJ.dupCard(m.kv.tabletten)}<h2>Das steht heute an</h2><div class="col">${T.map(taskHtml).join("")}</div>${X.length ? `<h2>Außerdem</h2><div class="col">${X.map(taskHtml).join("")}</div>` : ""}<a class="btn o" href="#mehr">${ic("plus", 28, 2.6)}Mehr eintragen</a>` };
   };

@@ -192,6 +192,7 @@ function family_goal(array $viewer): array {
 function slots_out(int $uid): array {
     $o = active_slots($uid); foreach ($o as $s => &$x) $x['drugs'] = array_map(fn($d) => ['id' => $d['id'] ?? '', 'from' => $d['from'] ?? ''], slot_drugs($uid, $s, '9999')); return $o;
 }
+const BITTE = ['blutdruck', 'labor'];
 const KV_OK = ['treffs', 'frei', 'uebungen', 'tabletten', 'ziele', 'teilen', 'vorsorge', 'termine', 'notfall', 'haus', 'extras', 'bpplan', 'erinnern', 'hilfe', 'start'];
 
 require __DIR__ . '/push.php';
@@ -273,6 +274,7 @@ case 'GET data':
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
             'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own ? 400 : 100),
             'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
+        if ($own || !is_parent($m)) { $bt = kv($o, 'bitte'); $x['bitte'] = $bt ? ['offen' => !empty($bt['offen']), 'heute' => ($bt['at'] ?? 0) > time() - 86400, 'a' => $bt['a'] ?? []] : null; }
         if ($see('bewegung')) { // Schritte je Monat (Summe, Tage) ohne heute; heute rechnet die App dazu
             $x['gang'] = (object)[]; $x['gang_von'] = null;
             foreach (q("SELECT substr(d, 1, 7) m, SUM(s) s, COUNT(*) n, MIN(d) v FROM (SELECT substr(ts, 1, 10) d, MAX(v1) s FROM entries WHERE uid = ? AND type = 'steps' AND v1 > 0 AND ts >= ? AND ts < ? GROUP BY 1) GROUP BY 1 ORDER BY 1", [$o, substr(today(), 0, 4) . '-01-01', today()]) as $r) { $x['gang']->{$r['m']} = [(int)$r['s'], (int)$r['n']]; $x['gang_von'] ??= $r['v']; }
@@ -310,6 +312,21 @@ case 'POST kv':
     if (strlen(json_encode($b['v'] ?? null)) > 40000) fail('Zu viel Text.');
     if ($k === 'ziele') $b['v'] = array_merge(kv($id, 'ziele', []) ?: [], is_array($b['v'] ?? null) ? $b['v'] : []); // einzelne Ziele ändern, die übrigen bleiben
     kv_put($id, $k, $b['v'] ?? null); if ($k === 'tabletten' || $k === 'ziele') brick_day($id, today()); out(['ok' => true]);
+
+case 'POST bitte': // Kind bittet um Einblick; entscheiden kann nur der Elternteil selbst
+    $m = need(); if (is_parent($m)) fail('Nur für das Kind.', 403);
+    $o = account((int)(body()['id'] ?? 0)); if (!$o || !is_parent($o)) fail('Person nicht gefunden.', 404); $id = (int)$o['id'];
+    $s = shares($id); $a = array_values(array_filter(BITTE, fn($k) => $s[$k] < 2)); if (!$a) fail('Ist schon freigegeben.');
+    $v = kv($id, 'bitte'); if ($v && ($v['at'] ?? 0) > time() - 86400) fail('Du hast heute schon gefragt.');
+    kv_put($id, 'bitte', ['at' => time(), 'a' => $a, 'offen' => true]);
+    push_to($id, ['title' => $m['name'] . ' hat eine Frage', 'body' => 'Es geht um deine Messwerte. Du entscheidest.', 'tag' => 'bitte', 'url' => '/immerjung/#heute']);
+    out(['ok' => true]);
+
+case 'POST bitte_antwort':
+    $m = need(); if (!is_parent($m)) fail('Das entscheidet nur die Person selbst.', 403); $id = (int)$m['id'];
+    $v = kv($id, 'bitte'); if (!$v || empty($v['offen'])) fail('Die Frage ist schon beantwortet.');
+    $ja = array_values(array_intersect((array)(body()['ja'] ?? []), $v['a'], BITTE)); if ($ja) { $s = shares($id); foreach ($ja as $k) $s[$k] = 2; kv_put($id, 'teilen', $s); }
+    $v['offen'] = false; kv_put($id, 'bitte', $v); out(['ok' => true]);
 
 case 'POST wohnung': // gemeinsame Liste: 0 offen, 1 erledigt, 2 passt nicht, 3 Hilfe gewünscht
     $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $v = (int)($b['v'] ?? 0); if (!preg_match('/^[a-z]{2,14}$/', $k) || $v < 0 || $v > 3) fail('Unbekannter Punkt.');

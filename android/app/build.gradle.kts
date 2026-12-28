@@ -29,7 +29,7 @@ android {
         create("immerjung") {
             dimension = "app"
             applicationId = "de.todorotech.immerjung"
-            buildConfigField("String", "API", "\"https://todorotech.de/immerjung/api/?r=\"")
+            buildConfigField("String", "API", "\"${project.findProperty("ijApi") ?: "https://todorotech.de/immerjung/api/?r="}\"")
             buildConfigField("boolean", "EASY", "true")
             manifestPlaceholders["appLabel"] = "Immerjung Schritte"
             manifestPlaceholders["launcher"] = "de.todorotech.fit.EasyActivity"

@@ -2,6 +2,9 @@ package de.todorotech.fit
 
 import android.app.AlertDialog
 import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
+import android.app.NotificationManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -46,6 +49,10 @@ class EasyActivity : ComponentActivity() {
     private lateinit var now: Button
     private lateinit var back: Button
     private lateinit var power: Button
+    private lateinit var fall: Button
+    private lateinit var fallTest: Button
+    private lateinit var fallInfo: TextView
+    private lateinit var noteLauncher: ActivityResultLauncher<String>
     private lateinit var alarm: Button
     private lateinit var permLauncher: ActivityResultLauncher<Set<String>>
     private var running = false
@@ -55,6 +62,7 @@ class EasyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         permLauncher = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh(true, 30) }
+        noteLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) fallOn() else say("Ohne Mitteilungen geht es nicht", "Bitte erlaube Mitteilungen für „Immerjung Schritte“ in den Android-Einstellungen.") }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(56), dp(22), dp(40)) }
         title = text("", 30f, true); info = text("", 20f)
         root.addView(title); root.addView(info)
@@ -64,6 +72,8 @@ class EasyActivity : ComponentActivity() {
         back = button("Auch im Hintergrund erlauben", true) { permLauncher.launch(setOf(HealthSync.BACKGROUND, HealthSync.HISTORY)) }
         power = button("Nicht vom Akkusparen stoppen lassen", true) { battery() }
         root.addView(allow); root.addView(back); root.addView(power); root.addView(now); root.addView(alarm)
+        fallInfo = text("", 20f); fall = button("Sturz-Alarm einschalten", true) { fallToggle() }; fallTest = button("Probe-Alarm auslösen", false) { startForegroundService(SturzService.befehl(this, SturzService.PROBE)) }
+        root.addView(fallInfo); root.addView(fall); root.addView(fallTest)
         root.addView(button("Immerjung öffnen", false) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://todorotech.de/immerjung/"))) })
         root.addView(button("Woher kommen die Schritte?", false) { lifecycleScope.launch { say("Was dein Handy sammelt", try { HealthSync.diagnose(this@EasyActivity) } catch (e: Exception) { "Das ließ sich nicht lesen." }) } })
         root.addView(text("Diese App liest Schritte, Schlaf, Gewicht und Blutdruck aus Health Connect und überträgt sie nur an deine Immerjung-App. Wer sie dort sieht, bestimmst du.", 17f))
@@ -75,7 +85,7 @@ class EasyActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); pair(intent) }
-    override fun onResume() { super.onResume(); refresh(true, 3) }
+    override fun onResume() { super.onResume(); SturzService.starten(this); fallShow(); refresh(true, 3) }
 
     /** immerjung://verbinden?t=<Schlüssel> aus der Web-App */
     private fun pair(i: Intent?) {
@@ -88,6 +98,26 @@ class EasyActivity : ComponentActivity() {
         if (token().isBlank()) use()
         else AlertDialog.Builder(this).setTitle("Neu verbinden?").setMessage("Die Schritte gehen danach an das Konto, aus dem du gerade kommst.")
             .setPositiveButton("Ja") { _, _ -> use() }.setNegativeButton("Nein", null).show()
+    }
+
+    /** Sturz-Alarm: nur nach eigener Zustimmung, weil dabei jemand benachrichtigt wird */
+    private fun fallToggle() {
+        if (SturzService.an(this)) { HealthSync.prefs(this).edit().putBoolean(SturzService.AN, false).apply(); stopService(Intent(this, SturzService::class.java)); fallShow(); lifecycleScope.launch { try { HealthSync.run(this@EasyActivity, 1) } catch (e: Exception) { } }; return }
+        AlertDialog.Builder(this).setTitle("Sturz-Alarm einschalten?").setMessage("Bei einem harten Aufprall fragt das Handy laut: „Alles in Ordnung?“ Dein Kind bekommt dann automatisch eine Nachricht.\n\nTrag das Handy am Körper, am besten in der Hosentasche. Es erkennt nicht jeden Sturz, und manchmal ist es ein Fehlalarm. Der Akku wird etwas schneller leer. Der Sturz-Alarm ersetzt keinen Hausnotruf.")
+            .setNegativeButton("Nein", null).setPositiveButton("Einschalten") { _, _ -> if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) noteLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) else fallOn() }.show()
+    }
+    private fun fallOn() {
+        HealthSync.prefs(this).edit().putBoolean(SturzService.AN, true).putLong("sturz_seit", System.currentTimeMillis()).apply(); SturzService.starten(this); fallShow()
+        if (Build.VERSION.SDK_INT >= 34 && !getSystemService(NotificationManager::class.java).canUseFullScreenIntent())
+            try { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) } catch (e: Exception) { }
+        else if (!HealthSync.battery(this)) battery()
+        lifecycleScope.launch { try { HealthSync.run(this@EasyActivity, 1) } catch (e: Exception) { } }
+    }
+    private fun fallShow() {
+        val on = SturzService.an(this); val v = if (token().isNotBlank()) View.VISIBLE else View.GONE
+        fallInfo.visibility = v; fall.visibility = v; fallTest.visibility = if (on) v else View.GONE
+        fallInfo.text = if (on) "Der Sturz-Alarm ist an. Trag das Handy am Körper." else "Neu: Bei einem Sturz kann das Handy automatisch dein Kind benachrichtigen."
+        fall.text = if (on) "Sturz-Alarm ausschalten" else "Sturz-Alarm einschalten"
     }
 
     private fun ask() {
@@ -108,7 +138,7 @@ class EasyActivity : ComponentActivity() {
         lifecycleScope.launch {
             val ok = HealthConnectClient.getSdkStatus(this@EasyActivity) == HealthConnectClient.SDK_AVAILABLE
             val read = if (ok) HealthConnectClient.getOrCreate(this@EasyActivity).permissionController.getGrantedPermissions().intersect(HealthSync.READ).size else 0
-            val linked = token().isNotBlank()
+            val linked = token().isNotBlank(); fallShow()
             // Die Erlaubnis für den Hintergrund ist bei Health Connect eine eigene; ohne sie kommt nur beim Öffnen etwas an
             val can = ok && HealthConnectClient.getOrCreate(this@EasyActivity).features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
             val bgOk = ok && HealthSync.BACKGROUND in HealthConnectClient.getOrCreate(this@EasyActivity).permissionController.getGrantedPermissions()

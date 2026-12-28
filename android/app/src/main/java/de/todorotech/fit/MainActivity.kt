@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit
 /** Hintergrund-Abgleich alle 4 Stunden. */
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = try {
+        if (BuildConfig.EASY) try { Class.forName("de.todorotech.fit.SturzService").getMethod("starten", Context::class.java).invoke(null, applicationContext) } catch (e: Exception) { }
         HealthSync.log(applicationContext, HealthSync.run(applicationContext))
         Result.success()
     } catch (e: Exception) {

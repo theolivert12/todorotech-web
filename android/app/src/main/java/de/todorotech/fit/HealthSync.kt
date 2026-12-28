@@ -184,7 +184,7 @@ object HealthSync {
 
         prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply()
         // Lebenszeichen für Immerjung: Version, Erlaubnis im Hintergrund, Akku-Ausnahme. Auch ohne neue Werte.
-        fun body(a: JSONArray) = JSONObject().put("items", a).also { b -> if (BuildConfig.EASY) b.put("app", JSONObject().put("v", BuildConfig.VERSION_CODE).put("bg", BACKGROUND in granted).put("akku", battery(ctx))) }
+        fun body(a: JSONArray) = JSONObject().put("items", a).also { b -> if (BuildConfig.EASY) b.put("app", JSONObject().put("v", BuildConfig.VERSION_CODE).put("bg", BACKGROUND in granted).put("akku", battery(ctx)).put("sturz", prefs(ctx).getBoolean("sturz", false) && System.currentTimeMillis() - prefs(ctx).getLong("sturz_seit", 0) < 20 * 60_000L)) }
         if (BuildConfig.EASY && items.length() == 0) { post(token, body(items).toString()); return "Heute noch keine Werte in Health Connect." }
         if (items.length() == 0) return "Health Connect enthält für diesen Zeitraum keine Werte – siehe „Was liegt in Health Connect?“."
         var added = 0; var updated = 0
@@ -224,6 +224,9 @@ object HealthSync {
 
     /** Uhrzeiten der Tabletten für die Wecker (nur Immerjung). */
     suspend fun plan(ctx: Context): JSONObject = post(prefs(ctx).getString("token", "")?.trim() ?: "", null, "device_plan")
+
+    /** Sturz-Alarm oder Hilferuf melden (nur Immerjung). */
+    suspend fun alarm(ctx: Context, o: JSONObject): JSONObject = post(prefs(ctx).getString("token", "")?.trim() ?: "", o.toString(), "alarm")
 
     private suspend fun post(token: String, body: String?, route: String = "entries"): JSONObject = withContext(Dispatchers.IO) {
         val con = (URL(API + route).openConnection() as HttpURLConnection).apply {

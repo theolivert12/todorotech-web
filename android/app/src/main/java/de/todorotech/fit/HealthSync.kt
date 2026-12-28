@@ -107,7 +107,7 @@ object HealthSync {
             val m = Duration.between(it.startTime, it.endTime).toMinutes().toDouble()
             if (m in 1.0..600.0) sessMin[d] = (sessMin[d] ?: 0.0) + m
         }
-        val briskMin = mutableMapOf<LocalDate, Double>()
+        val briskMin = mutableMapOf<LocalDate, Double>(); val langMin = mutableMapOf<LocalDate, Int>(); val satz = mutableMapOf<LocalDate, Long>()
         if (has(StepsRecord::class)) {
             // nur die Quelle mit den meisten Schritten je Tag, damit Handy + Uhr nicht doppelt zählen
             val byDay = readAll(c, StepsRecord::class, range).filter { !it.startTime.isBefore(fromI) }.groupBy { it.startTime.atZone(z).toLocalDate() }
@@ -122,6 +122,8 @@ object HealthSync {
                     mins += if (rate >= 60.0) m else if (rate >= 10.0) minOf(m, r.count / 100.0) else 0.0
                 }
                 briskMin[d] = mins
+                langMin[d] = Spaziergang.minuten(best.map { doubleArrayOf(it.startTime.epochSecond.toDouble(), it.endTime.epochSecond.toDouble(), it.count.toDouble()) }.toTypedArray())
+                satz[d] = best.map { Duration.between(it.startTime, it.endTime).seconds }.sorted()[best.size / 2] // übliche Länge eines Abschnitts, zur Kontrolle
             }
         }
         // Schritte je Tag (Summe aller Quellen, von Health Connect bereinigt)
@@ -135,7 +137,7 @@ object HealthSync {
                 val d = r.startTime.toLocalDate()
                 val o = JSONObject().put("type", "steps").put("ts", "${d}T12:00:00").put("v1", steps).put("ext_id", "hc:steps:$d").put("upsert", true)
                 val sm = sessMin[d] ?: 0.0; val bm = briskMin[d] ?: 0.0
-                if (sm > 0 || bm > 0) o.put("meta", JSONObject().put("exerciseMin", maxOf(sm, bm).roundToInt()).put("sessionMin", sm.roundToInt()).put("briskMin", bm.roundToInt()))
+                if (sm > 0 || bm > 0) o.put("meta", JSONObject().put("exerciseMin", maxOf(sm, bm).roundToInt()).put("sessionMin", sm.roundToInt()).put("briskMin", bm.roundToInt()).put("langMin", langMin[d] ?: 0).put("satz", satz[d] ?: 0))
                 add(o, "Schritte")
             }
         }

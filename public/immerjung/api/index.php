@@ -272,7 +272,7 @@ case 'GET data':
         $o = (int)$a['id']; $own = $o === $id; $see = fn($x) => can_see($o, $m, $x);
         $pl = kv($o, 'tabletten', []);
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
-            'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own ? 400 : 100),
+            'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own || !is_parent($m) ? 400 : 100),
             'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
         if ($own || !is_parent($m)) { $bt = kv($o, 'bitte'); $x['bitte'] = $bt ? ['offen' => !empty($bt['offen']), 'heute' => ($bt['at'] ?? 0) > time() - 86400, 'a' => $bt['a'] ?? []] : null; }
         if ($see('bewegung')) { // Schritte je Monat (Summe, Tage) ohne heute; heute rechnet die App dazu

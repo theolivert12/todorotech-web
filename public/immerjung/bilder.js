@@ -139,7 +139,7 @@
 
   /* Kleines PDF (A4, Helvetica) ohne Bibliothek. rows: {t, s, b, x, cols:[[x,text]…], gap} */
   function pdf(rows) {
-    const lat = (s) => String(s).replace(/[–—]/g, "-").replace(/[„“”]/g, '"').replace(/…/g, "...").replace(/[^\x20-\xff]/g, "?").replace(/[\\()]/g, "\\$&");
+    const lat = (s) => String(s).replace(/[–—]/g, "-").replace(/[„“”]/g, '"').replace(/…/g, "...").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[^\x20-\xff]/g, (c) => c.normalize("NFD")[0]).replace(/[^\x20-\xff]/g, "?").replace(/[\\()]/g, "\\$&");
     const pages = [[]]; let y = 790;
     for (const r of rows) {
       const s = r.s || 11, h = (r.gap || 0) + s * 1.45; if (y - h < 50) { pages.push([]); y = 790; } y -= h;

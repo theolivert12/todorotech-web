@@ -487,7 +487,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.ζ Haltung & Mobilität (`posture.js`, Route `#haltung`)
 - 5 geführte Routinen mit Timer, Sprachansage, Seitenwechsel und Fortschritt: Nacken und Haltung (eigene Kategorie, mit Takt „Halten/Lösen“ und Wiederholungen), Büro-Reset, Hüften öffnen, Aufrecht – Kraft, Rücken & Brustwirbelsäule. Abschluss = Eintrag `mobility` (Minuten; zählt zu den Bewegungsminuten).
 - Wöchentlicher Haltungs-Check (4 Selbsttests, 0–8 Punkte, Verlauf), Arbeitsplatz-Tipps, Büro-Erinnerungen per Push (`posture_messages`, Aktion `mob:1`).
-- Tägliche Routine: Schalter „Jeden Tag machen“ (Speicher `posture.daily`), erscheint dann auf „Heute“ unter „Heute zu tun“ und gilt nach dem Durchlauf als erledigt. Im Hauptkonto voreingestellt, bei allen anderen aus.
+- Tägliche Routine: Haken „Jeden Tag machen“ bei jeder Routine (Speicher `posture.daily`), erscheint dann auf „Heute“ unter „Heute zu tun“ und gilt nach dem Durchlauf als erledigt. Nur „Nacken und Haltung“ ist im Hauptkonto voreingestellt, sonst ist alles aus.
 - Testlauf-Fixes: Plausibilitätsgrenzen je Eintragstyp, Fehlermeldungen statt stiller Fehler, Offline-Puffer verwirft abgelehnte Einträge.
 
 ### 12.η Grafiken

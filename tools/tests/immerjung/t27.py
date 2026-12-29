@@ -40,5 +40,10 @@ with sync_playwright() as pw:
     q=[x for x in k.evaluate(api,["data",None])[1]["people"] if x["id"]==2][0];ok("alter Plan ohne Namen",len(q["plan_alt"])==1 and "Probe" not in json.dumps(q["plan_alt"]),q["plan_alt"])
     k.evaluate(api,["kv",dict(k="tabletten",id=2,v={**neu,"drugs":neu["drugs"][1:]})]);q=[x for x in k.evaluate(api,["data",None])[1]["people"] if x["id"]==2][0];ok("zweite Änderung am selben Tag lässt gestern stehen",len(q["plan_alt"])==1 and len(q["plan_alt"][0]["s"]["morgens"]["drugs"])==5)
     p.goto(U+"#tabletten");p.reload();p.wait_for_timeout(1200);ok("Eltern: gestern 5 von 5","5 von 5" in p.locator("#h7 details").first.inner_text(),p.locator("#h7 details").first.inner_text())
+    # 5: Vergangener Tag: Haken verschwindet nur nach Rückfrage, Behalten steht zuerst
+    g="tabl:"+T(-1);p.locator("#h7 summary").first.click();p.locator("#h7 .tb.on").first.click();p.wait_for_timeout(400);ok("Behalten zuerst","behalten" in p.locator("#dlg button").first.inner_text());p.locator("#dlg button").first.click();p.wait_for_timeout(700);ok("behalten: noch 5",n(g)==5,n(g))
+    p.screenshot(path="shots/t27-alt.png");p.locator("#h7 .tb.on").first.click();p.click("#dlg [value=ja]");p.wait_for_timeout(900);ok("entfernt: noch 4",n(g)==4,n(g));z=d.execute("SELECT meta FROM log WHERE uid=2 AND k='weg' ORDER BY id DESC LIMIT 1").fetchone()[0];ok("Protokoll mit Kennung",json.loads(z).get("x","").startswith(g),z)
+    p.locator("#h7 .tb:not(.on)").first.click();p.wait_for_timeout(900);ok("nachgetragen: wieder 5",n(g)==5,n(g))
+    p.goto(U+"#heute");p.wait_for_timeout(700);p.locator(".tb.on").first.click();p.wait_for_timeout(400);p.screenshot(path="shots/t27-rueckfrage.png");p.keyboard.press("Escape")
     k.goto(U+f"#tag/2/{T(-1)}");k.wait_for_timeout(1000);t=k.inner_text("#app");ok("Tagesansicht 5 von 5","5 von 5" in t,t)
     ok("keine Fehler",not er,er);b.close()

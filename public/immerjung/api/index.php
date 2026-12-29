@@ -331,7 +331,8 @@ case 'POST entries':
 
 case 'POST entry_delete':
     $m = need(); $b = body(); $e = q('SELECT id, type, ts, ext_id FROM entries WHERE uid = ? AND (id = ? OR ext_id = ?)', [$m['id'], (int)($b['id'] ?? 0), (string)($b['ext_id'] ?? '')])->fetch();
-    if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); logge((int)$m['id'], 'weg', ['t' => $e['type'], 'ts' => $e['ts']]); brick_day((int)$m['id'], preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e['ext_id'], $x) ? $x[1] : substr($e['ts'], 0, 10)); } out(['ok' => true]);
+    if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); logge((int)$m['id'], 'weg', ['t' => $e['type'], 'ts' => $e['ts'], 'x' => $e['ext_id']]); // x: damit sich ein versehentlich entfernter Eintrag zuordnen lässt
+        brick_day((int)$m['id'], preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e['ext_id'], $x) ? $x[1] : substr($e['ts'], 0, 10)); } out(['ok' => true]);
 
 case 'GET speicher': // Größe auf dem Server, nur für das Kind
     $m = need(); if (is_parent($m)) fail('Das ist nicht erlaubt.', 403);

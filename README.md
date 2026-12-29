@@ -580,6 +580,14 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Wettbewerb:** Kennzahlen `plank` (längste Zeit am Stück, Kamera oder Sensor, immer Wertung `day`) und `back` (Superman + Schulterbrücke, nur Kamera, Ziel in `events.goal`).
 - **Test:** `node tools/tests/fit/rumpf.js` prüft die Zählung mit einem gerechneten Körper.
 
+### 12.ψ Fehler per E-Mail (`api/fehler.php`)
+- **Wohin:** `FEHLER_AN` (info@todorotech.de). Derselbe Fehler höchstens einmal am Tag, nach vier E-Mails einmal pro Woche, insgesamt höchstens 10 am Tag. Merkzettel: `fit-data/fehler.json` (bewusst keine Datenbank).
+- **Gemeldet werden:** Abbrüche im Server, Fehler im Zeitplan (Erinnerungen, Sicherung, Wochenbericht), abgelehnte Push-Nachrichten, Strava nach 3 Stunden Ausfall, ein stehender Zeitplan (über 2 Stunden, geprüft beim Öffnen der App) und Programmfehler im Browser (`melde` in `app.js`, `POST client_error`, nur angemeldet).
+- **Nicht gemeldet werden:** Eingabefehler, fehlendes Internet, Fehler, die die App selbst abfängt, und ein kompletter Ausfall des Servers.
+- **Datenschutz:** `fehler_sauber()` entfernt Schlüssel, Links, Zitate und Messwerte. Neue Meldungen ohne Gesundheitswerte formulieren.
+- Im Zeitplan wirft `fail()` eine Ausnahme (`FAIL_THROWS`), statt abzubrechen. Ein Strava-Fehler bei einer Person hält die anderen nicht mehr auf.
+- **Test:** `node tools/tests/fit/fehler.js` stellt die Fehler nach, ohne etwas zu verschicken.
+
 ## 13. Immerjung (todorotech.de/immerjung)
 Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (eigene Datenbank, eigene Konten, eigene Sitzung).
 - **Dateien:** `public/immerjung/` – `app.js` (Daten, Speichern, Navigation, Heute), `seiten.js` (Seiten der Eltern), `kind.js` (Ansicht des Kindes), `bilder.js` (Zeichnungen, Diagramme, PDF), `api/` (PHP + SQLite). Daten liegen in `immerjung-data` neben `httpdocs`, für Tests per `IJ_DATA_DIR` umstellbar.

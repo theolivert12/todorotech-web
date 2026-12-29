@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 $CFG = require __DIR__ . '/config.php';
+require_once __DIR__ . '/fehler.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -21,7 +22,12 @@ function out($data, int $code = 200): never {
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
-function fail(string $msg, int $code = 400): never { out(['error' => $msg], $code); }
+function fail(string $msg, int $code = 400): never {
+    if (!empty($GLOBALS['FAIL_THROWS'])) throw new FitFehler($msg, $code); // Zeitplan und Hintergrund: nicht alles abbrechen
+    // Strava wird bei einem Fehler erst nach 3 Stunden gemeldet (siehe run_housekeeping), eigene Serverfehler sofort
+    if ($code >= 500 && $code !== 502) fehler_melden('fail:' . $msg, 'Der Server konnte eine Anfrage nicht ausführen', 'Technische Angabe: ' . fehler_sauber($msg));
+    out(['error' => $msg], $code);
+}
 
 function data_dir(array $CFG): string {
     $d = getenv('FIT_DATA_DIR') ?: ($CFG['data_dir'] ?: dirname(__DIR__, 3) . '/fit-data');
@@ -245,7 +251,8 @@ function insert_entries(array $items): array {
     $GLOBALS['ENTRY_STRICT'] = count($items) === 1;
     foreach ($items as $it) {
         if (!is_array($it)) continue;
-        $e = clean_entry($it); if ($e === null) continue; $e['created'] = now();
+        try { $e = clean_entry($it); } catch (FitFehler $x) { db()->rollBack(); throw $x; }
+        if ($e === null) continue; $e['created'] = now();
         if (!empty($it['upsert']) && $e['ext_id']) {
             $ex = db()->prepare('SELECT id FROM entries WHERE ext_id = ?'); $ex->execute([$e['ext_id']]); $had = $ex->fetchColumn();
             $up->execute($e); if ($had) $updated++; else { $added++; $ids[] = (int)db()->lastInsertId(); }
@@ -388,7 +395,8 @@ case 'GET entries':
     // Ohne Server-Cron: Sicherung + Strava-Abgleich nach der Antwort im Hintergrund erledigen
     register_shutdown_function(function () {
         if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-        try { require_once __DIR__ . '/ext.php'; run_backup(); run_housekeeping(); } catch (Throwable $e) {}
+        $GLOBALS['FAIL_THROWS'] = true;
+        try { require_once __DIR__ . '/ext.php'; cron_pruefen(); run_backup(); run_housekeeping(); } catch (Throwable $e) { fehler_ausnahme('Die Sicherung im Hintergrund hat nicht geklappt', $e); }
     });
     $sql = 'SELECT * FROM entries WHERE 1=1'; $p = [];
     if (!empty($_GET['type'])) { $sql .= ' AND type = ?'; $p[] = $_GET['type']; }

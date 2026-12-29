@@ -106,12 +106,19 @@ function push_all(array $msg): array {
     foreach ($subs as $s) {
         $code = webpush_send($s, $msg); $res[] = $code;
         if ($code !== 404 && $code !== 410) $keep[] = $s; // abgelaufene Abos entfernen
+        if ($code !== 404 && $code !== 410 && ($code < 200 || $code >= 300)) fehler_melden("push:$code", 'Eine Erinnerung konnte nicht verschickt werden', 'Der Benachrichtigungsdienst des Handys hat sie nicht angenommen (' . ($code ? "Antwort $code" : 'keine Antwort') . '). Konto: ' . konto_name() . '.');
     }
     kv_set('push_subs', $keep);
     return $res;
 }
 
 /* ---------------- Cron ---------------- */
+function konto_name(): string { return (string)(account()['name'] ?? uid()); }
+/** Beim Öffnen der App: Läuft die geplante Aufgabe in Plesk noch? Sie selbst kann ihr Ausbleiben nicht melden. */
+function cron_pruefen(): void {
+    $u = uid(); use_user(1); $last = (int)(setting('cron_last') ?? 0); use_user($u);
+    if ($last && time() - $last > 2 * 3600) fehler_melden('cron-steht', 'Die Erinnerungen laufen nicht mehr', 'Die geplante Aufgabe in Plesk (alle 5 Minuten) hat sich seit über 2 Stunden nicht erfolgreich gemeldet. Bitte in Plesk unter „Geplante Aufgaben“ nachsehen, ob sie noch eingeschaltet ist.');
+}
 function run_cron(): array {
     global $DIR;
     date_default_timezone_set('Europe/Berlin');
@@ -136,8 +143,8 @@ function run_cron(): array {
     foreach (fasting_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     foreach (nutrition_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
     foreach (posture_messages($due2) as $m) { push_all($m); $sent[] = $m['tag']; }
-    try { foreach (event_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) {}
-    try { foreach (crew_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) {}
+    try { foreach (event_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) { fehler_ausnahme('Nachrichten zu Wettbewerben konnten nicht verschickt werden', $e); }
+    try { foreach (crew_messages() as $m) { push_all($m); $sent[] = $m['tag']; } } catch (Throwable $e) { fehler_ausnahme('Nachrichten der Kumpels konnten nicht verschickt werden', $e); }
     setting('cron_last', (string)$now);
     $b = run_backup();
     return ['sent' => $sent, 'backup' => $b, 'strava' => run_housekeeping(), 'time' => date('c')];
@@ -150,18 +157,27 @@ function run_backup(): bool {
     $pre = uid() === 1 ? 'fit-' : 'u' . uid() . '-';
     $file = $bdir . '/' . $pre . date('Y-m-d') . '.sqlite';
     $backup = false;
-    if (!file_exists($file)) { db()->exec('VACUUM INTO ' . db()->quote($file)); $backup = true;
+    if (!file_exists($file)) {
+        try { db()->exec('VACUUM INTO ' . db()->quote($file)); $backup = true; }
+        catch (PDOException $e) {
+            if (str_contains($e->getMessage(), 'already exists')) return false; // ein gleichzeitiger Aufruf sichert gerade
+            if (is_file($file)) @unlink($file); throw $e; // halbe Sicherung nicht stehen lassen
+        }
         $all = glob($bdir . '/' . $pre . '*.sqlite'); sort($all); foreach (array_slice($all, 0, max(0, count($all) - 14)) as $old) @unlink($old); }
     return $backup;
 }
 /** Strava stündlich abgleichen (falls verbunden) und montags den Wochenbericht verschicken. */
 function run_housekeeping() {
     $rep = null;
-    try { $rep = maybe_weekly_report(); } catch (Throwable $e) { $rep = ['error' => $e->getMessage()]; }
+    try { $rep = maybe_weekly_report(); } catch (Throwable $e) { $rep = ['error' => $e->getMessage()]; fehler_ausnahme('Der Wochenbericht konnte nicht erstellt werden', $e); }
     if (!setting('strava_token')) return $rep ? ['report' => $rep] : null;
     $last = strtotime(setting('strava_last_sync') ?? '2000-01-01');
     if (time() - $last < 3600) return null;
-    try { $full = !setting('strava_v2'); $r = strava_pull($full); if ($full) setting('strava_v2', '1'); $r['streams'] = fetch_run_streams(25); return $r; } catch (Throwable $e) { return ['error' => $e->getMessage()]; }
+    try { $full = !setting('strava_v2'); $r = strava_pull($full); if ($full) setting('strava_v2', '1'); $r['streams'] = fetch_run_streams(25); return $r; }
+    catch (FitFehler $e) { // meldet Strava selbst: kurze Ausfälle sind normal, deshalb erst nach 3 Stunden
+        fehler_melden('strava:' . uid(), 'Strava wird nicht mehr abgeglichen', 'Seit mindestens 3 Stunden kommen keine Aktivitäten von Strava an. Konto: ' . konto_name() . '. Meldung: ' . fehler_sauber($e->getMessage()) . ' Hält das an, in der App unter Einstellungen → Verbindungen Strava trennen und neu verbinden.', 3 * 3600);
+        return ['error' => $e->getMessage()];
+    } catch (Throwable $e) { fehler_ausnahme('Der Abgleich mit Strava hat nicht geklappt', $e); return ['error' => $e->getMessage()]; }
 }
 
 
@@ -882,12 +898,20 @@ function ext_route(string $r): void {
     case 'GET cron':
         use_user(1); $key = setting('cron_key');
         if (!$key || !hash_equals($key, (string)($_GET['key'] ?? ''))) fail('Nicht erlaubt.', 403);
-        $res = [];
+        $res = []; $GLOBALS['FAIL_THROWS'] = true; fehler_start();
         foreach (adb()->query('SELECT id, name FROM accounts ORDER BY id')->fetchAll() as $a) {
             use_user((int)$a['id']);
-            try { $res[$a['name']] = run_cron(); } catch (Throwable $e) { $res[$a['name']] = ['error' => $e->getMessage()]; }
+            try { $res[$a['name']] = run_cron(); } catch (Throwable $e) { $res[$a['name']] = ['error' => $e->getMessage()]; fehler_ausnahme('Erinnerungen oder Sicherung sind ausgefallen', $e); }
         }
         out(['users' => $res, 'time' => date('c')]);
+
+    case 'POST client_error': // Programmfehler in der App auf dem Handy
+        require_login(); $b = body(); $s = fn($k, $n) => fehler_sauber(mb_substr((string)(is_scalar($b[$k] ?? null) ? $b[$k] : ''), 0, $n));
+        $ort = preg_replace('/[^A-Za-z0-9_.:\-]/', '', $s('ort', 80)); $seite = preg_replace('/[^a-z]/', '', $s('seite', 30)); $msg = $s('msg', 300);
+        if ($msg === '') out(['ok' => true]);
+        $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? ''); $g = preg_match('/iPhone|iPad|Android|Windows|Macintosh/', $ua, $m) ? $m[0] : 'unbekannt';
+        fehler_melden('js:' . md5("$msg|$ort"), 'In der App ist ein Fehler aufgetreten', 'Seite: ' . ($seite ?: 'heute') . "\nGerät: $g\nKonto: " . konto_name() . "\nTechnische Angabe: $msg" . ($ort ? " ($ort)" : ''));
+        out(['ok' => true]);
 
     case 'GET backups':
         require_login();

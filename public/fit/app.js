@@ -1175,6 +1175,19 @@
   window.addEventListener("hashchange", render);
   // spürbares Feedback beim Antippen (wie native Apps)
   window.addEventListener("online", flushQueue);
+  // Programmfehler an den Server melden (er schreibt eine E-Mail). Eingabefehler, fehlendes Internet und abgebrochene Vorgänge gehören nicht dazu.
+  const gemeldet = new Set();
+  function melde(err) {
+    if (!err || !state.logged || !/^(Type|Reference|Range|Syntax|Runtime|Internal)Error$/.test(err.name || "")) return;
+    const msg = err.name === "SyntaxError" ? "SyntaxError" : `${err.name}: ${err.message || ""}`; // SyntaxError zitiert Daten, deshalb ohne Text
+    if (/fetch|load failed|network|connection|Antwort unvollständig|Server antwortet nicht|abort/i.test(msg)) return;
+    const st = String(err.stack || ""), m = st.match(/\/fit\/(?:[\w-]+\/)*([\w.-]+\.js)[^:\s]*:(\d+)/); if (!m) return; // z. B. Browser-Erweiterungen
+    const ort = `${m[1]}:${m[2]}`; if (gemeldet.has(msg + ort) || gemeldet.size >= 5) return; gemeldet.add(msg + ort);
+    fetch(API + "client_error", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", "X-Fit": "1" },
+      body: JSON.stringify({ msg, ort, seite: location.hash.replace(/^#/, "").split("/")[0] }) }).catch(() => {});
+  }
+  window.addEventListener("error", (ev) => melde(ev.error));
+  window.addEventListener("unhandledrejection", (ev) => melde(ev.reason));
   // Nicht abgefangene Fehler (z. B. vom Server abgelehnte Werte) sichtbar machen statt still zu scheitern
   window.addEventListener("unhandledrejection", (ev) => { const m = ev.reason?.message || ""; if (!m || /transition|abort|skipped|NotAllowed/i.test(m)) return; toast(m, "err"); });
 

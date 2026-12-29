@@ -62,7 +62,7 @@ function webpush_send(array $sub, array $msg): int {
     $body = webpush_encrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), $sub['keys']['p256dh'], $sub['keys']['auth']);
     $ch = curl_init($sub['endpoint']);
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 7200', 'Urgency: high',
+        CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: ' . (int)($msg['ttl'] ?? 7200), 'Urgency: high',
                                "Authorization: vapid t=$jwt, k={$v['public']}"]]);
     curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     return (int)$code;

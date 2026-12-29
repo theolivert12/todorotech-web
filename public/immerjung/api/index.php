@@ -207,6 +207,7 @@ const KV_OK = ['treffs', 'frei', 'uebungen', 'tabletten', 'ziele', 'teilen', 'vo
 require __DIR__ . '/push.php';
 require __DIR__ . '/cron.php';
 require __DIR__ . '/reise.php';
+require __DIR__ . '/melden.php';
 
 // Plesk → Geplante Aufgaben → PHP-Skript ausführen: httpdocs/immerjung/api/index.php
 if (PHP_SAPI === 'cli') { $_GET['r'] = 'cron'; $_SERVER['REQUEST_METHOD'] = 'GET'; }
@@ -296,7 +297,7 @@ case 'GET data':
         if (!is_parent($m)) $x['linked'] = (bool)q('SELECT 1 FROM sessions WHERE uid = ? LIMIT 1', [$o])->fetchColumn();
         $d['people'][] = $x;
     }
-    if (!is_parent($m)) $d['plan'] = (int)(setting('cron_plan') ?? 0) > time() - 1800;
+    if (!is_parent($m)) { $d['plan'] = (int)(setting('cron_plan') ?? 0) > time() - 1800; $d['melden'] = melden_an($id); }
     $d['messages'] = q('SELECT id, from_uid, to_uid, kind, text, photo IS NOT NULL AS photo, created, heart FROM messages WHERE from_uid = ? OR to_uid = ? ORDER BY id DESC LIMIT 60', [$id, $id])->fetchAll();
     $d['stories'] = q('SELECT id, uid, question, text, secs, file IS NOT NULL AS audio, created FROM stories ORDER BY id DESC LIMIT 200')->fetchAll();
     out($d);
@@ -343,6 +344,12 @@ case 'GET tagesgang': // nur für das Kind: Übertragungen der Schritte an einem
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $t)) fail('Ungültiges Datum.'); if (!can_see($o, $m, 'bewegung')) out(['liste' => []]); $L = [];
     foreach (q("SELECT at, meta FROM log WHERE uid = ? AND k = 'sync' AND at >= ? AND at < ? ORDER BY id LIMIT 2000", [$o, $t, $t . 'U']) as $e) $L[] = [$e['at'], (int)((json_decode((string)$e['meta'], true) ?: [])['s'] ?? 0)];
     out(['liste' => $L]);
+
+case 'GET bericht': // Wochenbericht, nur für das Kind und nur Freigegebenes
+    need_child(); out(['liste' => array_map(fn($a) => bericht($a, today()), array_values(array_filter(accounts(), 'is_parent')))]);
+case 'POST melden': // welche Meldungen das Kind über die Eltern bekommt
+    $m = need_child(); $b = body(); $k = (string)($b['k'] ?? ''); if (!in_array($k, MELDEN, true)) fail('Unbekannte Meldung.');
+    kv_put((int)$m['id'], 'melden', array_merge(melden_an((int)$m['id']), [$k => !empty($b['an'])])); out(['ok' => true]);
 
 case 'POST kv':
     $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $id = (int)$m['id'];

@@ -29,6 +29,8 @@ function run_due(): void {
     $day = today(); $t = fn(string $hm) => preg_match('/^\d{2}:\d{2}$/', $hm) ? strtotime("$day $hm") : PHP_INT_MAX; $now = time();
     $L = ['morgens' => 'am Morgen', 'mittags' => 'am Mittag', 'abends' => 'am Abend', 'nachts' => 'zur Nacht'];
     $all = accounts(); $child = array_values(array_filter($all, fn($a) => !is_parent($a)))[0] ?? null;
+    try { kind_melden(); } catch (Throwable $e) { error_log('Immerjung Meldungen: ' . $e->getMessage()); } // Fehler hier dürfen die Erinnerungen der Eltern nie aufhalten
+    $nach3 = $child && melden_an((int)$child['id'])['tabl'];
     foreach ($all as $a) {
         if (!is_parent($a)) continue;
         $u = (int)$a['id']; $r = (kv($u, 'erinnern', []) ?: []) + ['tabl' => true, 'bp' => true, 'walk' => true, 'story' => true]; $done = ticked($u, $day);
@@ -41,7 +43,7 @@ function run_due(): void {
                 if (!$first) { if (once($u, $k)) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => $part . ($now - $at < 2400 && !$got ? 'Es ist Zeit. Danach hier abhaken.' : 'Schon genommen? Dann hier abhaken.')]); }
                 elseif ($now - $first >= 2400 && once($u, "$k:2")) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => ($part ?: 'Noch nicht abgehakt. ') . 'Schon genommen? Dann hier tippen.']);
             }
-            if ($child && $now >= $at + 3 * 3600 && $now < $at + 6 * 3600 && (int)date('G') >= 7 && shares($u)['tabletten'] === 2 && once((int)$child['id'], "miss:$u:$k"))
+            if ($nach3 && $now >= $at + 3 * 3600 && $now < $at + 6 * 3600 && (int)date('G') >= 7 && shares($u)['tabletten'] === 2 && once((int)$child['id'], "miss:$u:$k"))
                 push_to((int)$child['id'], ['title' => "{$a['name']}: Tabletten {$L[$s]} " . ($got ? 'nicht vollständig' : 'nicht') . ' abgehakt', 'body' => 'Vielleicht nur vergessen zu tippen. Ruf kurz an.', 'tag' => "miss-$u-$s", 'url' => '/immerjung/']);
         }
         $due = fn(string $hm, int $h = 3) => $now >= $t($hm) && $now < $t($hm) + $h * 3600;

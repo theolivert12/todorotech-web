@@ -10,7 +10,7 @@ def kv(u,k,v): d.execute("INSERT OR REPLACE INTO kv VALUES(?,?,?)",(u,k,json.dum
 for u in(2,3): kv(u,'start',{"ok":1});kv(u,'teilen',tl);kv(u,'hilfe',True);kv(u,'ziele',dict(steps=5000));kv(u,'treffs',[]);d.execute("DELETE FROM entries WHERE uid=?",(u,))
 kv(2,'tabletten',dict(slots=dict(morgens=dict(on=True,time="08:00",note=""),abends=dict(on=True,time="19:00",note="")),drugs=[dict(id='a',name='Probetab A',n=dict(morgens=1),**{'from':T(-300)}),dict(id='b',name='Probetab <b>B',n=dict(morgens=1,abends=1),**{'from':T(-300)})]))
 kv(3,'tabletten',dict(slots={},drugs=[]))
-d.execute("DELETE FROM log");n=0
+d.execute("DELETE FROM kv WHERE k='plan_alt'");d.execute("DELETE FROM log");n=0
 def add(o,t,h,v=None,v2=None,v3=None,m=None,q='app',x=None,tag=None):
     global n;n+=1;d.execute("INSERT INTO entries(uid,type,ts,v1,v2,v3,meta,source,ext_id,created) VALUES(2,?,?,?,?,?,?,?,?,?)",(t,T(o)+"T"+h+":00",v,v2,v3,json.dumps(m) if m else None,q,x or f"st{n}",T(o)+"T"+h+":00"))
 for o in range(-200,0):

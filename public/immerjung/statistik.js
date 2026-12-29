@@ -2,7 +2,7 @@
    Gerechnet wird auf dem Handy aus dem, was der Server liefert, also nur mit Freigegebenem. */
 "use strict";
 (() => {
-  const { $, esc, day, num, dt, S, V, A, api, render, stepsOf, slots, pills, SLOT, ic, isKid } = IJ, p2 = (n) => String(n).padStart(2, "0"), uhr = (t) => t.slice(11, 16), hm = (m) => `${Math.floor(m / 60) % 24}:${p2(Math.round(m) % 60)}`;
+  const { $, esc, day, num, dt, S, V, A, api, render, stepsOf, slots, slotsAm, pills, SLOT, ic, isKid } = IJ, p2 = (n) => String(n).padStart(2, "0"), uhr = (t) => t.slice(11, 16), hm = (m) => `${Math.floor(m / 60) % 24}:${p2(Math.round(m) % 60)}`;
   const GR = "#1F5B3F", MUT = 'fill="#46574C"', see = (p, a) => p.shares[a] === 2, mittel = (l) => (l.length ? l.reduce((a, x) => a + x, 0) / l.length : null), kurz = (d) => dt(d, { day: "numeric", month: "numeric" });
   const NAMEN = { tabletten: "Tabletten", bewegung: "Bewegung", uebungen: "Übungen", stimmung: "Stimmung", blutdruck: "Blutdruck und Puls", gewicht: "Gewicht", schlaf: "Schlaf", trinken: "Trinken", beschwerden: "Beschwerden", blutzucker: "Blutzucker", labor: "Blutwerte", alltag: "Alltag", frei: "Eigene Haken" };
   const SP = { merken: "Wörter merken", rechnen: "Kopfrechnen", wort: "Wortsalat" }, MAHL = { frueh: "Frühstück", mittag: "Mittagessen", abend: "Abendessen" }, FREI = { rauch: "Rauchfrei", alk: "Alkoholfrei" }, exn = (k) => B.EX[k]?.[0] || "Übung";
@@ -20,7 +20,7 @@
   }
   const eng = (X, d) => ({ ...X.p, entries: X.tag(d) }); // Person mit nur einem Tag, für die vorhandenen Rechenwege
   /** Tabletten eines Tages: [abgehakt, geplant]. Heute zählen nur Zeiten, die schon vorbei sind. */
-  const tabl = (X, d) => { if (!X.ab.tabl || d < X.ab.tabl) return null; const q = eng(X, d), jetzt = new Date().toTimeString().slice(0, 5); let a = 0, g = 0; for (const s of slots(q)) { const P = pills(s.k, d, q); if (d === day() && s.time > jetzt && !P.n) continue; a += P.n; g += P.total; } return g ? [a, g] : null; };
+  const tabl = (X, d) => { if (!X.ab.tabl || d < X.ab.tabl) return null; const q = eng(X, d), jetzt = new Date().toTimeString().slice(0, 5); let a = 0, g = 0; for (const s of slotsAm(q, d)) { const P = pills(s.k, d, q); if (d === day() && s.time > jetzt && !P.n) continue; a += P.n; g += P.total; } return g ? [a, g] : null; };
   const m1 = (t, k = "v1") => (X, d) => mittel(X.von(t, d).map((e) => +e[k]).filter((v) => v > 0)), anz = (t, f = (e) => e.ext_id) => (X, d) => (X.ab[t] && d >= X.ab[t] ? new Set(X.von(t, d).map(f)).size : null);
   /** Kennung => [Name, Bereich, Wert eines Tages oder null, { u: Einheit, d: Nachkommastellen, linie, voll: heute ist noch nicht fertig, ziel }] */
   const M = {
@@ -134,7 +134,7 @@
     const [id, x] = String(arg).split("/"), p = person(id), alt = day(-399), d = /^\d{4}-\d\d-\d\d$/.test(x || "") && !isNaN(Date.parse(x)) ? (x > day() ? day() : x < alt ? alt : x) : day(); st.wer = p.id;
     const X = daten(p), q = eng(X, d), z = (a, b, s) => `<div class="kz"><span>${a}</span><div><b>${b}</b>${s ? `<small>${s}</small>` : ""}</div></div>`, R = [], bew = see(p, "bewegung"), s = bew && M.steps[2](X, d), mi = bew ? M.min[2](X, d) : null, lang = Math.max(0, ...X.tag(d).map((e) => (e.type === "walk" ? +e.v1 : e.type === "steps" ? +e.meta?.langMin || 0 : 0))), t = see(p, "tabletten") && slots(p).length ? tabl(X, d) : null, jetzt = new Date().toTimeString().slice(0, 5);
     if (s) R.push(z("Schritte", num(s), `${num(s * 0.0007, 1)} km, ${s >= p.goals.steps ? "Ziel geschafft" : `Ziel ${num(p.goals.steps)}`}`)); if (mi !== null) R.push(z("Bewegung", mz(mi, "Minute", "Minuten"), mi >= (p.goals.tag || 45) ? "Tagesziel geschafft" : `Tagesziel ${num(p.goals.tag || 45)}`)); if (bew && lang) R.push(z("Längster Spaziergang", mz(lang, "Minute", "Minuten"))); if (t) R.push(z("Tabletten", `${t[0]} von ${t[1]} abgehakt`));
-    const offen = t ? slots(q).flatMap((s) => { const P = pills(s.k, d, q); if (P.all || (d === day() && s.time > jetzt)) return []; const n = P.l.filter((y) => !y.e && y.name).map((y) => esc(y.name)); return [`${SLOT[s.k]}${n.length ? `: ${n.join(", ")}` : P.n ? `: ${P.total - P.n} von ${P.total}` : ""}`]; }) : [];
+    const offen = t ? slotsAm(q, d).flatMap((s) => { const P = pills(s.k, d, q); if (P.all || (d === day() && s.time > jetzt)) return []; const n = P.l.filter((y) => !y.e && y.name).map((y) => esc(y.name)); return [`${SLOT[s.k]}${n.length ? `: ${n.join(", ")}` : P.n ? `: ${P.total - P.n} von ${P.total}` : ""}`]; }) : [];
     const O = ablauf(X, d), k = `${p.id}/${d}`;
     return { tab: "aktivitaet", title: p.name, back: `statistik/${p.id}`, on: () => { const i = $("#tagd"); i.onchange = () => { if (i.value) IJ.go(`tag/${p.id}/${i.value}`); }; if (bew) holGang(p.id, d); }, html: `<h2>${d === day() ? "Heute, " : d === day(-1) ? "Gestern, " : ""}${dt(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
       <div class="tagn">${d > alt ? `<a class="btn o" href="#tag/${p.id}/${day(-1, d)}" aria-label="Tag davor">${ic("back", 22, 2.6)}</a>` : "<span></span>"}<input class="in" type="date" id="tagd" value="${d}" min="${alt}" max="${day()}" aria-label="Tag wählen">${d < day() ? `<a class="btn o" href="#tag/${p.id}/${day(1, d)}" aria-label="Tag danach">${ic("next", 22, 2.6)}</a>` : "<span></span>"}</div>

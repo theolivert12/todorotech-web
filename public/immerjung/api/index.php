@@ -147,10 +147,23 @@ function save_entries(int $uid, array $items, bool $device): array {
 /** Ziele: Schritte, Gläser, Minuten je Woche (min), Minuten am Tag (tag) und Extra-Ziel am Tag (extra) */
 function goals_of(int $uid): array { $z = kv($uid, 'ziele', []); $a = account($uid); $tag = max(10, min(300, (int)($z['tag'] ?? 45))); return ['steps' => max(1000, min(30000, (int)($z['steps'] ?? (($a['role'] ?? '') === 'mama' ? 6000 : 7000)))), 'drink' => max(1, min(20, (int)($z['drink'] ?? 6))), 'min' => max(30, min(600, (int)($z['min'] ?? 150))), 'tag' => $tag, 'extra' => max($tag, min(300, (int)($z['extra'] ?? 60)))]; }
 function steps_on(int $uid, string $d): int { return (int)q("SELECT MAX(v1) FROM entries WHERE uid = ? AND type = 'steps' AND ts >= ? AND ts < ?", [$uid, $d, $d . 'U'])->fetchColumn(); }
+/** Einschaltzeiten und Tabletten je Tageszeit aus einem Plan, ohne Namen */
+function plan_kurz(array $p): array { $o = []; foreach (['morgens', 'mittags', 'abends', 'nachts'] as $s) if (!empty($p['slots'][$s]['on'])) $o[$s] = ['time' => (string)($p['slots'][$s]['time'] ?? ''),
+    'drugs' => array_values(array_map(fn($d) => ['id' => $d['id'] ?? '', 'from' => $d['from'] ?? ''], array_filter($p['drugs'] ?? [], fn($d) => (float)($d['n'][$s] ?? 0) > 0)))]; return $o; }
+/** Vor einer Planänderung: Der bisherige Plan gilt für alle Tage bis gestern weiter (kv plan_alt: [{bis, s}], älteste zuerst). */
+function plan_merken(int $uid, array $neu): void {
+    $alt = kv($uid, 'tabletten', []) ?: []; $ids = fn($p) => array_map(fn($s) => array_column($s['drugs'], 'id'), plan_kurz($p)); if (!$alt || $ids($alt) === $ids($neu)) return;
+    $h = kv($uid, 'plan_alt', []) ?: []; $g = date('Y-m-d', strtotime('-1 day')); if ($h && end($h)['bis'] >= $g) return; // heute schon einmal geändert
+    $h[] = ['bis' => $g, 's' => (object)plan_kurz($alt)]; kv_put($uid, 'plan_alt', $h);
+}
+/** Plan, der am Tag $d galt */
+function plan_am(int $uid, string $d): array { foreach (kv($uid, 'plan_alt', []) ?: [] as $x) if ($x['bis'] >= $d) return $x['s']; return plan_kurz(kv($uid, 'tabletten', []) ?: []); }
+/** Tageszeiten am Tag $d, ohne solche, deren Tabletten erst später dazukamen */
+function slots_am(int $uid, string $d): array { return array_keys(array_filter(plan_am($uid, $d), fn($x) => !$x['drugs'] || array_filter($x['drugs'], fn($y) => $y['from'] <= $d))); }
 function active_slots(int $uid): array { $p = kv($uid, 'tabletten', []); $o = []; foreach (['morgens', 'mittags', 'abends', 'nachts'] as $s) if (!empty($p['slots'][$s]['on'])) $o[$s] = $p['slots'][$s]; return $o; }
 function has_e(int $uid, string $type, string $d): int { return (int)q('SELECT COUNT(*) FROM entries WHERE uid = ? AND type = ? AND ts >= ? AND ts < ?', [$uid, $type, $d, $d . 'U'])->fetchColumn(); }
 /** Tabletten einer Tageszeit, die am Tag $d schon im Plan standen. Leer = nur ein gemeinsamer Haken. */
-function slot_drugs(int $uid, string $s, string $d): array { return array_values(array_filter((kv($uid, 'tabletten', []) ?: [])['drugs'] ?? [], fn($x) => (float)($x['n'][$s] ?? 0) > 0 && ($x['from'] ?? '') <= $d)); }
+function slot_drugs(int $uid, string $s, string $d): array { return array_values(array_filter(plan_am($uid, $d)[$s]['drugs'] ?? [], fn($x) => $x['from'] <= $d)); }
 /** [abgehakt, gesamt] einer Tageszeit. Kennung je Tablette: tabl:Tag:Zeit:ID, gemeinsamer Haken: tabl:Tag:Zeit */
 function slot_state(int $uid, string $s, string $d): array {
     $got = q("SELECT ext_id FROM entries WHERE uid = ? AND type = 'tabl' AND (ext_id = ? OR ext_id LIKE ?)", [$uid, "tabl:$d:$s", "tabl:$d:$s:%"])->fetchAll(PDO::FETCH_COLUMN);
@@ -158,10 +171,10 @@ function slot_state(int $uid, string $s, string $d): array {
     return [count(array_filter($l, fn($x) => in_array("tabl:$d:$s:" . ($x['id'] ?? ''), $got, true))), $n];
 }
 /** Tageszeiten, die vollständig abgehakt sind */
-function ticked(int $uid, string $d): array { return array_values(array_filter(array_keys(active_slots($uid)), function ($s) use ($uid, $d) { [$a, $n] = slot_state($uid, $s, $d); return $a >= $n; })); }
+function ticked(int $uid, string $d): array { return array_values(array_filter(slots_am($uid, $d), function ($s) use ($uid, $d) { [$a, $n] = slot_state($uid, $s, $d); return $a >= $n; })); }
 /** Steine: einmal verdient, bleibt stehen. Nur heute und gestern wird ein Stein nach „Doch nicht“ wieder entfernt. */
 function brick_day(int $uid, string $d): void {
-    $sl = array_keys(active_slots($uid));
+    $sl = slots_am($uid, $d);
     $T = ['pill' => $sl && !array_diff($sl, ticked($uid, $d)), 'bp' => has_e($uid, 'bp', $d) >= 2,
         'walk' => has_e($uid, 'walk', $d) || has_e($uid, 'act', $d) || steps_on($uid, $d) >= goals_of($uid)['steps'],
         'move' => (int)q("SELECT COUNT(DISTINCT json_extract(meta, '$.ex')) FROM entries WHERE uid = ? AND type = 'ex' AND ts >= ? AND ts < ?", [$uid, $d, $d . 'U'])->fetchColumn() >= 3,
@@ -285,7 +298,7 @@ case 'GET data':
         $pl = kv($o, 'tabletten', []);
         $x = ['id' => $o, 'name' => $a['name'], 'role' => $a['role'], 'seen' => $a['seen'], 'shares' => shares($o), 'goals' => goals_of($o), 'help' => (bool)kv($o, 'hilfe', false),
             'bricks' => $see('steine') ? bricks_of($o) : null, 'haus' => kv($o, 'haus', 'h'), 'entries' => entries_of($o, $m, $own || !is_parent($m) ? 400 : 100),
-            'slots' => $see('tabletten') ? slots_out($o) : null, 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
+            'slots' => $see('tabletten') ? slots_out($o) : null, 'plan_alt' => $see('tabletten') ? (kv($o, 'plan_alt', []) ?: []) : [], 'notfall' => $see('notfall') ? kv($o, 'notfall') : null];
         if ($own || (!is_parent($m) && $see('bewegung'))) $x['device'] = ['active' => (bool)kv($o, 'device_hash'), 'last' => kv($o, 'device_last'), 'app' => kv($o, 'device_app')];
         if ($own || !is_parent($m)) { $x['alarm'] = kv($o, 'alarm'); $x['sturz'] = kv($o, 'device_app')['sturz'] ?? null; }
         if ($own || !is_parent($m)) { $bt = kv($o, 'bitte'); $x['bitte'] = $bt ? ['offen' => !empty($bt['offen']), 'heute' => ($bt['at'] ?? 0) > time() - 86400, 'a' => $bt['a'] ?? []] : null; }
@@ -371,6 +384,7 @@ case 'POST kv':
     }
     if (strlen(json_encode($b['v'] ?? null)) > 40000) fail('Zu viel Text.');
     if ($k === 'ziele') $b['v'] = array_merge(kv($id, 'ziele', []) ?: [], is_array($b['v'] ?? null) ? $b['v'] : []); // einzelne Ziele ändern, die übrigen bleiben
+    if ($k === 'tabletten') plan_merken($id, is_array($b['v'] ?? null) ? $b['v'] : []);
     kv_put($id, $k, $b['v'] ?? null); if ($k === 'tabletten' || $k === 'ziele') brick_day($id, today()); out(['ok' => true]);
 
 case 'POST alarm': // Hilfe-Knopf (App) oder Sturz-Alarm (Zusatz-App). art: moeglich, keine, hilfe, ok, probe

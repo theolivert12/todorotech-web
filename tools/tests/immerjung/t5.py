@@ -29,6 +29,7 @@ with sync_playwright() as pw:
     p.locator(".tb").nth(2).click(); p.wait_for_timeout(600); p.locator(".tb").nth(3).click(); p.wait_for_timeout(600); ok("alles: Stein","pill" in mine(p)["bricks"]["today"]); 
     p.locator(".tb").nth(0).click(); p.wait_for_timeout(300); p.click("#dlg [value=ja]"); p.wait_for_timeout(600); ok("eine zurück",len(tabs(p))==3 and "pill" not in mine(p)["bricks"]["today"])
     # gemeinsamer Haken vom Vortag, eine Tablette herausnehmen
+    z=sqlite3.connect("data/immerjung.sqlite",timeout=10); z.execute("DELETE FROM kv WHERE k='plan_alt'"); z.commit(); z.close() # der Plan soll hier auch für gestern gelten
     v=m["tabletten"]; [d.pop("from",None) for d in v["drugs"]]; api(p,"kv",dict(k="tabletten",v=v)); api(p,"entries",dict(items=[dict(type="tabl",ts=Y+"T08:05:00",meta=dict(slot="morgens"),ext_id=f"tabl:{Y}:morgens")])); p.reload(); p.wait_for_timeout(700); nav(p,"tabletten"); p.click(f"details[data-d='{Y}'] summary"); shot(p,"verlauf"); p.fill("[name=d0_name]","Ungespeichert"); p.locator(f"details[data-d='{Y}'] .tb").first.click(); p.wait_for_timeout(1300); y=[t for t in tabs(p) if Y in t]; ok("aus gemeinsam wird einzeln",y==sorted(f"tabl:{Y}:morgens:{i}" for i in ids[1:]),y); ok("Formular bleibt",p.input_value("[name=d0_name]")=="Ungespeichert")
     p.reload(); p.wait_for_timeout(600); nav(p,"tabletten"); print("Vorrat:",[x for x in p.inner_text("#dr").split('\n') if 'Reicht' in x])
     # Mehr -> Heute

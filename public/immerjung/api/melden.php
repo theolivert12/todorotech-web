@@ -30,8 +30,7 @@ function schritte_schnitt(array $T): array { $l = array_filter(array_column($T, 
 /** Tabletten: [abgehakt, vorgesehen, Schnitt der Tagesprozente] wie in statistik.js. Gezählt wird ab dem ersten Haken überhaupt. */
 function tabletten_quote(int $uid, string $von, string $bis): array {
     $ab = q("SELECT MIN(substr(ext_id, 6, 10)) FROM entries WHERE uid = ? AND type = 'tabl'", [$uid])->fetchColumn(); $a = 0; $n = 0; $P = []; if (!$ab) return [0, 0, 0];
-    for ($d = max($von, (string)$ab); $d <= $bis; $d = tag_plus($d, 1)) { $a0 = $a; $n0 = $n; foreach (array_keys(active_slots($uid)) as $s) {
-        if (!slot_drugs($uid, $s, $d) && slot_drugs($uid, $s, '9999')) continue; // stand an dem Tag noch nicht im Plan
+    for ($d = max($von, (string)$ab); $d <= $bis; $d = tag_plus($d, 1)) { $a0 = $a; $n0 = $n; foreach (slots_am($uid, $d) as $s) { // nur was an dem Tag im Plan stand
         [$x, $y] = slot_state($uid, $s, $d); $a += $x; $n += $y;
     } if ($n > $n0) $P[] = ($a - $a0) / ($n - $n0) * 100; }
     return [$a, $n, (int)round(mittel($P) ?? 0)];

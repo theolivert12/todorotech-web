@@ -91,8 +91,9 @@
       <div class="btns" style="margin-top:4px">
         ${e.state !== "done" ? (e.joined ? `<button class="btn ghost" id="evLeave">Aussteigen</button>${e.metric === "pushups" ? `<button class="btn" data-go="cam">Mit Kamera zählen</button><button class="btn ghost" data-go="train">Mit Bewegungssensor</button>` : e.metric === "plank" ? `<button class="btn" data-go="cam">Mit Kamera starten</button><button class="btn ghost" data-go="train">Mit Bewegungssensor</button>` : (CAMS[e.metric] || []).map((k) => `<button class="btn" data-go="cam" data-k="${k}">${esc(F.EX[k].name)}</button>`).join("")}` : `<button class="btn" id="evJoin">Mitmachen</button>`) : ""}
         ${navigator.share ? `<button class="btn ghost" id="evShare">Teilen</button>` : ""}
-        ${e.mine || F.state.admin ? `<button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
+        ${e.mine || F.state.admin ? `<button class="btn ghost" id="evRen" aria-expanded="false" aria-controls="evRenForm">Umbenennen</button><button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
       </div>
+      ${e.mine || F.state.admin ? `<form id="evRenForm" class="card grid" style="gap:10px" hidden><label>Name<input name="title" maxlength="60" required value="${esc(e.title)}"></label><button class="btn">Name speichern</button></form>` : ""}
       <p class="small muted">${e.metric === "pushups" ? "<b>Liegestütze zählen nur, wenn du sie mit Kamera oder Bewegungssensor aufnimmst</b> – egal ob hier oder über Eintragen gestartet. Von Hand eingetragene Sätze (Schnell-Erfassen, Kraft-Logger) zählen nicht." : e.metric === "plank" ? "<b>Es zählt deine längste Plank am Stück</b>, gemessen mit Kamera oder Bewegungssensor." : e.metric === "back" ? "<b>Es zählen Superman und Schulterbrücke mit der Kamera</b>, beide zusammen. Von Hand eingetragene Sätze zählen nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
     $$("[data-go]", root).forEach((b) => b.onclick = () => { const k = b.dataset.k || CAMS[e.metric][0]; if (b.dataset.go === "cam" && F.openCam) F.openCam(k); else F.openTrainer(k, k === "pushups" ? "accel" : undefined); });
     const ch = $("#evChart", root);
@@ -105,6 +106,14 @@
     });
     $("#evJoin", root) && ($("#evJoin", root).onclick = act("event_join", "Du bist dabei – viel Erfolg!"));
     $("#evLeave", root) && ($("#evLeave", root).onclick = () => confirm("Aus dem Wettbewerb aussteigen?") && act("event_leave", "Ausgestiegen")());
+    const rf = $("#evRenForm", root);
+    if (rf) {
+      $("#evRen", root).onclick = (ev) => { rf.hidden = !rf.hidden; ev.currentTarget.setAttribute("aria-expanded", String(!rf.hidden)); if (!rf.hidden) rf.elements.title.focus(); };
+      rf.onsubmit = async (ev) => {
+        ev.preventDefault(); const b = $("button", rf); b.disabled = true;
+        try { await api("event_rename", { id, title: rf.elements.title.value }); cache = null; toast("Name geändert", "ok"); F.render(); } catch (err) { toast(err.message, "err"); b.disabled = false; }
+      };
+    }
     $("#evDel", root) && ($("#evDel", root).onclick = async () => { if (!confirm(`„${e.title}“ für alle löschen?`)) return; try { await api("event_delete", { id }); toast("Gelöscht", "ok"); location.hash = "#wettbewerbe"; } catch (err) { toast(err.message, "err"); } });
     $("#evShare", root) && ($("#evShare", root).onclick = () => navigator.share({ title: e.title, text: `${e.title}: ${e.board.map((r) => `${r.rank}. ${r.name} ${val(e.metric, r.score)}`).join(" · ")}`, url: location.href }).catch(() => {}));
   }

@@ -1041,6 +1041,14 @@ function ext_route(string $r): void {
         }
         out(['ok' => true]);
 
+    case 'POST event_rename': // nur der Name ändert sich, Teilnehmende, Stand und Adresse bleiben
+        require_login();
+        $b = body(); $id = (int)($b['id'] ?? 0); $q = edb()->prepare('SELECT * FROM events WHERE id = ?'); $q->execute([$id]); $ev = $q->fetch() ?: fail('Wettbewerb nicht gefunden.', 404);
+        if ((int)$ev['created_by'] !== uid() && !is_admin()) fail('Nur wer den Wettbewerb angelegt hat, kann ihn umbenennen.', 403);
+        $title = trim(mb_substr(trim((string)($b['title'] ?? '')), 0, 60)); if ($title === '') fail('Bitte einen Namen eingeben.');
+        edb()->prepare('UPDATE events SET title = ? WHERE id = ?')->execute([$title, $id]);
+        out(['ok' => true, 'title' => $title]);
+
     case 'POST event_delete':
         require_login();
         $id = (int)(body()['id'] ?? 0); $q = edb()->prepare('SELECT * FROM events WHERE id = ?'); $q->execute([$id]); $ev = $q->fetch() ?: fail('Wettbewerb nicht gefunden.', 404);

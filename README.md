@@ -505,6 +505,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Liegestütze zählen im Wettbewerb, wenn sie aus dem Kamera- oder Sensor-Zähler stammen (`source` camera/sensor/counter), egal wie dort gezählt wurde. Reine Handeingaben (Schnell-Erfassen, Kraft-Logger) zählen nicht; darauf weist die App vor und nach dem Eintragen hin, solange ein Liegestütz-Wettbewerb läuft. Der Admin kann bisherige Handeinträge einer Person je Wettbewerb einmalig nachzählen (`POST event_credit`, Tabelle `event_credits`: gewertet wird bis zur damaligen höchsten Eintrags-Nr.).
 - Tabellen `events` und `event_members` in `accounts.sqlite`. Die Rangliste rechnet der Server aus den Einträgen der Teilnehmenden; für andere sichtbar ist nur der Tageswert dieser einen Kennzahl.
 - Push: Einladung an alle beim Anlegen (abwählbar), Hinweis an den Ersteller beim Beitritt, „X hat dich überholt“ (höchstens alle 2 h, 8–22 Uhr) und das Ergebnis am Ende (`event_messages` im Cron).
+- Umbenennen: Ersteller oder Admin auf der Seite des Wettbewerbs (`POST event_rename`). Es ändert sich nur `events.title`, Teilnehmende, Stand und Link bleiben.
 
 ### 12.κ Fasten-Meilensteine, Name ändern, Navigation, Aktivminuten
 - Fasten: Push bei 3, 6, 12, 16, 18, 20, 24, 36 und 48 h der laufenden Fastenphase und bei neuem persönlichem Rekord (`fasting_milestone`, nicht zwischen 22 und 7 Uhr, Schalter „Meilensteine & Rekorde“).

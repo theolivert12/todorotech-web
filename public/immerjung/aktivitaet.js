@@ -13,7 +13,7 @@
     hear: ["Hörgerät", "tick", () => "Hörgerät getragen"], prot: ["Eiweiß", "tick", (l) => (l.length > 1 ? `${l.length} Eiweiß-Mahlzeiten` : "Eiweiß-Mahlzeit")], quiz: ["Kopftraining", "tick", (l) => `Kopftraining${l.length > 1 ? `, ${l.length} Runden` : ""}`], frei: ["Eigene Haken", "tick", (l) => (l.length > 1 ? `${l.length} eigene Haken` : "Eigener Haken")],
     sleep: ["Schlaf", "file", ([e]) => `Schlaf ${num(e.v[0], 1)} Stunden`], drink: ["Trinken", "drop", ([e]) => `${ein(e.v[0], "Glas", "Gläser")} getrunken`], pain: ["Schmerzen", "heart", ([e]) => `Schmerzen ${num(e.v[0])} von 10${e.m.ort ? `, ${esc(e.m.ort)}` : ""}`], dizzy: ["Schwindel", "heart", ([e]) => (e.m.art === "sturz" ? "Sturz eingetragen" : "Schwindel eingetragen")], sugar: ["Blutzucker", "drop", ([e]) => `Blutzucker ${num(e.v[0])} mg/dl`],
   };
-  const WEG = { healthconnect: "automatisch vom Handy", foto: "per Foto", bluetooth: "vom Messgerät", push: "über die Erinnerung", mitteilung: "über die Erinnerung", kind: "von dir eingetragen" }, zusammen = new Set(["tabl", "ex", "lab", "prot", "quiz", "frei"]), uhr = (t) => t.slice(11, 16);
+  const WEG = { healthconnect: "automatisch vom Handy", foto: "per Foto", bluetooth: "vom Messgerät", push: "über die Erinnerung", mitteilung: "über die Erinnerung", kind: "von dir eingetragen", nachtrag: "nachgetragen" }, zusammen = new Set(["tabl", "ex", "lab", "prot", "quiz", "frei"]), uhr = (t) => t.slice(11, 16);
   const min = (a, b) => Math.abs(new Date(a) - new Date(b)) / 6e4;
   IJ.akT = T; IJ.akWeg = WEG; // auch für statistik.js
   /** Liste (neueste zuerst) zu Zeilen: { at, i: Symbol, t: Text, s: Zusatz, auto } */
@@ -32,7 +32,7 @@
       if (e.k !== "neu" || !T[e.t]) continue;
       const g = [e]; if (zusammen.has(e.t)) while (L[i + 1]?.k === "neu" && L[i + 1].t === e.t && L[i + 1].q === e.q && L[i + 1].m.slot === e.m.slot && L[i + 1].ts?.slice(0, 10) === e.ts?.slice(0, 10) && min(L[i + 1].at, g[g.length - 1].at) < 15) g.push(L[++i]);
       const fuer = e.ts && (e.ts.slice(0, 10) !== e.at.slice(0, 10) ? `für ${dt(e.ts, { day: "numeric", month: "long", ...(e.ts.slice(0, 4) !== e.at.slice(0, 4) ? { year: "numeric" } : {}) })}` : ["bp", "hr", "weight"].includes(e.t) && min(e.ts, e.at) > 10 ? `gemessen um ${uhr(e.ts)} Uhr` : "");
-      O.push({ at: e.at, i: T[e.t][1], auto: e.q === "healthconnect", t: T[e.t][2](g), s: [WEG[e.q] || "eingetragen", fuer].filter(Boolean).join(", ") });
+      O.push({ at: e.at, i: T[e.t][1], auto: e.q === "healthconnect", t: T[e.t][2](g), s: [e.t === "tabl" && e.q === "kind" ? "von dir nachgetragen" : WEG[e.q] || "eingetragen", fuer].filter(Boolean).join(", ") });
     }
     return O;
   }

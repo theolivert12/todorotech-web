@@ -60,7 +60,8 @@ function bericht(array $a, string $day): array {
         }
         if (kv($u, 'device_hash') && $n < 7 && $n0) $acht[] = 'An ' . $tg(7 - $n) . ' kamen keine Schritte vom Handy';
     }
-    if ($see('tabletten')) { [$x, $n, $p] = tabletten_quote($u, $von, $bis); if ($n) { $W[] = ['Tabletten abgehakt', "$p %", "$x von $n"]; if ($x === $n) $gut[] = 'Alle Tabletten abgehakt'; elseif ($p >= 90) $gut[] = 'Fast alle Tabletten abgehakt'; elseif ($p < 80) $acht[] = 'Tabletten nur zu ' . $p . ' % abgehakt'; } }
+    if ($see('tabletten')) { [$x, $n, $p] = tabletten_quote($u, $von, $bis); if ($n) { $na = (int)q('SELECT COUNT(*) FROM entries WHERE uid = ? AND substr(ext_id, 6, 10) BETWEEN ? AND ? AND ' . NACH, [$u, $von, $bis])->fetchColumn();
+        $W[] = ['Tabletten abgehakt', "$p %", "$x von $n" . ($na ? ", davon $na nachgetragen" : '')]; if ($x === $n) $gut[] = 'Alle Tabletten abgehakt'; elseif ($p >= 90) $gut[] = 'Fast alle Tabletten abgehakt'; elseif ($p < 80) $acht[] = 'Tabletten nur zu ' . $p . ' % abgehakt'; } }
     if ($see('uebungen') && q("SELECT 1 FROM entries WHERE uid = ? AND type = 'ex' AND ts >= ? AND ts < ? LIMIT 1", [$u, $v0, $bis . 'U'])->fetchColumn()) { // wer nie übt, bekommt keine Nullen
         $E = q("SELECT DISTINCT substr(ts, 1, 10) d, json_extract(meta, '$.ex') x FROM entries WHERE uid = ? AND type = 'ex' AND ts >= ? AND ts < ?", [$u, $von, $bis . 'U'])->fetchAll();
         $c = fn(array $l) => count(array_unique(array_column(array_filter($E, fn($e) => in_array($e['x'], $l, true)), 'd'))); $b = $c(UE_BAL); $k = $c(UE_KRAFT);

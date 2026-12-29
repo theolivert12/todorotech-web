@@ -189,10 +189,14 @@ function bricks_of(int $uid): array {
     return ['total' => (int)q('SELECT COUNT(*) FROM bricks WHERE uid = ?', [$uid])->fetchColumn(), 'days' => (object)$l,
         'today' => q('SELECT task FROM bricks WHERE uid = ? AND day = ?', [$uid, today()])->fetchAll(PDO::FETCH_COLUMN)];
 }
+/** Nachgetragene Tabletten-Haken: vom Kind (kind) oder von den Eltern (nachtrag). Ihre Uhrzeit kommt aus dem Plan und ist nicht echt.
+ *  Ältere Nachträge der Eltern tragen noch „app“: volle Minute und erst an einem späteren Tag gespeichert. */
+const NACH = "(type = 'tabl' AND (source IN ('kind', 'nachtrag') OR (source = 'app' AND substr(ts, 17, 3) = ':00' AND created LIKE '2%' AND substr(created, 1, 10) > substr(ts, 1, 10))))";
+const QUELLE = 'CASE WHEN ' . NACH . " AND source <> 'kind' THEN 'nachtrag' ELSE source END AS source";
 function entries_of(int $uid, ?array $viewer, int $days, int $limit = 12000): array {
     $sh = $viewer ? array_filter(array_keys(TYPES), fn($t) => can_see($uid, $viewer, TYPES[$t][0])) : array_keys(TYPES);
     if (!$sh) return [];
-    $l = q('SELECT id, type, ts, v1, v2, v3, note, meta, source, ext_id FROM entries WHERE uid = ? AND (ts >= ? OR type IN (\'lab\', \'test\', \'ex\')) AND type IN (' . implode(',', array_fill(0, count($sh), '?')) . ') ORDER BY ts DESC LIMIT ' . $limit, [$uid, date('Y-m-d', time() - $days * 86400), ...array_values($sh)])->fetchAll();
+    $l = q('SELECT id, type, ts, v1, v2, v3, note, meta, ' . QUELLE . ', ext_id FROM entries WHERE uid = ? AND (ts >= ? OR type IN (\'lab\', \'test\', \'ex\')) AND type IN (' . implode(',', array_fill(0, count($sh), '?')) . ') ORDER BY ts DESC LIMIT ' . $limit, [$uid, date('Y-m-d', time() - $days * 86400), ...array_values($sh)])->fetchAll();
     foreach ($l as &$r) { $r['meta'] = $r['meta'] ? json_decode($r['meta'], true) : null; if ($viewer && (int)$viewer['id'] !== $uid) { // ohne Notizen und Tablettennamen
             unset($r['note']); if ($r['type'] === 'tabl') $r['meta'] = ['slot' => $r['meta']['slot'] ?? '']; } }
     return $l;
@@ -358,7 +362,7 @@ case 'GET speicher': // Größe auf dem Server, nur für das Kind
 case 'GET protokoll': // nur für das Kind: was zuletzt eingetragen oder übertragen wurde, soweit freigegeben
     $m = need(); $o = (int)($_GET['id'] ?? 0); $a = account($o); if (is_parent($m) || !$a || !is_parent($a)) fail('Das ist nicht erlaubt.', 403);
     $von = date('Y-m-d', strtotime('-13 day')); $see = fn($t) => isset(TYPES[$t]) && can_see($o, $m, TYPES[$t][0]); $L = [];
-    foreach (q("SELECT type, ts, v1, v2, v3, meta, source, created FROM entries WHERE uid = ? AND created >= ? AND type <> 'steps' ORDER BY created DESC, id DESC LIMIT 600", [$o, $von]) as $e) {
+    foreach (q("SELECT type, ts, v1, v2, v3, meta, " . QUELLE . ", created FROM entries WHERE uid = ? AND created >= ? AND type <> 'steps' ORDER BY created DESC, id DESC LIMIT 600", [$o, $von]) as $e) {
         if (!$see($e['type'])) continue; $x = json_decode((string)$e['meta'], true) ?: []; $w = array_intersect_key($x, array_flip(['slot', 'ex', 'w', 'wer', 'm', 'g', 'art', 'ort', 'wann']));
         $L[] = ['at' => $e['created'], 'k' => 'neu', 't' => $e['type'], 'ts' => $e['ts'], 'v' => [$e['v1'], $e['v2'], $e['v3']], 'm' => (object)$w, 'q' => $e['source']];
     }

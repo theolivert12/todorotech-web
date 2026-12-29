@@ -151,12 +151,14 @@
     return { l, whole, total, n, all: n >= total, last };
   }
   /** Haken setzen oder entfernen, id leer = gemeinsamer Haken */
-  async function pillToggle(d, s, id, ts) {
+  async function pillToggle(d, s, id, ts, source = "app") {
     const P = pills(s, d), x = id && P.l.find((y) => y.id === id), e = id ? x?.e : P.whole; if (id && !x) return;
-    if (!e) return save({ type: "tabl", ts: ts || iso(), meta: id ? { slot: s, id, name: x.name, n: x.n } : { slot: s }, ext_id: `tabl:${d}:${s}${id ? ":" + id : ""}` }).then(() => 1);
-    if (id && P.whole) { const o = P.l.filter((y) => y.id !== id).map((y) => ({ type: "tabl", ts: P.whole.ts, meta: { slot: s, id: y.id, name: y.name, n: y.n }, ext_id: `tabl:${d}:${s}:${y.id}` })); if (o.length) await save(o); await remove(P.whole); const z = entry(`tabl:${d}:${s}:${id}`); if (z) await remove(z); return 0; }
+    if (!e) return save({ type: "tabl", source, ts: ts || iso(), meta: id ? { slot: s, id, name: x.name, n: x.n } : { slot: s }, ext_id: `tabl:${d}:${s}${id ? ":" + id : ""}` }).then(() => 1);
+    if (id && P.whole) { const o = P.l.filter((y) => y.id !== id).map((y) => ({ type: "tabl", source: P.whole.source || "app", ts: P.whole.ts, meta: { slot: s, id: y.id, name: y.name, n: y.n }, ext_id: `tabl:${d}:${s}:${y.id}` })); if (o.length) await save(o); await remove(P.whole); const z = entry(`tabl:${d}:${s}:${id}`); if (z) await remove(z); return 0; }
     await remove(e); return 0;
   }
+  /** Nachgetragener Haken: zählt als genommen, seine Uhrzeit ist aber nicht echt */
+  const nachg = (e) => e?.type === "tabl" && (e.source === "kind" || e.source === "nachtrag");
   /** Rückfrage vor dem Entfernen. „Behalten“ steht zuerst, damit niemand die Haken für die nächste Einnahme oder den nächsten Tag leer räumt. */
   const pillWeg = async (name, ts, heute) => (await ask("Schon abgehakt", `<b>${esc(name)}</b>${ts ? ` um ${esc(ts.slice(11, 16))} Uhr` : ""}. ${heute ? "Lass den Haken stehen. Die Liste wird jeden Tag von selbst wieder leer." : "Lass den Haken stehen, wenn du die Tablette genommen hast."}`, [["", "Haken behalten"], ["ja", "Nicht genommen, Haken entfernen", "o"]])) === "ja";
   // Nach Mitternacht (bis 4 Uhr) gehört die Abend- und Nachttablette noch zum Vortag
@@ -169,7 +171,7 @@
     for (const s of sl) {
       const P = pills(s.k, slotDay(s.k)), at = `um ${s.time} Uhr${s.note ? ", " + s.note : ""}`;
       if (!P.l.length) T.push({ g: "pill", i: "pill", t: `Tabletten ${SLOT[s.k]}`, s: P.all ? `Genommen um ${P.last.slice(11, 16)} Uhr` : at, ok: P.all, a: `data-a="pill" data-slot="${s.k}"` });
-      else T.push({ g: "pill", ok: P.all, html: `<section class="task tabs${P.all ? " on" : ""}"><div class="th">${ic("pill", 34)}<span><b>Tabletten ${SLOT[s.k]}</b><small>${P.all ? "Alle genommen" : P.n ? `${P.n} von ${P.total} genommen` : esc(at)}</small></span></div>${P.l.map((x) => `<button class="tb${x.e ? " on" : ""}" aria-pressed="${!!x.e}" data-a="pill" data-slot="${s.k}" data-id="${esc(x.id)}"><span><b>${esc(x.name || "Tablette")}</b><small>${x.e ? (x.e.source === "kind" ? "Nachgetragen" : `Genommen um ${x.e.ts.slice(11, 16)} Uhr`) : amount(x.n, x.name)}</small></span><span class="dot">${ic("tick", 30, 3.4)}</span></button>`).join("")}</section>` });
+      else T.push({ g: "pill", ok: P.all, html: `<section class="task tabs${P.all ? " on" : ""}"><div class="th">${ic("pill", 34)}<span><b>Tabletten ${SLOT[s.k]}</b><small>${P.all ? "Alle genommen" : P.n ? `${P.n} von ${P.total} genommen` : esc(at)}</small></span></div>${P.l.map((x) => `<button class="tb${x.e ? " on" : ""}" aria-pressed="${!!x.e}" data-a="pill" data-slot="${s.k}" data-id="${esc(x.id)}"><span><b>${esc(x.name || "Tablette")}</b><small>${x.e ? (nachg(x.e) ? "Nachgetragen" : `Genommen um ${x.e.ts.slice(11, 16)} Uhr`) : amount(x.n, x.name)}</small></span><span class="dot">${ic("tick", 30, 3.4)}</span></button>`).join("")}</section>` });
     }
     const n = bpDay(), b = on("bp"); if (n) T.push({ g: "bp", i: "bp", t: "Blutdruck messen", s: b.length >= 2 ? `Zuletzt ${num(b[0].v1)} zu ${num(b[0].v2)}` : `${n > 0 ? `Messwoche, Tag ${n} von 7` : "Jeden Tag"}${b.length ? ", noch einmal messen" : ""}`, ok: b.length >= 2, h: "blutdruck" });
     const st = stepsOf(m), w = [...on("walk"), ...on("act")], tz = IJ.tagZiel(m); T.push({ g: "walk", i: "walk", t: "Spazieren gehen", s: st >= m.goals.steps ? `Schritte-Ziel erreicht, ${num(tz.n)} von ${num(tz.z)} Minuten` : tz.n ? `${num(tz.n)} von ${num(tz.z)} Minuten in Bewegung` : `Tagesziel: ${num(tz.z)} Minuten Bewegung`, ok: st >= m.goals.steps || w.length > 0, h: "runde" });
@@ -204,7 +206,7 @@
   A.reload = async () => location.reload();
   A.haus = async (d) => { await setKv("haus", d.v); render(true); };
 
-  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, slotsAm, pills, pillToggle, pillWeg, bpDay, nameOf, SLOT, ic, app };
+  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, slotsAm, pills, pillToggle, pillWeg, nachg, bpDay, nameOf, SLOT, ic, app };
 
   /* ---------- Start ---------- */
   if (store.get("xl", false)) document.documentElement.classList.add("xl");

@@ -61,7 +61,7 @@
   const DEF = { remind: false, from: "09:00", to: "17:00", every: 60, days: [1, 2, 3, 4, 5], checks: [] };
   // Tägliche Routinen stehen auf „Heute“ unter „Heute zu tun“. Jeder schaltet das selbst ein; nur im Hauptkonto ist es voreingestellt.
   const isDaily = (c, k) => c.daily?.[k] ?? (k === "neck" && !!F.state.admin);
-  const doneOn = (k, d) => E().some((e) => e.type === "mobility" && e.meta?.routine === k && dayKey(e.ts) === d);
+  const doneOn = (k, d) => E().some((e) => e.type === "mobility" && e.meta?.routine === k && e.source !== "notification" && dayKey(e.ts) === d); // „Gemacht“ in der Büro-Erinnerung ist nur eine kurze Pause, keine ganze Routine
   F.dailyRoutines = async () => { if (F.injuryBlock?.("all")) return []; const c = await cfg();
     return Object.keys(R).filter((k) => isDaily(c, k)).map((k) => { const ok = doneOn(k, today()); return [ok, esc(R[k].n), ok ? "erledigt" : `${R[k].ex.length} Übungen · ${mins(k)} Min.`, `#haltung/${k}`]; }); };
   async function cfg() { return { ...DEF, ...((await F.kv()).posture || {}) }; }
@@ -78,14 +78,14 @@
     const last = c.checks[c.checks.length - 1], prev = c.checks[c.checks.length - 2];
     const score = (x) => x ? x.r.reduce((a, b) => a + b, 0) : null;
     const due = !last || last.d <= addDays(today(), -7);
-    const rows = (f) => Object.entries(R).filter(([, r]) => f(r)).map(([key, r]) => `<a class="prout" href="#haltung/${key}"><span class="ic">${F.ic(r.ic)}</span><span><b>${esc(r.n)}</b><span class="s">${mins(key)} Min. · ${r.ex.length} Übungen</span><span class="d">${esc(r.d)}</span></span><span class="go">›</span></a>`).join("");
+    const rows = (f) => Object.entries(R).filter(([, r]) => f(r)).map(([key, r]) => `<div class="pritem"><a class="prout" href="#haltung/${key}"><span class="ic">${F.ic(r.ic)}</span><span><b>${esc(r.n)}</b><span class="s">${mins(key)} Min. · ${r.ex.length} Übungen</span><span class="d">${esc(r.d)}</span></span><span class="go">›</span></a><label class="pdaily"><span>Jeden Tag machen</span><input type="checkbox" data-daily="${key}" ${isDaily(c, key) ? "checked" : ""}></label></div>`).join("");
     root.innerHTML = `
       <section class="card phero">
         <div class="ph-stats"><div><b>${fmt(tMin)}</b><span>Min. heute</span></div><div><b>${fmt(wMin)}</b><span>Min. diese Woche</span></div><div><b>${st}</b><span>${st === 1 ? "Tag" : "Tage"} in Folge</span></div></div>
         <p class="small muted" style="margin:10px 0 0">Faustregel bei Büroarbeit: alle 45–60 Minuten kurz aufstehen, täglich 1–2 Resets, 2–3× pro Woche Kraft für Rücken und Rumpf.</p>
       </section>
       <section class="card"><h2>Nacken und Haltung</h2><div class="proutines">${rows((r) => r.cat === "neck")}</div>
-        <label class="li" style="padding:12px 0 0"><span>Jeden Tag machen<br><span class="s">steht dann auf „Heute“ unter „Heute zu tun“</span></span><input type="checkbox" id="pDaily" ${isDaily(c, "neck") ? "checked" : ""} style="width:auto"></label></section>
+        <p class="small muted" style="margin:10px 0 0">Mit Haken steht eine Routine jeden Tag auf „Heute“ unter „Heute zu tun“.</p></section>
       <section class="card"><h2>Weitere Routinen</h2><div class="proutines">${rows((r) => !r.cat)}</div></section>
       <details class="card" ${due ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.ic("target")}</span><span><h3>Haltungs-Check</h3><span class="small muted">${last ? `zuletzt ${score(last)}/8 Punkte${prev ? ` (vorher ${score(prev)})` : ""}` : "1× pro Woche, 2 Minuten"}</span></span></span></summary>
         <p class="small muted" style="margin:4px 0 10px">Ehrlich einschätzen – der Vergleich über die Wochen zeigt deinen Fortschritt.</p>
@@ -118,8 +118,8 @@
       await F.kvSet("posture", nc); const s = nc.checks[nc.checks.length - 1].r.reduce((a, b) => a + b, 0);
       toast(`Haltungs-Check: ${s}/8 Punkte gespeichert`, "ok"); F.render();
     };
-    $("#pDaily", root).onchange = async (ev) => { const on = ev.target.checked, nc = await cfg(); nc.daily = { ...(nc.daily || {}), neck: on };
-      try { await F.kvSet("posture", nc); toast(on ? "Steht jetzt jeden Tag auf „Heute“ ✓" : "Nicht mehr täglich", "ok"); } catch (e) { ev.target.checked = !on; toast(e.message, "err"); } };
+    $$("[data-daily]", root).forEach((b) => b.onchange = async () => { const on = b.checked, k = b.dataset.daily, nc = await cfg(); nc.daily = { ...(nc.daily || {}), [k]: on };
+      try { await F.kvSet("posture", nc); toast(on ? `${R[k].n}: jeden Tag auf „Heute“ ✓` : `${R[k].n}: nicht mehr täglich`, "ok"); } catch (e) { b.checked = !on; toast(e.message, "err"); } });
     let days = [...c.days];
     $$("[data-d]", root).forEach((b) => b.onclick = () => { const d = +b.dataset.d; days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort(); b.classList.toggle("on"); });
     $("#pSave", root).onclick = async () => {

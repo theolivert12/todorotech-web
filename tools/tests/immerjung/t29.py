@@ -27,5 +27,17 @@ with sync_playwright() as pw:
     ok("noch einmal: nichts Neues",k.evaluate(api,["tabl_nach",dict(id=2,tage=[T(-1),T(0)])])==200 and R()==n)
     ok("Tag vor dem ersten Haken abgelehnt",k.evaluate(api,["tabl_nach",dict(id=2,tage=[T(-3)])])==400);ok("Zukunft abgelehnt",k.evaluate(api,["tabl_nach",dict(id=2,tage=[T(1)])])==400);ok("Eltern gesperrt",(p.goto(U),p.evaluate(api,["tabl_nach",dict(id=2,tage=[T(0)])]))[1]==403)
     p.goto(U+"#heute");p.wait_for_timeout(1200);ok("Eltern sehen „Nachgetragen“","Nachgetragen" in p.inner_text("#app"))
+    # Statistik: Nachgetragenes zählt als genommen, aber nicht bei den Uhrzeiten. Echte Haken morgens 07:11, Plan 00:00; dazu ein alter Nachtrag der Eltern
+    d.execute("UPDATE entries SET created=ts WHERE uid=2 AND source='app'");d.commit()
+    for o in (-3,-4,-5):
+        hak(o,"abcd");d.execute("UPDATE entries SET created=ts WHERE uid=2 AND created='x'")
+        d.execute("INSERT INTO entries(uid,type,ts,meta,source,ext_id,created) VALUES(2,'tabl',?,?,'app',?,?)",(T(o)+"T00:00:00",json.dumps(dict(slot='mittags',id='e')),f"tabl:{T(o)}:mittags:e",T(0)+"T09:00:00"))
+    d.commit();txt=lambda h:(k.goto(U+h),k.reload(),k.wait_for_timeout(1300)," ".join(k.inner_text("#app").split()))[3]
+    t=txt("#statistik/2");i=t.find("Übliche Uhrzeiten");u=t[i:i+700];ok("übliche Uhrzeit morgens echt","am Morgen geplant 00:00 meist 7:11 Uhr an 5 Tagen" in u,u);ok("Mittag nur echte Zeiten","am Mittag geplant 00:00 meist 7:11 Uhr an 2 Tagen" in u,u);ok("Kennzahl nennt Nachträge","nachgetragen" in t[:i],t[:i])
+    t=txt(f"#tag/2/{T(-1)}");ok("Tag: 9 von 9, davon 4","9 von 9 abgehakt davon 4 nachgetragen" in t,t);ok("Ablauf ohne falsche Uhrzeit",t.count("von dir nachgetragen")==4 and "00:00" not in t,t)
+    t=txt(f"#tag/2/{T(-3)}");ok("alter Nachtrag der Eltern erkannt","davon 1 nachgetragen" in t and "07:11" in t and "00:00" not in t,t)
+    w=k.evaluate("async()=>JSON.stringify(await(await fetch('api/?r=bericht')).json())");ok("Wochenbericht nennt Nachträge","davon 11 nachgetragen" in w,w)
+    p.goto(U+"#tabletten");p.reload();p.wait_for_timeout(1000);p.evaluate("d=>document.querySelector(`details[data-d='${d}']`).open=true",T(-3));p.evaluate("d=>document.querySelector(`[data-a=nach][data-d='${d}'][data-id=f]`).click()",T(-3));p.wait_for_timeout(1000)
+    ok("Nachtrag der Eltern gekennzeichnet",d.execute("SELECT source FROM entries WHERE uid=2 AND ext_id=?",(f"tabl:{T(-3)}:abends:f",)).fetchone()==('nachtrag',));n=R()
     kv(2,'hilfe',False);ok("ohne Erlaubnis gesperrt",k.evaluate(api,["tabl_nach",dict(id=2,tage=[T(0)])])==403);kv(2,'hilfe',True);kv(2,'teilen',dict(tabletten=0));ok("ohne Freigabe gesperrt",k.evaluate(api,["tabl_nach",dict(id=2,tage=[T(0)])])==403)
     ok("unverändert",R()==n);ok("keine Fehler",not er,er);b.close()

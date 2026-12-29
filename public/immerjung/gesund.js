@@ -11,7 +11,7 @@
   // Gehminuten vom Handy (meta.exerciseMin) oder eingetragener Spaziergang, der größere Wert zählt; dazu Rad, Garten, Schwimmen.
   const dayMin = (p, d) => { const s = (t) => p.entries.filter((e) => e.type === t && e.ts.startsWith(d)).reduce((a, e) => a + +e.v1, 0); // Das Handy schickt die Gehminuten des Tages mit; nur von Hand eingetragene Schritte haben keine
     const S1 = p.entries.filter((e) => e.type === "steps" && e.ts.startsWith(d)), geh = Math.max(0, ...S1.map((e) => +e.meta?.exerciseMin || 0)); return Math.round(Math.max(s("walk"), geh || Math.max(0, (stepsOf(p, d) - 4000) / 100)) + s("act")); };
-  const weekMin = (IJ.weekMin = (p) => week().reduce((a, d) => a + dayMin(p, d), 0));
+  IJ.dayMin = dayMin; const weekMin = (IJ.weekMin = (p) => week().reduce((a, d) => a + dayMin(p, d), 0));
   // Tagesziel und Extra-Ziel; die Vorgaben greifen nur, solange noch ein alter Datenstand ohne diese Werte auf dem Handy liegt
   const tagZiel = (IJ.tagZiel = (p) => { const n = dayMin(p, day()), z = p.goals.tag || 45, x = Math.max(z, p.goals.extra || 60); return { n, z, x, ok: n >= z, top: n >= x }; });
   const tagCard = (m) => { const { n, z, x, ok, top } = tagZiel(m); return `<section class="card g"><h2>Heute</h2><p><span class="n1">${num(n)}</span> von ${num(z)} Minuten</p><div class="bar"><i style="width:${Math.min(100, (n / z) * 100)}%"></i></div><p>${top ? (x > z ? `Super! Auch das Extra-Ziel von ${num(x)} Minuten ist geschafft.` : "Tagesziel geschafft!") : ok ? `Tagesziel geschafft! Noch ${num(x - n)} ${x - n === 1 ? "Minute" : "Minuten"} bis zum Extra-Ziel von ${num(x)}.` : `Noch ${num(z - n)} ${z - n === 1 ? "Minute" : "Minuten"} bis zum Tagesziel.${x > z ? ` Extra-Ziel: ${num(x)} Minuten.` : ""}`}</p></section>`; };

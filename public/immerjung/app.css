@@ -128,3 +128,6 @@ html.kid{font-size:13.5px}
 .kid .tw{border-radius:14px}.kid .tf th,.kid .tf td{padding:7px 8px}.kid .n1{font-size:1.8rem}.kid .rk{border-radius:12px}.kid .svgw{max-width:460px;margin-inline:auto}
 .kid #tabs{grid-template-columns:repeat(5,minmax(0,1fr));padding:5px 4px calc(6px + env(safe-area-inset-bottom))}.kid #tabs a{min-height:50px;font-size:1rem;border-radius:12px}.kid #tabs a svg{width:24px;height:24px}.kid #toast{bottom:calc(76px + env(safe-area-inset-bottom));padding:12px 16px}
 .kid dialog{border-radius:18px;padding:16px}
+.kpi .kz>div{text-align:right}.kpi .kz small{display:block;font-size:1rem;line-height:1.3;color:var(--mut)}.kpi .kz>span{flex:none;max-width:48%}
+.kid .bt3.b2{grid-template-columns:repeat(2,minmax(0,1fr))}.kid .stw{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}.kid .stw button{min-height:42px;font-size:1.08rem}
+.tagn{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.tagn .in{text-align:center}

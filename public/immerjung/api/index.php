@@ -338,6 +338,12 @@ case 'GET protokoll': // nur für das Kind: was zuletzt eingetragen oder übertr
     usort($L, fn($x, $y) => strcmp($y['at'], $x['at'])); $n = ['tabletten' => 'Tabletten', 'bewegung' => 'Bewegung', 'uebungen' => 'Übungen', 'stimmung' => 'Stimmung', 'blutdruck' => 'Blutdruck und Puls', 'gewicht' => 'Gewicht', 'schlaf' => 'Schlaf', 'trinken' => 'Trinken', 'beschwerden' => 'Beschwerden', 'blutzucker' => 'Blutzucker', 'labor' => 'Blutwerte', 'alltag' => 'Alltag', 'frei' => 'Eigene Haken'];
     out(['liste' => array_slice($L, 0, 1200), 'privat' => array_values(array_filter($n, fn($k) => !can_see($o, $m, $k), ARRAY_FILTER_USE_KEY))]);
 
+case 'GET tagesgang': // nur für das Kind: Übertragungen der Schritte an einem Tag [Uhrzeit, Tagessumme], für die Schritte je Stunde
+    $m = need(); $o = (int)($_GET['id'] ?? 0); $a = account($o); $t = (string)($_GET['tag'] ?? ''); if (is_parent($m) || !$a || !is_parent($a)) fail('Das ist nicht erlaubt.', 403);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $t)) fail('Ungültiges Datum.'); if (!can_see($o, $m, 'bewegung')) out(['liste' => []]); $L = [];
+    foreach (q("SELECT at, meta FROM log WHERE uid = ? AND k = 'sync' AND at >= ? AND at < ? ORDER BY id LIMIT 2000", [$o, $t, $t . 'U']) as $e) $L[] = [$e['at'], (int)((json_decode((string)$e['meta'], true) ?: [])['s'] ?? 0)];
+    out(['liste' => $L]);
+
 case 'POST kv':
     $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $id = (int)$m['id'];
     if (!in_array($k, KV_OK, true)) fail('Unbekannte Einstellung.');

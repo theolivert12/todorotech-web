@@ -329,6 +329,21 @@ case 'POST entries':
     if ($dev) { kv_put($uid, 'device_last', now()); if (is_array($b['app'] ?? null)) kv_put($uid, 'device_app', ['v' => (int)($b['app']['v'] ?? 0), 'bg' => !empty($b['app']['bg']), 'akku' => !empty($b['app']['akku']), 'sturz' => !empty($b['app']['sturz'])]); background(true); }
     $r = save_entries($uid, $items, (bool)$dev); if ($dev) logge($uid, 'sync', ['t' => 'steps', 's' => steps_on($uid, today()), 'neu' => $r['added']]); out($r);
 
+case 'POST tabl_nach': // Kind trägt fehlende Haken der letzten 7 Tage nach (nur mit „helfen“). Vorhandene bleiben, wie sie sind.
+    $m = need_child(); $b = body(); $o = (int)($b['id'] ?? 0); $a = account($o); if (!$a || !is_parent($a)) fail('Person nicht gefunden.', 404);
+    if (!kv($o, 'hilfe', false) || !can_see($o, $m, 'tabletten')) fail($a['name'] . ' hat das noch nicht erlaubt.', 403);
+    $ab = (string)q("SELECT MIN(substr(ext_id, 6, 10)) FROM entries WHERE uid = ? AND type = 'tabl'", [$o])->fetchColumn(); $D = array_column(kv($o, 'tabletten', [])['drugs'] ?? [], null, 'id'); $L = [];
+    foreach (array_unique(array_filter((array)($b['tage'] ?? []), 'is_string')) as $d) {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $d > today() || $d < date('Y-m-d', strtotime('-6 day')) || $ab === '' || $d < $ab) fail('Dieser Tag geht nicht.');
+        $P = plan_am($o, $d); foreach (slots_am($o, $d) as $s) {
+            $z = preg_match('/^\d{2}:\d{2}$/', $P[$s]['time']) ? $P[$s]['time'] : '12:00'; if ($d === today() && $z > date('H:i')) continue; [$x, $n] = slot_state($o, $s, $d); if ($x >= $n) continue;
+            $e = ['type' => 'tabl', 'ts' => "{$d}T$z:00", 'source' => 'kind']; $dr = slot_drugs($o, $s, $d);
+            if (!$dr) $L[] = $e + ['meta' => ['slot' => $s], 'ext_id' => "tabl:$d:$s"];
+            foreach ($dr as $r) $L[] = $e + ['meta' => ['slot' => $s, 'id' => $r['id'], 'name' => $D[$r['id']]['name'] ?? '', 'n' => $D[$r['id']]['n'][$s] ?? 1], 'ext_id' => "tabl:$d:$s:{$r['id']}"];
+        }
+    }
+    out($L ? save_entries($o, $L, false) : ['added' => 0, 'updated' => 0, 'skipped' => 0]);
+
 case 'POST entry_delete':
     $m = need(); $b = body(); $e = q('SELECT id, type, ts, ext_id FROM entries WHERE uid = ? AND (id = ? OR ext_id = ?)', [$m['id'], (int)($b['id'] ?? 0), (string)($b['ext_id'] ?? '')])->fetch();
     if ($e) { q('DELETE FROM entries WHERE id = ?', [$e['id']]); logge((int)$m['id'], 'weg', ['t' => $e['type'], 'ts' => $e['ts'], 'x' => $e['ext_id']]); // x: damit sich ein versehentlich entfernter Eintrag zuordnen lässt

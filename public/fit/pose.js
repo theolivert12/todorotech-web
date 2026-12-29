@@ -31,7 +31,7 @@
       measure(lm) { const hip = Math.abs(lm[23].x - lm[24].x) || 0.1; return { open: (lm[15].y < lm[11].y && lm[16].y < lm[12].y && Math.abs(lm[27].x - lm[28].x) > hip * 1.6) ? 1 : 0, closed: (lm[15].y > lm[11].y && lm[16].y > lm[12].y) ? 1 : 0 }; },
       down: (m) => m.open === 1, up: (m) => m.closed === 1, form: () => null, label: (m) => (m.open ? "offen" : m.closed ? "geschlossen" : "…") },
     plank: { name: "Plank", key: "plank", lie: true, hold: true, tip: "Handy seitlich am Boden anlehnen, 2–3 m Abstand, Kopf bis Füße im Bild. Die Zeit startet in der Plank und stoppt, wenn die Hüfte absackt.", tracker: () => holdTracker() },
-    superman: { name: "Superman", key: "superman", lie: true, tip: "Handy seitlich am Boden anlehnen, 2–3 m Abstand, Hände bis Füße im Bild. In Bauchlage Arme und Beine gleichzeitig anheben, dann ablegen.", tracker: () => liftTracker("superman") },
+    superman: { name: "Superman", key: "superman", lie: true, tip: "Handy seitlich am Boden anlehnen, 2–3 m Abstand, Hände bis Füße im Bild. In Bauchlage Arme und Beine gleichzeitig anheben, dann ablegen. Blick zum Boden, Nacken lang, Kopf nicht anheben.", tracker: () => liftTracker("superman") },
     bridge: { name: "Schulterbrücke", key: "bridge", lie: true, tip: "Handy seitlich am Boden anlehnen, 2–3 m Abstand, Kopf bis Füße im Bild. Rückenlage, Füße aufstellen, Hüfte hochdrücken und wieder absenken.", tracker: () => liftTracker("bridge") },
     legraise: { name: "Beinheben", key: "legraise", lie: true, tip: "Handy seitlich am Boden anlehnen, 2–3 m Abstand, Kopf bis Füße im Bild. Rückenlage, gestreckte Beine heben und wieder senken.", tracker: () => liftTracker("legraise") },
   };

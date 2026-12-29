@@ -109,6 +109,7 @@
     const sets = restPush ? Math.max(2, Math.ceil(restPush / 25)) : 0, per = sets ? Math.ceil(restPush / sets) : 0;
     const todo = [
       F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
+      ...(F.dailyRoutines ? await F.dailyRoutines().catch(() => []) : []),
       [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
       [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
       ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);

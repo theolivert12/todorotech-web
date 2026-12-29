@@ -574,6 +574,7 @@ html { transition: background-color .25s ease; }
 .prout .ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; flex: none; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .prout > span:nth-child(2) { display: grid; gap: 2px; flex: 1; min-width: 0; } .prout .s { font-size: .78rem; color: var(--accent); font-weight: 600; } .prout .d { font-size: .8rem; color: var(--muted); }
 .prout .go { color: var(--muted); }
+.pp-pace { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; margin: 0; } .pp-pace[hidden] { display: none; } .pp-pace b { font-size: 1.15rem; color: var(--muted); } .pp-pace b.on { color: var(--accent); }
 .ptest { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); } .ptest .seg { margin-top: 4px; }
 .pchist { display: flex; gap: 6px; align-items: flex-end; height: 70px; margin-top: 12px; }
 .pchist > div { flex: 1; display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 3px; } .pchist i { align-self: end; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 3px; }
@@ -591,7 +592,7 @@ html { transition: background-color .25s ease; }
 
 /* ---- Übungsfiguren ---- */
 .fx-limb, .fx-torso { stroke: var(--fg); stroke-linecap: round; stroke-linejoin: round; fill: none; }
-.fx-limb { stroke-width: 7; } .fx-torso { stroke-width: 10; } .fx-far { opacity: .32; }
+.fx-limb { stroke-width: 7; } .fx-torso { stroke-width: 10; } .fx-far { opacity: .32; } .fx-nose { stroke: var(--fg); stroke-width: 5; stroke-linecap: round; }
 .fx-head { fill: var(--fg); } .fx-glow { fill: var(--accent); opacity: .25; }
 .fx-floor { stroke: var(--muted); stroke-width: 2; opacity: .4; } .fx-prop { stroke: var(--muted); stroke-width: 4; fill: none; opacity: .55; stroke-linecap: round; }
 .fx-wall { fill: var(--muted); opacity: .12; } .fx-mat { fill: var(--accent); opacity: .22; }

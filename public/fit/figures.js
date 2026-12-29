@@ -26,7 +26,7 @@
     // Wirbelsäule als Kurve: Kontrollpunkt senkrecht zur Rumpfachse verschoben
     const mid = [(hip[0] + neck[0]) / 2, (hip[1] + neck[1]) / 2], c = p.curve || 0, nrm = [u[1], -u[0]];
     const ctrl = [mid[0] + nrm[0] * c, mid[1] + nrm[1] * c];
-    return { hip, neck, sh, head, eN, hN, eF, hF, kN, fN, kF, fF, ctrl, glow: p.glow };
+    return { hip, neck, sh, head, eN, hN, eF, hF, kN, fN, kF, fF, ctrl, glow: p.glow, nose: p.nose == null ? null : add(head, p.nose, p.noseL ?? R + 5) };
   }
   // Frontansicht: Winkel je Seite von unten gemessen, positiv = nach außen
   function front(p) {
@@ -73,7 +73,13 @@
     openbook: { props: ["mat"], dur: 4, poses: [P("supine", { aN: [178, 178], aF: [176, 176], lN: [150, 40], lF: [148, 42], glow: "sh" }), P("supine", { aN: [-100, -100], aF: [176, 176], lN: [150, 40], lF: [148, 42], glow: "sh" })] },
     child: { props: ["mat"], dur: 5, poses: [{ hip: [92, 138], t: 95, aN: [90, 90], aF: [88, 90], lN: [68, -90], lF: [66, -90], glow: "mid" }, { hip: [94, 136], t: 92, aN: [90, 90], aF: [88, 90], lN: [70, -90], lF: [68, -90], glow: "mid" }] },
     chairext: { props: ["chair-low"], dur: 4, poses: [P("sit", { aN: [150, -100], aF: [145, -100], glow: "sh" }), P("sit", { t: -24, aN: [190, 120], aF: [185, 120], glow: "sh" })] },
+    // Nacken: „nose“ zeigt die Blickrichtung (Winkel wie bei den Gliedmaßen)
+    nchin: { props: ["chair"], dur: 7, poses: [P("sit", { head: [6, 2], nose: 90, glow: "neck" }), P("sit", { head: [-4, 0], nose: 90, glow: "neck" })] },
+    nnod: { props: ["mat"], dur: 8, poses: [P("supine", { head: [0, -4], nose: 184, glow: "neck" }), P("supine", { head: [0, -4], nose: 156, glow: "neck" })] },
+    niso: { props: ["chair"], dur: 7, poses: [P("sit", { aN: [98, 192], nose: 90, glow: "neck" }), P("sit", { aN: [105, 208], nose: 90, glow: "neck" })] },
+    nrot: { props: ["chair", "turn-head"], dur: 8, poses: [P("sit", { nose: 90, noseL: 15, glow: "neck" }), P("sit", { nose: 90, noseL: -15, glow: "neck" })] },
   };
+  EX.nscap = { ...EX.scap, dur: 5 }; EX.next = { props: ["chair-low"], dur: 6, poses: [P("sit", { aN: [150, -100], aF: [145, -100], glow: "sh" }), P("sit", { t: -16, aN: [166, -84], aF: [161, -84], glow: "sh" })] }; // Hände bleiben am Kopf
 
   /* ---------- Kraftübungen (Schlüssel = Übung im Kraft-Logger) ----------
      gear: Gerät, das einem Gelenk folgt – bar (Langhantel von der Seite), db, kb, plate, roll, wheel, pad, link (Stange, Frontansicht), cable (Seil vom festen Punkt) */
@@ -175,6 +181,7 @@
     hyper: `<path d="M84 110L108 104M96 108L88 153M50 146L70 153" class="fx-prop"/>`, thrust: `<path d="M34 122H72M40 122V153M66 122V153" class="fx-prop"/>`, press: `<path d="M20 78L62 138H78M52 126V153M74 138V153" class="fx-prop"/>`,
     preach: `<path d="M76 130H104M90 130V153M104 92L130 118M122 110V153" class="fx-prop"/>`, box: `<path d="M102 124H158V153H102z" class="fx-prop"/>`, step: `<path d="M84 154H122" class="fx-prop"/>`,
     hbar: `<path d="M44 6H156M50 6V-14M150 6V-14" class="fx-prop"/>`, "hbar-low": `<path d="M44 44H156M50 44V153M150 44V153" class="fx-prop"/>`, dipbar: `<path d="M74 86H132M80 86V153M126 86V153" class="fx-prop"/>`,
+    "turn-head": `<path d="M76 42a18 7 0 1 1 36 0" class="fx-arrow" marker-end="url(#fxArr)"/>`,
     turn: `<path d="M74 82a26 10 0 1 0 52 0" class="fx-arrow" marker-end="url(#fxArr)"/>`,
   }[p] || "")).join("");
 
@@ -201,7 +208,7 @@
     } else {
       const torso = (q) => `M${r1(q.hip[0])} ${r1(q.hip[1])}Q${r1(q.ctrl[0])} ${r1(q.ctrl[1])} ${r1(q.neck[0])} ${r1(q.neck[1])}`;
       body = poly(["sh", "eF", "hF"], "fx-limb fx-far") + poly(["hip", "kF", "fF"], "fx-limb fx-far")
-        + `<path d="${torso(fr[0])}" class="fx-torso">${an("d", torso)}</path>` + poly(["hip", "kN", "fN"], "fx-limb") + poly(["sh", "eN", "hN"], "fx-limb") + head;
+        + `<path d="${torso(fr[0])}" class="fx-torso">${an("d", torso)}</path>` + poly(["hip", "kN", "fN"], "fx-limb") + poly(["sh", "eN", "hN"], "fx-limb") + (fr[0].nose ? line("head", "nose", "fx-nose") : "") + head;
     }
     return `<svg viewBox="${ex.vb || "0 0 200 160"}" width="${size}" height="${size * 0.8}" class="fx" role="img" aria-label="Bewegungsablauf">
       <defs><marker id="fxArr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" class="fx-arrowhead"/></marker></defs>

@@ -157,6 +157,8 @@
     if (id && P.whole) { const o = P.l.filter((y) => y.id !== id).map((y) => ({ type: "tabl", ts: P.whole.ts, meta: { slot: s, id: y.id, name: y.name, n: y.n }, ext_id: `tabl:${d}:${s}:${y.id}` })); if (o.length) await save(o); await remove(P.whole); const z = entry(`tabl:${d}:${s}:${id}`); if (z) await remove(z); return 0; }
     await remove(e); return 0;
   }
+  /** Rückfrage vor dem Entfernen. „Behalten“ steht zuerst, damit niemand die Haken für die nächste Einnahme oder den nächsten Tag leer räumt. */
+  const pillWeg = async (name, ts, heute) => (await ask("Schon abgehakt", `<b>${esc(name)}</b>${ts ? ` um ${esc(ts.slice(11, 16))} Uhr` : ""}. ${heute ? "Lass den Haken stehen. Die Liste wird jeden Tag von selbst wieder leer." : "Lass den Haken stehen, wenn du die Tablette genommen hast."}`, [["", "Haken behalten"], ["ja", "Nicht genommen, Haken entfernen", "o"]])) === "ja";
   // Nach Mitternacht (bis 4 Uhr) gehört die Abend- und Nachttablette noch zum Vortag
   const slotDay = (s) => (new Date().getHours() < 4 && (s === "abends" || s === "nachts") ? day(-1) : day());
   const bpDay = () => { const p = me().kv.bpplan || {}, m = p.mode || "woche"; if (m === "aus") return 0; if (m === "immer") return -1; const n = new Date().getDate() - (p.day || 1) + 1; return n >= 1 && n <= 7 ? n : 0; };
@@ -191,7 +193,7 @@
   const nameOf = (id) => S.d.people.find((p) => p.id === id)?.name || (S.d.child?.id === id ? S.d.child.name : "der Familie");
   A.pill = async (d) => {
     const sd = slotDay(d.slot), P = pills(d.slot, sd), x = P.l.find((y) => y.id === d.id), e = d.id ? x?.e : P.whole;
-    if (e && !(await ask("Doch nicht genommen?", `Der Haken für „${esc(x?.name || "Tabletten " + SLOT[d.slot])}“ wird entfernt.`, [["ja", "Haken entfernen", "o"], ["", "So lassen"]]))) return;
+    if (e && !(await pillWeg(x?.name || "Tabletten " + SLOT[d.slot], e.ts, true))) return;
     if (await pillToggle(sd, d.slot, d.id)) { if (!S.off) toast(pills(d.slot, sd).all ? `Tabletten ${SLOT[d.slot]}: alles genommen` : "Abgehakt"); } render(true);
   };
   A.call = async () => { const e = on("call")[0]; if (e) { if (await ask("Haken entfernen?", "", [["ja", "Entfernen", "o"], ["", "So lassen"]])) { await remove(e); render(true); } return; } await save({ type: "call", ext_id: `call:${day()}` }, "Schön, dass ihr geredet habt."); render(true); };
@@ -202,7 +204,7 @@
   A.reload = async () => location.reload();
   A.haus = async (d) => { await setKv("haus", d.v); render(true); };
 
-  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, slotsAm, pills, pillToggle, bpDay, nameOf, SLOT, ic, app };
+  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, slotsAm, pills, pillToggle, pillWeg, bpDay, nameOf, SLOT, ic, app };
 
   /* ---------- Start ---------- */
   if (store.get("xl", false)) document.documentElement.classList.add("xl");

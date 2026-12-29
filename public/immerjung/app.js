@@ -9,7 +9,7 @@
   const dt = (s, o) => new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString("de-DE", o);
   const when = (s) => { const d = s.slice(0, 10); return d === day() ? `heute, ${s.slice(11, 16)} Uhr` : d === day(-1) ? `gestern, ${s.slice(11, 16)} Uhr` : `${dt(s, { weekday: "short", day: "numeric", month: "long" })}`; };
   const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 20);
-  const store = { get(k, d) { try { const v = localStorage.getItem("ij." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("ij." + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem("ij." + k); } catch (e) {} } };
+  const store = { get(k, d) { try { const v = localStorage.getItem("ij." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { const w = () => localStorage.setItem("ij." + k, JSON.stringify(v)); try { w(); } catch (e) { if (k === "queue") try { localStorage.removeItem("ij.data"); w(); } catch (x) {} } }, del(k) { try { localStorage.removeItem("ij." + k); } catch (e) {} } };
 
   const S = { d: null, off: false };
   const V = {}, A = {}; // Seiten und Knopf-Aktionen
@@ -20,7 +20,7 @@
   async function api(r, body, opt = {}) {
     let res; const c = new AbortController(), t = setTimeout(() => c.abort(), opt.wait || 15000);
     try {
-      res = await fetch("api/?r=" + r, { method: body === undefined ? "GET" : "POST", credentials: "same-origin", signal: c.signal, headers: body === undefined ? {} : { "Content-Type": opt.type || "application/json", "X-IJ": "1" }, body: body === undefined ? undefined : opt.type ? body : JSON.stringify(body) });
+      res = await fetch("api/?r=" + r, { method: body === undefined ? "GET" : "POST", credentials: "same-origin", keepalive: !!opt.bleibt, signal: c.signal, headers: body === undefined ? {} : { "Content-Type": opt.type || "application/json", "X-IJ": "1" }, body: body === undefined ? undefined : opt.type ? body : JSON.stringify(body) });
     } catch (e) { throw new NetErr("Keine Verbindung zum Internet."); } finally { clearTimeout(t); }
     let j; try { j = await res.json(); } catch (e) { throw new NetErr("Der Server antwortet gerade nicht."); }
     if (res.status === 401) { S.d = null; store.del("data"); go("anmelden"); throw new Error(j.error || "Bitte anmelden."); }
@@ -35,26 +35,33 @@
   /* Einträge: sofort sichtbar, landen in der Warteschlange und werden mit fester Kennung (ext_id) gesendet. Doppeltes Senden zählt nie doppelt. */
   const queue = () => store.get("queue", []);
   const put = (list) => { const m = me(); if (!m) return; for (const e of list) { m.entries = m.entries.filter((x) => x.ext_id !== e.ext_id); m.entries.unshift({ ...e }); } m.entries.sort((a, b) => (a.ts < b.ts ? 1 : -1)); };
+  const unterwegs = new Map(); // ext_id => laufendes Senden
+  const raus = (items) => store.set("queue", queue().filter((q) => !items.includes(JSON.stringify(q))));
+  /** Erst auf dem Handy sichern, dann senden: So geht nichts verloren, wenn die App gleich nach dem Antippen geschlossen wird. */
   async function save(items, msg) {
     items = [].concat(items).map((e) => ({ ts: iso(), source: "app", ext_id: `${e.type}:${rid()}`, ...e }));
-    try { await api("entries", { items }); if (msg) toast(msg); }
+    const ids = items.map((i) => i.ext_id), txt = items.map((i) => JSON.stringify(i)); store.set("queue", [...queue().filter((q) => !ids.includes(q.ext_id)), ...items]);
+    const p = api("entries", { items }, { bleibt: txt.join("").length < 5e4 }); ids.forEach((i) => unterwegs.set(i, p));
+    try { await p; raus(txt); if (msg) toast(msg); }
     catch (e) {
-      if (!(e instanceof NetErr)) throw e;
-      store.set("queue", [...queue().filter((q) => !items.some((i) => i.ext_id === q.ext_id)), ...items]); S.off = true; toast("Gespeichert. Wird gesendet, sobald du Internet hast.");
-    }
+      if (!(e instanceof NetErr)) { raus(txt); throw e; }
+      S.off = true; toast("Gespeichert. Wird gesendet, sobald du Internet hast.");
+    } finally { ids.forEach((i) => { if (unterwegs.get(i) === p) unterwegs.delete(i); }); }
     put(items); if (!S.off) await load(true); return items;
   }
   let flushing = null;
   const flush = () => (flushing ||= (async () => {
-    const l = queue(); if (l.length) { await api("entries", { items: l }); store.set("queue", queue().filter((q) => !l.some((i) => i.ext_id === q.ext_id))); }
+    const l = queue().filter((q) => !unterwegs.has(q.ext_id)); if (!l.length) return; const txt = l.map((i) => JSON.stringify(i));
+    try { await api("entries", { items: l }); } catch (e) { if (e instanceof NetErr || !S.d) throw e; } // vom Server abgelehnt: nicht ewig wiederholen
+    raus(txt);
   })().finally(() => { flushing = null; }));
-  async function remove(e) { store.set("queue", queue().filter((q) => q.ext_id !== e.ext_id)); await api("entry_delete", { ext_id: e.ext_id }); await load(true); }
+  async function remove(e) { await unterwegs.get(e.ext_id)?.catch(() => {}); store.set("queue", queue().filter((q) => q.ext_id !== e.ext_id)); await api("entry_delete", { ext_id: e.ext_id }); await load(true); }
   async function setKv(k, v, id) { await api("kv", id ? { k, v, id } : { k, v }); if (!id && me()) me().kv[k] = v; await load(true); }
 
   let seq = 0;
   async function load(quiet) {
     const n = ++seq;
-    try { await flush(); const d = await api("data"); if (n !== seq) return; S.d = d; S.off = false; S.at = Date.now(); store.set("data", S.d); }
+    try { await flush(); const d = await api("data"); if (n !== seq) return; S.d = d; S.off = false; S.at = Date.now(); store.set("data", S.d); put(queue()); }
     catch (e) { if (!(e instanceof NetErr)) throw e; S.off = true; if (!S.d) { S.d = store.get("data", null); if (S.d) put(queue()); } if (!S.d && !quiet) throw e; }
   }
 
@@ -128,6 +135,10 @@
   const on = (type, d = day()) => (me()?.entries || []).filter((e) => e.type === type && e.ts.startsWith(d));
   const stepsOf = (p, d = day()) => Math.max(0, ...(p?.entries || []).filter((e) => e.type === "steps" && e.ts.startsWith(d)).map((e) => +e.v1));
   const slots = (p = me()) => Object.keys(SLOT).filter((s) => p.slots?.[s]).map((s) => ({ k: s, ...p.slots[s] }));
+  /** Tabletten-Plan, der an einem Tag galt: Eine Änderung zählt erst ab dem Tag der Änderung (plan_alt vom Server). */
+  const planAm = (p, d) => (p.plan_alt || []).find((x) => x.bis >= d)?.s || p.slots || {};
+  /** Tageszeiten eines Tages, ohne solche, deren Tabletten erst später dazukamen */
+  const slotsAm = (p, d) => { const P = planAm(p, d); return Object.keys(SLOT).filter((s) => P[s] && (!P[s].drugs?.length || P[s].drugs.some((x) => (x.from || "") <= d))).map((s) => ({ k: s, ...P[s] })); };
   /** 0,5 → ½, 1,5 → 1½ */
   const frac = (n) => { n = +n || 0; const g = Math.floor(n), r = { 0.25: "¼", 0.5: "½", 0.75: "¾" }[Math.round((n - g) * 100) / 100]; return r ? (g || "") + r : num(n, 2); };
   const amount = (n, name) => `${frac(n)} ${/kreatin|pulver/i.test(name || "") ? (n > 1 ? "Portionen" : "Portion") : n > 1 ? "Tabletten" : "Tablette"}`;
@@ -135,7 +146,7 @@
   const entry = (x, p = me()) => p.entries.find((e) => e.ext_id === x);
   const names = (p) => (p.kv?.tabletten || p.tabletten || {}).drugs || [];
   function pills(s, d = day(), p = me()) {
-    const whole = entry(`tabl:${d}:${s}`, p), l = (p.slots?.[s]?.drugs || []).filter((x) => (x.from || "") <= d).map((x) => { const i = names(p).find((y) => y.id === x.id); return { id: x.id, name: i?.name || "", n: i?.n?.[s], e: entry(`tabl:${d}:${s}:${x.id}`, p) || whole }; });
+    const whole = entry(`tabl:${d}:${s}`, p), l = (planAm(p, d)[s]?.drugs || []).filter((x) => (x.from || "") <= d).map((x) => { const i = names(p).find((y) => y.id === x.id); return { id: x.id, name: i?.name || "", n: i?.n?.[s], e: entry(`tabl:${d}:${s}:${x.id}`, p) || whole }; });
     const total = l.length || 1, n = whole ? total : l.filter((x) => x.e).length, last = l.map((x) => x.e?.ts || "").sort().pop() || whole?.ts || "";
     return { l, whole, total, n, all: n >= total, last };
   }
@@ -191,7 +202,7 @@
   A.reload = async () => location.reload();
   A.haus = async (d) => { await setKv("haus", d.v); render(true); };
 
-  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, pills, pillToggle, bpDay, nameOf, SLOT, ic, app };
+  window.IJ = { frac, $, esc, iso, day, num, dt, when, rid, store, S, V, A, F, api, me, partner, isKid, save, remove, setKv, load, toast, ask, go, render, on, stepsOf, slots, slotsAm, pills, pillToggle, bpDay, nameOf, SLOT, ic, app };
 
   /* ---------- Start ---------- */
   if (store.get("xl", false)) document.documentElement.classList.add("xl");

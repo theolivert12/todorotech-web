@@ -208,6 +208,7 @@ require __DIR__ . '/push.php';
 require __DIR__ . '/cron.php';
 require __DIR__ . '/reise.php';
 require __DIR__ . '/melden.php';
+require __DIR__ . '/pruefen.php';
 
 // Plesk → Geplante Aufgaben → PHP-Skript ausführen: httpdocs/immerjung/api/index.php
 if (PHP_SAPI === 'cli') { $_GET['r'] = 'cron'; $_SERVER['REQUEST_METHOD'] = 'GET'; }
@@ -216,7 +217,7 @@ if ($method !== 'GET' && ($_SERVER['HTTP_X_IJ'] ?? $_SERVER['HTTP_X_FIT'] ?? '')
 
 switch ("$method $r") {
 
-case 'GET status': $m = me(); out(['setup_needed' => !accounts(), 'me' => $m, 'today' => today()]);
+case 'GET status': $m = me(); out(['setup_needed' => !accounts(), 'me' => $m, 'today' => today(), 'takt' => (int)(setting('cron_plan') ?? 0) > time() - 1800]);
 
 case 'POST setup':
     if (accounts()) fail('Die App ist schon eingerichtet. Bitte anmelden.', 409);
@@ -297,7 +298,7 @@ case 'GET data':
         if (!is_parent($m)) $x['linked'] = (bool)q('SELECT 1 FROM sessions WHERE uid = ? LIMIT 1', [$o])->fetchColumn();
         $d['people'][] = $x;
     }
-    if (!is_parent($m)) { $d['plan'] = (int)(setting('cron_plan') ?? 0) > time() - 1800; $d['melden'] = melden_an($id); }
+    if (!is_parent($m)) { $d['plan'] = (int)(setting('cron_plan') ?? 0) > time() - 1800; $d['melden'] = melden_an($id); $d['pruef'] = ['mail' => kv($id, 'pruefmail', ''), 'at' => kv($id, 'pruef_at')]; }
     $d['messages'] = q('SELECT id, from_uid, to_uid, kind, text, photo IS NOT NULL AS photo, created, heart FROM messages WHERE from_uid = ? OR to_uid = ? ORDER BY id DESC LIMIT 60', [$id, $id])->fetchAll();
     $d['stories'] = q('SELECT id, uid, question, text, secs, file IS NOT NULL AS audio, created FROM stories ORDER BY id DESC LIMIT 200')->fetchAll();
     out($d);
@@ -350,6 +351,14 @@ case 'GET bericht': // Wochenbericht, nur für das Kind und nur Freigegebenes
 case 'POST melden': // welche Meldungen das Kind über die Eltern bekommt
     $m = need_child(); $b = body(); $k = (string)($b['k'] ?? ''); if (!in_array($k, MELDEN, true)) fail('Unbekannte Meldung.');
     kv_put((int)$m['id'], 'melden', array_merge(melden_an((int)$m['id']), [$k => !empty($b['an'])])); out(['ok' => true]);
+
+case 'POST pruefmail': // Adresse des Kindes für Störungen bei der Übertragung; leer schaltet ab
+    $m = need_child(); $a = str_of(body()['mail'] ?? '', 120); if ($a !== '' && !filter_var($a, FILTER_VALIDATE_EMAIL)) fail('Die E-Mail-Adresse passt nicht.');
+    kv_put((int)$m['id'], 'pruefmail', $a); q("DELETE FROM sent WHERE uid = ? AND substr(k, 1, 5) = 'mail:'", [$m['id']]); out(['ok' => true]);
+case 'POST pruefmail_test':
+    $m = need_child(); $a = (string)kv((int)$m['id'], 'pruefmail', ''); if ($a === '') fail('Bitte zuerst eine E-Mail-Adresse speichern.');
+    if ((int)kv((int)$m['id'], 'pruef_test', 0) > time() - 60) fail('Gerade erst verschickt. Bitte eine Minute warten.', 429); kv_put((int)$m['id'], 'pruef_test', time());
+    if (!mail_an($a, 'Immerjung: Probe-Mail', "Die E-Mails von Immerjung kommen bei dir an.\n\nDu bekommst nur Post, wenn die Übertragung von den Handys deiner Eltern nicht läuft.")) fail('Der Server konnte keine E-Mail verschicken.', 502); out(['ok' => true]);
 
 case 'POST kv':
     $m = need(); $b = body(); $k = (string)($b['k'] ?? ''); $id = (int)$m['id'];

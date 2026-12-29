@@ -30,6 +30,7 @@ function run_due(): void {
     $L = ['morgens' => 'am Morgen', 'mittags' => 'am Mittag', 'abends' => 'am Abend', 'nachts' => 'zur Nacht'];
     $all = accounts(); $child = array_values(array_filter($all, fn($a) => !is_parent($a)))[0] ?? null;
     try { kind_melden(); } catch (Throwable $e) { error_log('Immerjung Meldungen: ' . $e->getMessage()); } // Fehler hier dürfen die Erinnerungen der Eltern nie aufhalten
+    try { pruefen(); } catch (Throwable $e) { error_log('Immerjung Prüfung: ' . $e->getMessage()); }
     $nach3 = $child && melden_an((int)$child['id'])['tabl'];
     foreach ($all as $a) {
         if (!is_parent($a)) continue;

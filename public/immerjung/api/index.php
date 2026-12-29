@@ -122,7 +122,7 @@ function clean(array $e, bool $strict): ?array {
 function logge(int $uid, string $k, array $m): void { q('INSERT INTO log(uid, at, k, meta) VALUES(?,?,?,?)', [$uid, now(), $k, json_encode($m, JSON_UNESCAPED_UNICODE)]); }
 function save_entries(int $uid, array $items, bool $device): array {
     $added = 0; $updated = 0; $days = []; $strict = count($items) === 1 && !$device;
-    db()->beginTransaction();
+    db()->beginTransaction(); q('DELETE FROM attempts WHERE 0'); // löscht nichts, holt aber gleich die Schreibsperre: sonst scheitert gleichzeitiges Senden mit „database is locked“
     foreach ($items as $it) {
         if (!is_array($it) || !($e = clean($it, $strict))) continue;
         if ($device && !in_array($e[0], DEVICE_TYPES, true)) continue;

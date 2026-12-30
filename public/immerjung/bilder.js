@@ -155,22 +155,27 @@
       + (g.length ? legende([[sq("#DCEDE1", "outline:1px solid #8FA596"), `Normalwert ${lo != null && hi != null ? `${zahl(lo, 2)} bis ${zahl(hi, 2)}` : hi != null ? `unter ${zahl(hi, 2)}` : `über ${zahl(lo, 2)}`}`], ...(l.some(aus) ? [[sq("#A93220", "border-radius:50%"), "außerhalb"]] : [])]) : "");
   }
 
-  /* Kleines PDF (A4, Helvetica) ohne Bibliothek. rows: {t, s, b, x, cols:[[x,text]…], gap} */
+  /** Text auf die Zeichen bringen, die die eingebaute PDF-Schrift kennt */
+  const lat = (s) => String(s).replace(/[–—]/g, "-").replace(/[„“”]/g, '"').replace(/…/g, "...").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[^\x20-\xff]/g, (c) => c.normalize("NFD")[0]).replace(/[^\x20-\xff]/g, "?");
+  /* Kleines PDF (A4, Helvetica) ohne Bibliothek. rows: {t, s, b, c: Farbe, x, cols:[[x,text]…], gap, kopf: Zeile, die auf jeder neuen Seite wiederholt wird} oder {h, zeichne(y)} für Diagramme (druck.js) */
   function pdf(rows, quer) {
-    const lat = (s) => String(s).replace(/[–—]/g, "-").replace(/[„“”]/g, '"').replace(/…/g, "...").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[^\x20-\xff]/g, (c) => c.normalize("NFD")[0]).replace(/[^\x20-\xff]/g, "?").replace(/[\\()]/g, "\\$&");
+    const farbe = (c) => [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
     const top = quer ? 545 : 790, W = quer ? 842 : 595, H = quer ? 595 : 842, pages = [[]]; let y = top;
-    for (const r of rows) {
-      const s = r.s || 11, h = (r.gap || 0) + s * 1.45; if (y - Math.max(h, r.frei || 0) < 50) { pages.push([]); y = top; } y -= h;
-      for (const [x, w] of r.fill || []) pages[pages.length - 1].push(`0.973 0.855 0.827 rg ${x} ${(y - 4).toFixed(1)} ${w} ${(s * 1.4).toFixed(1)} re f 0 g`);
-      for (const [x, t, fett] of r.cols || [[r.x || 50, r.t]]) pages[pages.length - 1].push(`BT /F${r.b || fett ? 2 : 1} ${s} Tf ${x} ${y.toFixed(1)} Td (${lat(t)}) Tj ET`);
-      if (r.line) pages[pages.length - 1].push(`0.6 w 50 ${(y - 5).toFixed(1)} m ${W - 50} ${(y - 5).toFixed(1)} l S`);
-    }
+    const neu = () => { pages.push([]); y = top; }, zeile = (r) => {
+      const s = r.s || 11, h = r.h || (r.gap || 0) + s * 1.45; if (y - Math.max(h, r.frei || 0) < 50 && y < top) { neu(); if (r.kopf) zeile(r.kopf); } y -= h; const S = pages[pages.length - 1];
+      if (r.zeichne) { S.push(...r.zeichne(y)); return; }
+      if (r.streif) S.push(`0.945 0.965 0.949 rg 46 ${(y - 4).toFixed(1)} ${W - 92} ${h.toFixed(1)} re f 0 g`);
+      for (const [x, w] of r.fill || []) S.push(`0.973 0.855 0.827 rg ${x} ${(y - 4).toFixed(1)} ${w} ${(s * 1.4).toFixed(1)} re f 0 g`);
+      for (const [x, t, fett] of r.cols || [[r.x || 50, r.t]]) S.push(`BT ${r.c ? farbe(r.c) : "0 0 0"} rg /F${r.b || fett ? 2 : 1} ${s} Tf ${x} ${y.toFixed(1)} Td (${lat(t).replace(/[\\()]/g, "\\$&")}) Tj ET`);
+      if (r.line) S.push(`0.6 w 50 ${(y - 5).toFixed(1)} m ${W - 50} ${(y - 5).toFixed(1)} l S`);
+    };
+    rows.forEach(zeile);
     const o = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] >>`,
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
-    pages.forEach((p, i) => { p.push(`BT /F1 9 Tf 50 30 Td (Immerjung, Seite ${i + 1} von ${pages.length}) Tj ET`); const c = p.join("\n"); o.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents ${6 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); });
+    pages.forEach((p, i) => { p.push(`BT 0 g /F1 9 Tf 50 30 Td (Immerjung, Seite ${i + 1} von ${pages.length}) Tj ET`); const c = p.join("\n"); o.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents ${6 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); });
     let out = "%PDF-1.4\n"; const off = []; o.forEach((x, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${x}\nendobj\n`; }); const at = out.length;
     out += `xref\n0 ${o.length + 1}\n0000000000 65535 f \n${off.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${o.length + 1} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF`;
     return new Blob([Uint8Array.from(out, (c) => c.charCodeAt(0) & 255)], { type: "application/pdf" });
   }
-  window.B = { ic, brickCard, haus, garten, next, EX, exSvg, medal, face, bars, bpChart, line, pdf };
+  window.B = { ic, brickCard, haus, garten, next, EX, exSvg, medal, face, bars, bpChart, line, pdf, lat, striche };
 })();

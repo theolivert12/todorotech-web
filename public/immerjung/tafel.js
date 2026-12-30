@@ -41,9 +41,14 @@
   const datei = (p, e) => `Werte-${p.name.normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-")}-${day()}.${e}`;
   const name = (p) => (isKid() ? p.notfall : p.kv?.notfall)?.name || p.name;
   A.tafpdf = async (d) => {
-    const p = wer(d.id), R = [{ t: `Werte im Verlauf: ${name(p)}`, s: 18, b: 1 }, { t: `Stand ${dt(day(), {})}. Eigene Angaben, Blutwerte vom Laborzettel übertragen.`, s: 11 }];
+    const p = wer(d.id), D = DRUCK, W = 842, R = [D.kopf(`Werte im Verlauf: ${name(p)}`, `Stand ${dt(day(), {})}. Eigene Angaben, Blutwerte vom Laborzettel übertragen.`, W)];
+    /* Zuerst die Diagramme, danach die Tabellen */
+    const ue = (t) => ({ t, s: 13, b: 1, c: D.GRUEN, gap: 12, frei: 185 }), G = D.verlaeufe(D.werte(p.entries), W, ["w", "m"], { w: 14, m: 12 }), tage = {}; for (const e of p.entries) if (e.type === "steps" && e.ts.slice(0, 10) < day()) { const t = e.ts.slice(0, 10); tage[t] = Math.max(tage[t] || 0, +e.v1); }
+    if (G.length) R.push(...G, { t: "Grenze zu Hause: 135 oben und 85 unten, wenn der Arzt nichts anderes sagt. Gepunktete Linie: Pause ohne Messung.", s: 9, gap: 2 });
+    const S1 = [...D.reihe(p.entries.filter((e) => e.type === "weight").map((e) => ({ ts: e.ts, v: +e.v1 })), { n: "Gewicht", u: "kg", d: 1 }), ...D.reihe(Object.entries(tage).map(([ts, v]) => ({ ts, v })), { n: "Schritte am Tag", u: "Schritte" })]; if (S1.length) R.push(ue("Gewicht und Schritte"), ...D.raster(S1, W, 2));
+    const C = D.raster(D.blutwerte(p.entries), W, 3); if (C.length) R.push(ue("Blutwerte im Zeitverlauf"), ...C, { t: "Grün hinterlegt: Normalbereich vom Laborzettel. Rote Raute: außerhalb.", s: 9, gap: 2 });
     const block = (X, titel, normal) => { const N = 8; for (let i = 0; i < X.T.length; i += N) { const s = X.kopf.slice(i, i + N), x = (j) => 325 + j * 58;
-      R.push({ t: titel + (X.T.length > N ? ` (${i / N + 1} von ${Math.ceil(X.T.length / N)})` : ""), s: 14, b: 1, gap: 14, frei: 90 }, { cols: [[50, "Wert"], [215, normal], ...s.map((k, j) => [x(j), k])], b: 1, line: 1 });
+      R.push({ t: titel + (X.T.length > N ? ` (${i / N + 1} von ${Math.ceil(X.T.length / N)})` : ""), s: 13, b: 1, c: D.GRUEN, gap: 14, frei: 90 }, { cols: [[50, "Wert"], [215, normal], ...s.map((k, j) => [x(j), k])], b: 1, line: 1 });
       for (const g of X.G) { const z = g.z.filter((q) => q.c.slice(i, i + N).some(Boolean)); if (!z.length) continue; if (g.t) R.push({ t: g.t, b: 1, s: 10, gap: 5, frei: 48 }); for (const q of z) { const c = q.c.slice(i, i + N); R.push({ cols: [[50, `${q.n}`], [215, `${q.r ? q.r + " " : ""}${q.u}`.slice(0, 24)], ...c.map((y, j) => [x(j), y ? y.t + (y.x ? (y.x === "hoch" ? " +" : " -") : "") : "-", !!y?.x])], fill: c.flatMap((y, j) => (y?.x ? [[x(j) - 4, 53]] : [])), s: 10.5, gap: 2 }); } } } };
     const B1 = blut(p), M1 = selbst(p); if (B1.T.length) block(B1, "Blutwerte", "Normalwert"); if (M1.T.length) block(M1, "Selbst gemessen, Durchschnitt je Monat", "Richtwert"); R.push({ t: "Farbig hinterlegt: + über, - unter dem Normalwert auf dem Laborzettel. Blutdruck: ab 135 oben oder 85 unten.", s: 9, gap: 10 });
     await IJ.teile(new File([B.pdf(R, true)], datei(p, "pdf"), { type: "application/pdf" }), "PDF");

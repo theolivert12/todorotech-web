@@ -15,8 +15,25 @@
   const DEF = { pushups: 100, activeMin: 30, steps: 8000, weeklyKm: 30, weightTarget: "", sleepH: 7.5 };
   async function goalsDaily() { const s = F.kv ? await F.kv() : {}; return { ...DEF, ...(s.daily || {}) }; }
 
-  /* ============ Tageswerte ============ */
+  /* ============ Check-in: was zählt, legt jeder selbst fest (kv „checkin“, leer = Standard) ============ */
+  // [Schlüssel, Name, Erklärung, Prüfung der Tageseinträge, offen-Text, Adresse]; Supplements haben eine eigene Prüfung in dayData
   const isRestHr = (e) => e.type === "hr" && (e.meta?.context || "ruhe") === "ruhe";
+  const CHECKS = [
+    ["weight", "Gewicht", "mindestens ein Eintrag am Tag", (L) => L.some((e) => e.type === "weight"), "10 Sekunden morgens", "#q/weight"],
+    ["morning", "Morgenmessung", "Ruhepuls oder Blutdruck, eins davon reicht", (L) => L.some((e) => isRestHr(e) || e.type === "bp"), "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
+    ["supps", "Supplements", "wenn alle Gruppen des Tages abgehakt sind"],
+    ["mood", "Abend-Check-in", "Stimmung, Energie und Stress", (L) => L.some((e) => e.type === "mood" && !e.meta?.breath), "Stimmung · Energie · Stress", "#q/mood"],
+    ["bp", "Blutdruck", "nur Blutdruck, Puls allein reicht nicht", (L) => L.some((e) => e.type === "bp"), "einmal messen", "#q/bp"],
+    ["sleep", "Schlaf", "von der Uhr oder von Hand", (L) => L.some((e) => e.type === "sleep"), "Stunden der letzten Nacht", "#q/sleep"],
+    ["meal", "Mahlzeit", "mindestens eine eingetragen", (L) => L.some((e) => e.type === "meal"), "mindestens eine eintragen", "#fasten"],
+    ["mobility", "Mobilität", "z. B. Nackenroutine oder kurze Pause", (L) => L.some((e) => e.type === "mobility"), "eine kurze Routine", "#haltung"],
+    ["workout", "Training", "Kraft, Lauf oder andere Aktivität", (L) => L.some((e) => ["pushups", "strength", "hold", "activity"].includes(e.type)), "Kraft, Lauf oder andere Aktivität", "#erfassen"],
+    ["breath", "Atemübung", "mindestens eine", (L) => L.some((e) => e.type === "mood" && e.meta?.breath), "2 Minuten", "#atem"],
+  ];
+  const CHECK_DEF = ["weight", "morning", "supps", "mood"];
+  const checkOn = (kv = F.kvNow?.()) => { const a = kv?.checkin?.items; return Array.isArray(a) ? CHECKS.map((c) => c[0]).filter((k) => a.includes(k)) : CHECK_DEF; };
+
+  /* ============ Tageswerte ============ */
   function dayData(k) {
     const L = E().filter((e) => dayKey(e.ts) === k);
     const sum = (f, v = (e) => e.v1 || 0) => L.filter(f).reduce((s, e) => s + v(e), 0);
@@ -28,15 +45,16 @@
     const activeMin = Math.round(Math.max(wo, devMin) + mob + sets);
     const moveParts = { dev: devMin, devEst: L.some((e) => e.type === "steps" && e.meta?.exerciseMin == null), wo, mob, sets: Math.round(sets) };
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0));
-    const weight = L.some((e) => e.type === "weight"), morning = L.some((e) => isRestHr(e) || e.type === "bp");
     const groups = (F.state._supps?.groups || []).filter((g) => g.items?.length);
     const supps = groups.length ? groups.every((g) => L.some((e) => e.type === "supp" && e.meta?.group === g.id)) : null;
-    const mood = L.some((e) => e.type === "mood" && !e.meta?.breath);
     const runKm = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
-    const checks = (weight ? 1 : 0) + (morning ? 1 : 0) + (supps ? 1 : 0) + (mood ? 1 : 0), checkMax = supps === null ? 3 : 4;
-    return { k, push, activeMin, moveParts, steps, weight, morning, supps, mood, runKm, checks, checkMax };
+    // Supplements ohne eingerichtete Gruppen zählen nicht mit
+    const marks = Object.fromEntries(checkOn().map((c) => [c, c === "supps" ? supps : CHECKS.find((x) => x[0] === c)[3](L)]).filter((x) => x[1] !== null));
+    const checks = Object.values(marks).filter(Boolean).length, checkMax = Object.keys(marks).length;
+    return { k, push, activeMin, moveParts, steps, runKm, marks, checks, checkMax };
   }
-  const ringPct = (d, g) => [F.injuryBlockOn?.(d.k, "pushups") ? Math.max(1, Math.min(1.5, d.push / (g.pushups || 1))) : Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), d.checks / d.checkMax];
+  const ringPct = (d, g) => [F.injuryBlockOn?.(d.k, "pushups") ? Math.max(1, Math.min(1.5, d.push / (g.pushups || 1))) : Math.min(1.5, d.push / (g.pushups || 1)), Math.min(1.5, d.activeMin / (g.activeMin || 1)), ...(d.checkMax ? [d.checks / d.checkMax] : [])]; // ohne Check-in nur zwei Ringe
+  F.checksToday = () => { const d = dayData(today()); return [d.checks, d.checkMax]; };
   const closedAll = (d, g) => ringPct(d, g).every((p) => p >= 1);
 
   /* ============ Grafik-Helfer ============ */
@@ -107,14 +125,17 @@
     const restPush = Math.max(0, g.pushups - d.push), restMin = Math.max(0, g.activeMin - d.activeMin);
     const wkKm = week.filter((k) => k <= t).reduce((s, k) => s + dayData(k).runKm, 0);
     const sets = restPush ? Math.max(2, Math.ceil(restPush / 25)) : 0, per = sets ? Math.ceil(restPush / sets) : 0;
+    const routines = F.dailyRoutines ? await F.dailyRoutines().catch(() => []) : [];
+    // Angehakte Check-ins stehen in der Liste; „Mobilität“ nur, wenn dort nicht schon eine Routine steht
+    const checkTodo = (keys) => CHECKS.filter((c) => keys.includes(c[0]) && c[0] in d.marks && !(c[0] === "mobility" && routines.length))
+      .map(([c, n, , , open, href]) => [d.marks[c], c === "weight" ? "Gewicht eintragen" : n, d.marks[c] ? "erledigt" : open, href]);
     const todo = [
       F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
-      ...(F.dailyRoutines ? await F.dailyRoutines().catch(() => []) : []),
-      [d.weight, "Gewicht eintragen", d.weight ? "erledigt" : "10 Sekunden morgens", "#q/weight"],
-      [d.morning, "Morgenmessung", d.morning ? "erledigt" : "Ruhepuls/HRV oder Blutdruck", "#q/hr"],
+      ...routines,
+      ...checkTodo(["weight", "morning", "bp", "sleep"]),
       ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);
         return [on, x.name, on ? "genommen" : `${x.items.map((i) => i.name).join(", ")}`, "", "supp:" + x.id]; })),
-      [d.mood, "Abend-Check-in", d.mood ? "erledigt" : "Stimmung · Energie · Stress", "#q/mood"],
+      ...checkTodo(["meal", "mobility", "workout", "breath", "mood"]),
       [d.activeMin >= g.activeMin, `${fmt(g.activeMin)} Min. Bewegung`, d.activeMin >= g.activeMin ? `${fmt(d.activeMin)} Min.` : `noch ${fmt(restMin)} Min.`, "#erfassen"],
     ];
     if (g.weeklyKm) todo.push([wkKm >= g.weeklyKm, `${fmt(g.weeklyKm)} km diese Woche`, wkKm >= g.weeklyKm ? `${fmt(wkKm, 1)} km 🏁` : `${fmt(wkKm, 1)} km – noch ${fmt(g.weeklyKm - wkKm, 1)} km`, "#d/run"]);
@@ -131,9 +152,9 @@
         <a class="gauge" href="#verlauf" data-view="tagesform" aria-label="Tagesform ${ready ? ready.score + " von 100, " + esc(ready.b) : "noch nicht berechnet"}">
           <svg viewBox="0 0 280 212" aria-hidden="true"><path class="g-t" pathLength="100" d="M 27.4 195 A 130 130 0 1 1 252.6 195"/>${ready ? `<path class="g-v" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, ready.score))} 200" d="M 27.4 195 A 130 130 0 1 1 252.6 195"/>` : ""}</svg>
           <span class="g-in"><span class="g-l">Tagesform</span><b>${ready ? ready.score : "–"}</b><span class="g-s">${ready ? esc(ready.b) : "Morgenmessung fehlt"}</span></span></a>
-        <div class="hero-stats">${[["Kraft", F.injuryBlock?.("pushups") ? "Pause" : fmt(d.push), F.injuryBlock?.("pushups") ? "" : fmt(g.pushups), p[0], "push"], ["Minuten aktiv", fmt(d.activeMin), fmt(g.activeMin), p[1], "move"], ["Check-in", d.checks, d.checkMax, p[2], "check"]].map(([l, v, of, q, k]) => `<div class="hs-${k}"><b>${v}${of !== "" ? `<small> / ${of}</small>` : ""}</b><span>${l}</span><i><i style="width:${Math.max(0, Math.min(1, q)) * 100}%"></i></i></div>`).join("")}</div>
+        <div class="hero-stats"${d.checkMax ? "" : ` style="grid-template-columns:repeat(2,minmax(0,1fr))"`}>${[["Kraft", F.injuryBlock?.("pushups") ? "Pause" : fmt(d.push), F.injuryBlock?.("pushups") ? "" : fmt(g.pushups), p[0], "push"], ["Minuten aktiv", fmt(d.activeMin), fmt(g.activeMin), p[1], "move"], ...(d.checkMax ? [["Check-in", d.checks, d.checkMax, p[2], "check"]] : [])].map(([l, v, of, q, k]) => `<div class="hs-${k}"><b>${v}${of !== "" ? `<small> / ${of}</small>` : ""}</b><span>${l}</span><i><i style="width:${Math.max(0, Math.min(1, q)) * 100}%"></i></i></div>`).join("")}</div>
         ${restPush && !F.injuryBlock?.("pushups") ? `<button class="btn cta" data-count><span>${fmt(restPush)} Liegestütze offen</span><span>Start</span></button>` : F.injuryBlock?.("pushups") ? "" : `<button class="btn cta done" data-count><span>Tagesziel geschafft</span><span>Weiterer Satz</span></button>`}
-        <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? [0, 0, 0] : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
+        <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? p.map(() => 0) : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
         ${perfect ? `<p class="small" style="margin:0">${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge, alle Ringe geschlossen.</p>` : ""}
       </section>
       <section class="card">
@@ -298,7 +319,24 @@
       await F.kvSet("coach", { enabled: !!d.get("enabled"), morning: d.get("morning"), evening: d.get("evening"), late: d.get("late"), moodTime: d.get("moodTime") });
       F.state._daily = null; toast("✓ Tagesziele & Coach gespeichert"); F.render();
     };
+    checkinCard(el, await F.kv());
   });
+
+  function checkinCard(el, kv) {
+    const on = checkOn(kv), hasSupps = ((kv.supps || F.DEF_SUPPS)?.groups || []).some((g) => g.items?.length);
+    const row = ([k, n, s]) => `<label class="check"><input type="checkbox" name="${k}" ${on.includes(k) ? "checked" : ""}><span>${n}<br><span class="small muted">${k === "supps" && !hasSupps ? "zählt erst, wenn du Supplements eingerichtet hast" : s}</span></span></label>`;
+    const names = CHECKS.filter((c) => on.includes(c[0])).map((c) => c[1]).join(" · ");
+    el.insertAdjacentHTML("beforeend", `<details class="card" id="c-checkin"><summary><span class="sum-l"><span class="ico">${F.ic("target")}</span><span><h3>Check-in</h3><span class="small muted">${names || "ausgeschaltet"}</span></span></span></summary>
+      <form id="ciForm"><p class="small muted" style="margin:0">Was angehakt ist, zählt für den Check-in-Ring und steht unter „Heute zu tun“.</p>
+        ${CHECKS.filter((c) => CHECK_DEF.includes(c[0])).map(row).join("")}
+        <h3 style="margin-top:8px">Zusätzlich möglich</h3>
+        ${CHECKS.filter((c) => !CHECK_DEF.includes(c[0])).map(row).join("")}
+        <p class="small muted">Gilt auch rückwirkend für Wochenringe und perfekte Tage. Ganz ohne Haken entfällt der Ring. Supplements bleiben zum Abhaken immer in der Liste. Einträge, XP und Wettbewerbe ändern sich nicht. Erinnerungen stellst du unter <a href="#benachrichtigungen">Benachrichtigungen</a> ein.</p>
+        <div class="row"><button class="btn">Speichern</button><button class="btn ghost" type="button" id="ciDef">Standard</button></div></form></details>`);
+    const save = async (v) => { try { await F.kvSet("checkin", v); } catch (e) { return toast("Konnte nicht speichern: " + e.message, "err"); } toast("✓ Check-in gespeichert"); F.render(); };
+    $("#ciForm", el).onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(ev.target); save({ items: CHECKS.map((c) => c[0]).filter((k) => d.has(k)) }); };
+    $("#ciDef", el).onclick = () => save({});
+  }
 
   /* ============ Ziehen zum Aktualisieren ============ */
   let y0 = null, pulling = false;

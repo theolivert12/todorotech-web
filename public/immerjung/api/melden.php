@@ -4,7 +4,7 @@
  * Verglichen wird immer: die letzten 7 vollen Tage ohne heute gegen die 28 Tage davor. */
 declare(strict_types=1);
 
-const MELDEN = ['tabl', 'abend', 'schritte', 'daten', 'trend', 'druck', 'gewicht', 'woche'];
+const MELDEN = ['messung', 'km', 'tabl', 'abend', 'schritte', 'daten', 'trend', 'druck', 'gewicht', 'woche'];
 const UE_BAL = ['bein', 'tandem', 'seit', 'fersen', 'zehen']; // wie BAL und KRAFT in ueben.js
 const UE_KRAFT = ['stuhl', 'zehen', 'knie', 'hinten', 'stufe', 'wand', 'rudern', 'haende', 'strecken'];
 const BP_HOCH = [135, 85]; // Grenze bei Messungen zu Hause, wie in der App
@@ -76,6 +76,26 @@ function bericht(array $a, string $day): array {
     if ($see('stimmung')) { $n = (int)q("SELECT COUNT(DISTINCT substr(ts, 1, 10)) FROM entries WHERE uid = ? AND type IN ('call', 'treff') AND ts >= ? AND ts < ?", [$u, $von, $bis . 'U'])->fetchColumn(); if ($n) $gut[] = 'An ' . $tg($n) . ' mit jemandem geredet oder sich getroffen'; }
     $P = ['bewegung' => 'Bewegung', 'tabletten' => 'Tabletten', 'uebungen' => 'Übungen', 'blutdruck' => 'Blutdruck', 'gewicht' => 'Gewicht', 'schlaf' => 'Schlaf'];
     return ['id' => $u, 'name' => $a['name'], 'von' => $von, 'bis' => $bis, 'werte' => $W, 'gut' => $gut, 'acht' => $acht, 'privat' => array_values(array_filter($P, fn($k) => !$see($k), ARRAY_FILTER_USE_KEY))];
+}
+
+/** Erst antworten, dann melden, damit das Speichern bei den Eltern nicht wartet */
+function spaeter(callable $f): void { if (PHP_SAPI === 'cli') { $f(); return; } register_shutdown_function(function () use ($f) { if (function_exists('fastcgi_finish_request')) fastcgi_finish_request(); try { $f(); } catch (Throwable $e) { error_log('Immerjung Messung: ' . $e->getMessage()); } }); }
+/** Neue Blutdruckmessung (getippt, Foto oder vom Handy übertragen). Nachgelieferte alte Werte melden nichts. */
+function messung_melden(int $u, array $l): void {
+    $l = array_filter($l, fn($x) => strtotime($x['ts']) >= time() - 86400); if (!$l || shares($u)['blutdruck'] !== 2) return;
+    usort($l, fn($a, $b) => strcmp($b['ts'], $a['ts'])); $x = $l[0]; $t = strtotime($x['ts']); $n = count($l);
+    foreach (accounts() as $a) if (!is_parent($a) && melden_an((int)$a['id'])['messung']) push_to((int)$a['id'], ['title' => account($u)['name'] . ' hat Blutdruck gemessen', 'body' => z($x['o']) . ' zu ' . z($x['u']) . ($x['p'] ? ', Puls ' . z($x['p']) : '') . ', ' . (date('Y-m-d', $t) === today() ? 'heute' : 'gestern') . ' um ' . date('H:i', $t) . ' Uhr.' . ($n > 1 ? " Letzte von $n neuen Messungen." : ''), 'tag' => "messung-$u", 'url' => "/immerjung/#werte/$u", 'ttl' => 43200]);
+}
+
+/** Jeder volle Kilometer eines Elternteils am heutigen Tag (70 cm je Schritt wie in schritte.js). Kommen mehrere auf einmal an, gibt es eine Meldung mit dem neuen Stand. */
+function km_melden(int $u): void {
+    if (shares($u)['bewegung'] !== 2) return; $day = today(); $s = steps_on($u, $day); $km = intdiv($s * 7, 10000); if ($km < 1) return;
+    foreach (accounts() as $a) {
+        $k = (int)$a['id']; if (is_parent($a) || !melden_an($k)['km']) continue;
+        $v = kv($k, "kmstand:$u", []) ?: []; if (($v['tag'] ?? '') === $day && $km <= (int)$v['km']) continue; // auch nach einer Korrektur nach unten nichts doppelt
+        if (!once($k, "km:$u:$day:$km")) continue; kv_put($k, "kmstand:$u", ['tag' => $day, 'km' => $km]);
+        push_to($k, ['title' => account($u)['name'] . ': ' . $km . ' Kilometer geschafft', 'body' => 'Heute bisher ' . z($s) . ' Schritte.', 'tag' => "km-$u", 'url' => "/immerjung/#schritte/$u"]);
+    }
 }
 
 /** Höchstens eine Meldung dieser Art in $tage Tagen */

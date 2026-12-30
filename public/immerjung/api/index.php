@@ -121,7 +121,7 @@ function clean(array $e, bool $strict): ?array {
 /** Protokoll für „Aktivität“ in der Ansicht des Kindes. Bereich (t) bestimmt, ob es sichtbar ist. */
 function logge(int $uid, string $k, array $m): void { q('INSERT INTO log(uid, at, k, meta) VALUES(?,?,?,?)', [$uid, now(), $k, json_encode($m, JSON_UNESCAPED_UNICODE)]); }
 function save_entries(int $uid, array $items, bool $device): array {
-    $added = 0; $updated = 0; $days = []; $strict = count($items) === 1 && !$device;
+    $added = 0; $updated = 0; $mess = []; $days = []; $strict = count($items) === 1 && !$device;
     db()->beginTransaction(); q('DELETE FROM attempts WHERE 0'); // löscht nichts, holt aber gleich die Schreibsperre: sonst scheitert gleichzeitiges Senden mit „database is locked“
     foreach ($items as $it) {
         if (!is_array($it) || !($e = clean($it, $strict))) continue;
@@ -136,12 +136,15 @@ function save_entries(int $uid, array $items, bool $device): array {
         q('INSERT INTO entries(uid, type, ts, v1, v2, v3, note, meta, source, ext_id, created) VALUES(?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(uid, ext_id) DO UPDATE SET ts = excluded.ts, v1 = excluded.v1, v2 = excluded.v2, v3 = excluded.v3, note = excluded.note, meta = excluded.meta', [$uid, ...$e, now()]);
         $had ? $updated++ : $added++; $days[$e[0] === 'tabl' && preg_match('/^tabl:(\d{4}-\d{2}-\d{2}):/', $e[8], $x) ? $x[1] : substr($e[1], 0, 10)] = 1;
+        if (!$had && $e[0] === 'bp') $mess[] = ['ts' => $e[1], 'o' => $e[2], 'u' => $e[3], 'p' => $e[4]];
         if (!$had && $e[0] === 'dizzy') $fall = json_decode((string)$e[6], true)['art'] ?? '';
     }
     foreach (array_keys($days) as $d) brick_day($uid, $d);
     db()->commit();
     // Sturz: Das Kind erfährt es nur, wenn „Beschwerden“ für alle freigegeben ist
     if (($fall ?? '') === 'sturz' && shares($uid)['beschwerden'] === 2) foreach (accounts() as $a) if (!is_parent($a)) push_to((int)$a['id'], ['title' => account($uid)['name'] . ' ist gestürzt', 'body' => 'Gerade in Immerjung eingetragen. Ruf am besten gleich an.', 'tag' => 'sturz', 'url' => '/immerjung/']);
+    if (isset($days[today()])) spaeter(fn() => km_melden($uid));
+    if ($mess) spaeter(fn() => messung_melden($uid, $mess));
     return ['added' => $added, 'updated' => $updated, 'skipped' => count($items) - $added - $updated];
 }
 /** Ziele: Schritte, Gläser, Minuten je Woche (min), Minuten am Tag (tag) und Extra-Ziel am Tag (extra) */

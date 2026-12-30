@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"]);P={}
     for c in 'kx':
         x=b.new_context(viewport=dict(width=412,height=915),locale="de-DE",service_workers="block");x.add_cookies([dict(name="ijsid",value=c,domain="127.0.0.1",path="/immerjung/")]);P[c]=x.new_page();P[c].on("pageerror",lambda e:er.append(str(e)))
-    k,p=P['k'],P['x'];k.goto(U+"#einrichten");k.wait_for_selector("[data-a=melden]");ok("8 Schalter, alle an",k.locator("[data-a=melden][aria-checked=true]").count()==8)
+    k,p=P['k'],P['x'];k.goto(U+"#einrichten");k.wait_for_selector("[data-a=melden]");ok("10 Schalter, alle an",k.locator("[data-a=melden][aria-checked=true]").count()==10)
     ok("Hinweis nicht freigegeben","Nicht freigegeben von Papa" in k.inner_text("[data-k=druck]"),k.inner_text("[data-k=druck]"));k.screenshot(path="shots/m1.png",full_page=True)
     k.click("[data-a=melden][data-k=schritte]");k.wait_for_selector("[data-k=schritte][aria-checked=false]");k.reload();k.wait_for_selector("[data-a=melden]");ok("bleibt aus",k.locator("[data-a=melden][aria-checked=false]").count()==1 and k.get_attribute("[data-k=schritte]","aria-checked")=="false")
     k.click("[data-a=melden][data-k=schritte]");k.wait_for_selector("[data-k=schritte][aria-checked=true]");k.click("a[href='#bericht']");k.wait_for_selector("#wb .card");t=k.inner_text("#app");ok("Bericht","6.000" in t and "20 % mehr als sonst" in t and "Das lief gut" in t and "Nicht freigegeben: Blutdruck" in t,t[:600]);k.screenshot(path="shots/m2.png",full_page=True)

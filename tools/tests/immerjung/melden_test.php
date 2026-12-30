@@ -58,3 +58,18 @@ ok('Samstag kein Bericht', $lauf(tag_plus(SO, -1) . ' 18:30') === []); $r = $lau
 $x = bericht(account(2), SO); $w = array_column($x['werte'], null, 0); ok('Schritte +20 %', $w['Schritte am Tag'][1] === '6.000' && $w['Schritte am Tag'][2] === '20 % mehr als sonst', $w); ok('Tabletten 13 von 14', $w['Tabletten abgehakt'][1] === '93 %' && $w['Tabletten abgehakt'][2] === '13 von 14', $w);
 ok('Übungen zählen für beides', $w['Gleichgewicht geübt'][1] === '3×' && $w['Kraft geübt'][1] === '3×', $w); kv_put(2, 'teilen', array_map(fn() => 1, $alle)); $x = bericht(account(2), SO); ok('nur zu zweit geteilt: Kind sieht nichts', !$x['werte'] && !$x['gut'] && !$x['acht'] && count($x['privat']) === 6, $x);
 $n = 0; foreach (['2026-03-29', '2026-10-25'] as $d) { $neu(); kv_put(2, 'teilen', $alle); try { $lauf("$d 18:30"); bericht(account(2), $d); } catch (Throwable $z) { $n++; } } ok('Zeitumstellung', $n === 0 && tag_plus('2026-10-26', -1) === '2026-10-25' && tag_plus('2026-03-28', 1) === '2026-03-29');
+
+// Neue Blutdruckmessung, über den echten Speicherweg
+$m = function (array $l, bool $dev = false) { $GLOBALS['P'] = []; save_entries(2, $l, $dev); return array_map(fn($p) => $p[0] . ' ' . $p[1]['title'] . ' | ' . $p[1]['body'], $GLOBALS['P']); };
+$w = fn(string $id, int $vor, int $o, string $q = 'app') => ['type' => 'bp', 'ts' => date('Y-m-d\TH:i:s', time() - $vor), 'v1' => $o, 'v2' => 80, 'v3' => 66, 'source' => $q, 'ext_id' => $id];
+$neu(); ok('privat: keine Meldung', $m([$w('m0', 60, 130)]) === []); kv_put(2, 'teilen', ['blutdruck' => 2]);
+$r = $m([$w('m1', 60, 131)]); ok('Messung gemeldet', count($r) === 1 && str_starts_with($r[0], '1 Papa hat Blutdruck gemessen | 131 zu 80, Puls 66, '), $r); ok('gleiche Messung nicht noch einmal', $m([$w('m1', 60, 131)]) === [] && $m([$w('hc1', 60, 131, 'handy')], true) === []);
+$r = $m([$w('m2', 600, 140, 'handy'), $w('m3', 300, 138, 'handy')], true); ok('vom Handy: eine Meldung mit der letzten', count($r) === 1 && str_contains($r[0], '138 zu 80') && str_contains($r[0], '2 neuen'), $r);
+ok('alte Werte melden nichts', $m([$w('m4', 3 * 86400, 150, 'handy')], true) === []); kv_put(1, 'melden', ['messung' => false]); ok('Messung abgeschaltet', $m([$w('m5', 30, 129)]) === []);
+
+// Jeder Kilometer
+$neu(); $s = fn(int $n, int $u = 2, int $vor = 0) => (function () use ($n, $u, $vor) { $GLOBALS['P'] = []; $d = tag_plus(today(), -$vor); save_entries($u, [['type' => 'steps', 'ts' => $d . 'T00:00:00', 'v1' => $n, 'source' => 'handy', 'ext_id' => "hc:$d", 'upsert' => true]], true); return array_map(fn($p) => $p[1]['title'] . ' | ' . $p[1]['body'], $GLOBALS['P']); })();
+ok('unter 1 km nichts', $s(1400) === []); $r = $s(1450); ok('1 km', count($r) === 1 && $r[0] === 'Papa: 1 Kilometer geschafft | Heute bisher 1.450 Schritte.', $r); ok('dazwischen nichts', $s(2800) === []);
+$r = $s(5800); ok('mehrere auf einmal: eine Meldung', count($r) === 1 && str_contains($r[0], '4 Kilometer'), $r); ok('nach unten und zurück: nichts', $s(4300) === [] && $s(5900) === []); ok('genau 7 km', count($s(10000)) === 1);
+$r = $s(1500, 3); ok('Mama zählt getrennt', count($r) === 1 && str_contains($r[0], 'Mama: 1 Kilometer'), $r); ok('gestern nachgeliefert: nichts', $s(9000, 3, 1) === []);
+kv_put(3, 'teilen', ['bewegung' => 1]); ok('Bewegung privat: nichts', $s(3000, 3) === []); kv_put(1, 'melden', ['km' => false]); ok('Kilometer abgeschaltet', $s(15000) === []);

@@ -439,7 +439,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 
 ### 12.y Premium-Ausbau (Dezember 2026)
 
-* `plus.js`: Tagesringe (Kraft = Liegestütze/Tag, Bewegung = Minuten/Tag, Check-in = Gewicht + Morgenmessung),
+* `plus.js`: Tagesringe (Kraft = Liegestütze/Tag, Bewegung = Minuten/Tag, Check-in = einstellbar, siehe 12.ω),
   „Heute zu tun“ mit Schnell-Knöpfen (+10/+20/+25), KPI-Kacheln mit 14-Tage-Verlauf, Detailseiten `#d/<kpi>`
   (7T/30T/90T/1J/Alles, Kennzahlen, Erkenntnisse, Gewichtsprognose), Schnell-Erfassen `#q/<typ>`, Ziehen zum Aktualisieren.
 * Tagesziele & Coach: *Mehr → Tagesziele & Coach*. Der Coach (in `api/ext.php`, `coach_messages`) schickt nur Push-Nachrichten,
@@ -587,6 +587,11 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Datenschutz:** `fehler_sauber()` entfernt Schlüssel, Links, Zitate und Messwerte. Neue Meldungen ohne Gesundheitswerte formulieren.
 - Im Zeitplan wirft `fail()` eine Ausnahme (`FAIL_THROWS`), statt abzubrechen. Ein Strava-Fehler bei einer Person hält die anderen nicht mehr auf.
 - **Test:** `node tools/tests/fit/fehler.js` stellt die Fehler nach, ohne etwas zu verschicken.
+
+### 12.ω Check-in einstellbar (`plus.js`)
+- **Einstellungen → Training → Check-in:** `CHECKS` listet alle Möglichkeiten, `CHECK_DEF` den Standard (Gewicht, Morgenmessung, Supplements, Abend-Check-in). Gespeichert je Person im kv-Schlüssel `checkin` (`{items: [...]}`), leer = Standard.
+- Die Auswahl bestimmt Ring, Wochenringe, perfekte Tage (auch rückwirkend), „Heute zu tun“ und das Teilen-Bild (`F.checksToday`). Ohne Auswahl entfällt der Ring. XP, Serie, Erinnerungen und Wettbewerbe hängen nicht davon ab.
+- **Test:** `node tools/tests/fit/checkin.js`.
 
 ## 13. Immerjung (todorotech.de/immerjung)
 Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (eigene Datenbank, eigene Konten, eigene Sitzung).

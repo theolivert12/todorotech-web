@@ -304,14 +304,14 @@
   function ringsCanvas(ctx, cx, cy, pcts, R = 200, sw = 44) { const cols = [C.red, C.grn, C.blu]; pcts.forEach((p, i) => { const r = R - i * (sw + 10); ctx.lineCap = "round"; ctx.lineWidth = sw; ctx.strokeStyle = cols[i] + "33"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); if (p > 0) { ctx.strokeStyle = cols[i]; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, p)); ctx.stroke(); } }); }
   async function shareDay() {
     await document.fonts?.ready; const g = F.state._daily || { pushups: 100, activeMin: 30 };
-    const t = today(), L = E().filter((e) => dayKey(e.ts) === t);
+    const t = today(), L = E().filter((e) => dayKey(e.ts) === t), [cd, cm] = F.checksToday(); // dieselbe Zählung wie auf „Heute“
     const push = L.filter((e) => e.type === "pushups").reduce((s, e) => s + (e.v1 || 0), 0), km = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
     const min = Math.round(L.filter((e) => e.type === "activity").reduce((s, e) => s + (e.v2 || 0), 0) + L.filter((e) => ["pushups", "strength"].includes(e.type)).length * 2);
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0)), sets = L.filter((e) => e.type === "strength").length;
     const c = canvas(), ctx = c.getContext("2d"), W = c.width, H = c.height; bg(ctx, W, H, C.red);
     ctx.fillStyle = C.red; ctx.font = font(700, 30, "Barlow"); ctx.textAlign = "left"; ctx.fillText(`MEIN TAG · ${dateDE(t)}`, 80, 120);
-    ringsCanvas(ctx, 300, 420, [push / (g.pushups || 100), min / (g.activeMin || 30), 0.0001 + ($$(".todo-i.ok").length / Math.max(1, $$(".todo-i").length))]);
-    ctx.font = font(600, 34, "Barlow"); [["KRAFT", `${fmt(push)}/${fmt(g.pushups)}`, C.red], ["BEWEGUNG", `${fmt(min)}/${fmt(g.activeMin)} min`, C.grn], ["CHECK-IN", `${$$(".todo-i.ok").length}/${$$(".todo-i").length || "–"}`, C.blu]].forEach(([l, v, col], i) => { ctx.fillStyle = col; ctx.font = font(700, 26, "Barlow"); ctx.fillText(l, 580, 300 + i * 120); ctx.fillStyle = C.fg; ctx.font = font(600, 58); ctx.fillText(v, 580, 360 + i * 120); });
+    ringsCanvas(ctx, 300, 420, [push / (g.pushups || 100), min / (g.activeMin || 30), ...(cm ? [0.0001 + cd / cm] : [])]);
+    ctx.font = font(600, 34, "Barlow"); [["KRAFT", `${fmt(push)}/${fmt(g.pushups)}`, C.red], ["BEWEGUNG", `${fmt(min)}/${fmt(g.activeMin)} min`, C.grn], ...(cm ? [["CHECK-IN", `${cd}/${cm}`, C.blu]] : [])].forEach(([l, v, col], i) => { ctx.fillStyle = col; ctx.font = font(700, 26, "Barlow"); ctx.fillText(l, 580, 300 + i * 120); ctx.fillStyle = C.fg; ctx.font = font(600, 58); ctx.fillText(v, 580, 360 + i * 120); });
     statGrid(ctx, [["Liegestütze", fmt(push), ""], ["Laufen", fmt(km, 1), "km"], ["Schritte", steps ? fmt(steps) : "–", ""], ["Kraftsätze", fmt(sets), ""]], 80, 800, 2, 480, 190);
     brand(ctx, W, H); await previewAndShare(c, `tag-${t}.png`, `Mein Tag: ${fmt(push)} Liegestütze${km ? `, ${fmt(km, 1)} km gelaufen` : ""} 💪`);
   }

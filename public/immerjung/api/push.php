@@ -71,7 +71,10 @@ function webpush_send(array $sub, array $msg): int {
 function push_to(int $uid, array $msg): int {
     $st = db()->prepare('SELECT * FROM subs WHERE uid = ?'); $st->execute([$uid]); $ok = 0;
     foreach ($st->fetchAll() as $s) {
-        try { $code = webpush_send(['endpoint' => $s['endpoint'], 'keys' => ['p256dh' => $s['p256dh'], 'auth' => $s['auth']]], $msg); } catch (Throwable $e) { $code = 0; }
+        $id = bin2hex(random_bytes(12)); $ziel = ['endpoint' => $s['endpoint'], 'keys' => ['p256dh' => $s['p256dh'], 'auth' => $s['auth']]]; // id: das Handy bestätigt damit den Empfang
+        try { q('INSERT INTO pushlog(id, uid, titel, at) VALUES(?,?,?,?)', [$id, $uid, mb_substr((string)($msg['title'] ?? ''), 0, 80), time()]); } catch (Throwable $e) {}
+        for ($i = 0; $i < 2; $i++) { try { $code = webpush_send($ziel, ['id' => $id] + $msg); } catch (Throwable $e) { $code = 0; error_log('Immerjung Mitteilung: ' . $e->getMessage()); } if ($code > 0 && $code < 500 && $code !== 429) break; } // bei einer Störung einmal wiederholen
+        try { q('UPDATE pushlog SET code = ? WHERE id = ?', [$code, $id]); } catch (Throwable $e) {}
         if ($code === 404 || $code === 410) db()->prepare('DELETE FROM subs WHERE id = ?')->execute([$s['id']]);
         elseif ($code >= 200 && $code < 300) $ok++;
     }

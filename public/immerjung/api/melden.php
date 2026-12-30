@@ -94,8 +94,14 @@ function km_melden(int $u): void {
         $k = (int)$a['id']; if (is_parent($a) || !melden_an($k)['km']) continue;
         $v = kv($k, "kmstand:$u", []) ?: []; if (($v['tag'] ?? '') === $day && $km <= (int)$v['km']) continue; // auch nach einer Korrektur nach unten nichts doppelt
         if (!once($k, "km:$u:$day:$km")) continue; kv_put($k, "kmstand:$u", ['tag' => $day, 'km' => $km]);
-        push_to($k, ['title' => account($u)['name'] . ': ' . $km . ' Kilometer geschafft', 'body' => 'Heute bisher ' . z($s) . ' Schritte.', 'tag' => "km-$u", 'url' => "/immerjung/#schritte/$u"]);
+        push_to($k, ['title' => account($u)['name'] . ': ' . $km . ' Kilometer geschafft', 'body' => 'Heute bisher ' . z($s) . ' Schritte.', 'tag' => "km-$u", 'url' => "/immerjung/#schritte/$u", 'ttl' => 43200]);
     }
+}
+
+/** Bestellte Probe verschicken, nur aus der geplanten Aufgabe. So zeigt sie, ob alles auch ohne geöffnete App klappt. */
+function probe_faellig(): void {
+    foreach (accounts() as $a) { $k = (int)$a['id']; $p = (int)kv($k, 'probe', 0); if (!$p || $p > time()) continue;
+        if (q("DELETE FROM kv WHERE uid = ? AND k = 'probe'", [$k])->rowCount()) push_to($k, ['title' => 'Probe bei geschlossener App', 'body' => 'Verschickt um ' . date('H:i') . ' Uhr. Kommt sie erst beim Öffnen der App, bremst das Handy.', 'tag' => 'probe', 'url' => '/immerjung/#einrichten']); }
 }
 
 /** Höchstens eine Meldung dieser Art in $tage Tagen */

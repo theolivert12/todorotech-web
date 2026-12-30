@@ -45,7 +45,7 @@ function run_due(): void {
                 elseif ($now - $first >= 2400 && once($u, "$k:2")) push_to($u, $msg + ['title' => "Tabletten {$L[$s]}", 'body' => ($part ?: 'Noch nicht abgehakt. ') . 'Schon genommen? Dann hier tippen.']);
             }
             if ($nach3 && $now >= $at + 3 * 3600 && $now < $at + 6 * 3600 && (int)date('G') >= 7 && shares($u)['tabletten'] === 2 && once((int)$child['id'], "miss:$u:$k"))
-                push_to((int)$child['id'], ['title' => "{$a['name']}: Tabletten {$L[$s]} " . ($got ? 'nicht vollständig' : 'nicht') . ' abgehakt', 'body' => 'Vielleicht nur vergessen zu tippen. Ruf kurz an.', 'tag' => "miss-$u-$s", 'url' => '/immerjung/']);
+                push_to((int)$child['id'], ['title' => "{$a['name']}: Tabletten {$L[$s]} " . ($got ? 'nicht vollständig' : 'nicht') . ' abgehakt', 'body' => 'Vielleicht nur vergessen zu tippen. Ruf kurz an.', 'tag' => "miss-$u-$s", 'url' => '/immerjung/', 'ttl' => 43200]);
         }
         $due = fn(string $hm, int $h = 3) => $now >= $t($hm) && $now < $t($hm) + $h * 3600;
         if ($r['bp'] && ($n = bp_day($u))) {
@@ -67,6 +67,6 @@ function run_due(): void {
     if (once(0, "backup:$day")) {
         $f = $GLOBALS['DIR'] . "/backups/immerjung-$day.sqlite"; if (!is_file($f)) db()->exec('VACUUM INTO ' . db()->quote($f));
         foreach (array_slice(array_reverse(glob($GLOBALS['DIR'] . '/backups/*.sqlite')), 14) as $o) @unlink($o);
-        q('DELETE FROM log WHERE at < ?', [date('Y-m-d', time() - 30 * 86400)]); q('DELETE FROM sent WHERE at < ?', [time() - 60 * 86400]); q('DELETE FROM sessions WHERE seen < ?', [time() - DAYS * 86400]);
+        q('DELETE FROM pushlog WHERE at < ?', [time() - 14 * 86400]); q('DELETE FROM log WHERE at < ?', [date('Y-m-d', time() - 30 * 86400)]); q('DELETE FROM sent WHERE at < ?', [time() - 60 * 86400]); q('DELETE FROM sessions WHERE seen < ?', [time() - DAYS * 86400]);
     }
 }

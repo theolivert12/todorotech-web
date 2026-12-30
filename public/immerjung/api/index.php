@@ -42,6 +42,8 @@ function db(): PDO {
       CREATE TABLE IF NOT EXISTS subs (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, meta TEXT);
       CREATE INDEX IF NOT EXISTS log_uid ON log(uid, at);
+      CREATE TABLE IF NOT EXISTS pushlog (id TEXT PRIMARY KEY, uid INTEGER NOT NULL, titel TEXT, at INTEGER NOT NULL, code INTEGER, da INTEGER);
+      CREATE INDEX IF NOT EXISTS pushlog_uid ON pushlog(uid, at);
       CREATE TABLE IF NOT EXISTS sent (uid INTEGER NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, k));");
     return $GLOBALS['DBH'] = $p;
 }
@@ -513,6 +515,12 @@ case 'POST push_sub':
     $m = need(); $s = body()['sub'] ?? []; $u = parse_url((string)($s['endpoint'] ?? ''));
     if (($u['scheme'] ?? '') !== 'https' || !preg_match('/(\.googleapis\.com|\.mozilla\.com|\.push\.apple\.com|\.notify\.windows\.com)$/', '.' . ($u['host'] ?? '')) || empty($s['keys']['p256dh']) || empty($s['keys']['auth'])) fail('Benachrichtigungen konnten nicht eingerichtet werden.');
     q('INSERT INTO subs(uid, endpoint, p256dh, auth, created) VALUES(?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET uid = excluded.uid, p256dh = excluded.p256dh, auth = excluded.auth', [$m['id'], $s['endpoint'], $s['keys']['p256dh'], $s['keys']['auth'], now()]); out(['ok' => true]);
+case 'POST push_da': // das Handy meldet: Mitteilung ist angekommen
+    $m = need(); q('UPDATE pushlog SET da = ? WHERE id = ? AND uid = ? AND da IS NULL', [time(), str_of(body()['id'] ?? '', 32), $m['id']]); out(['ok' => true]);
+case 'GET push_liste': // nur für das Kind: die letzten Mitteilungen, wann verschickt und wann angekommen
+    $m = need_child(); out(['probe' => (int)kv((int)$m['id'], 'probe', 0) > 0, 'takt' => (int)(setting('cron_plan') ?? 0) ?: null, 'liste' => q('SELECT titel, at, code, da FROM pushlog WHERE uid = ? ORDER BY at DESC, rowid DESC LIMIT 12', [$m['id']])->fetchAll()]);
+case 'POST push_probe': // Probe bei geschlossener App: verschickt erst die geplante Aufgabe
+    $m = need_child(); if (!q('SELECT 1 FROM subs WHERE uid = ? LIMIT 1', [$m['id']])->fetchColumn()) fail('Bitte zuerst die Mitteilungen einschalten.'); kv_put((int)$m['id'], 'probe', time() + 60); out(['ok' => true]);
 case 'POST push_test': $m = need(); out(['sent' => push_to((int)$m['id'], ['title' => 'Immerjung', 'body' => 'Die Erinnerungen kommen an.', 'tag' => 'test', 'url' => '/immerjung/'])]);
 
 case 'POST device_token':
@@ -528,7 +536,7 @@ case 'GET export':
     out(['name' => $m['name'], 'exported' => now(), 'entries' => entries_of((int)$m['id'], null, 36500, 200000), 'settings' => $o]);
 
 case 'GET cron': // ohne Schlüssel erlaubt: löst nur fällige Erinnerungen aus, höchstens einmal pro Minute, gibt nichts preis
-    setting('cron_plan', (string)time()); run_due(); out(['ok' => true]);
+    setting('cron_plan', (string)time()); probe_faellig(); run_due(); out(['ok' => true]);
 
 default: fail('Unbekannter Aufruf.', 404);
 }

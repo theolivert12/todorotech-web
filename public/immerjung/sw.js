@@ -1,5 +1,5 @@
 /* Service Worker – Immerjung. App-Hülle wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "immerjung-v36";
+const CACHE = "immerjung-v37";
 const SHELL = ["./", "index.html", "app.css", "bilder.js", "app.js", "seiten.js", "schritte.js", "reise.js", "hilfe.js", "spruch.js", "ueben.js", "gesund.js", "melden.js", "kind.js", "zettel.js", "labor.js", "druck.js", "tafel.js", "foto.js", "werte.js", "aktivitaet.js", "statistik.js", "leser.js", "leser.bin", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2", "fonts/atkinson-hyperlegible-latin-700-normal.woff2"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
@@ -13,7 +13,8 @@ self.addEventListener("fetch", (e) => {
 const show = (title, o) => self.registration.showNotification(title, { icon: "icons/icon-192.png", badge: "icons/badge-96.png", vibrate: [60, 80, 60], ...o });
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
-  e.waitUntil(show(d.title || "Immerjung", { body: d.body || "", tag: d.tag || "ij", renotify: true, actions: d.actions || [], requireInteraction: /^(tabl|alarm)/.test(String(d.tag || "")), ...(/^alarm-\d/.test(String(d.tag || "")) ? { vibrate: [600, 200, 600, 200, 600, 200, 1200] } : {}), data: { url: d.url || "/immerjung/" } }));
+  const da = d.id ? fetch("api/?r=push_da", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-IJ": "1" }, body: JSON.stringify({ id: d.id }) }).catch(() => {}) : 0; // Empfang bestätigen
+  e.waitUntil(Promise.all([da, show(d.title || "Immerjung", { body: d.body || "", tag: d.tag || "ij", renotify: true, actions: d.actions || [], requireInteraction: /^(tabl|alarm)/.test(String(d.tag || "")), ...(/^alarm-\d/.test(String(d.tag || "")) ? { vibrate: [600, 200, 600, 200, 600, 200, 1200] } : {}), data: { url: d.url || "/immerjung/" } })]));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

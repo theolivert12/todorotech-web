@@ -68,7 +68,7 @@
   // Kurzer Impuls bei Navigation und Umschaltern. Abschaltbar unter Einstellungen → Darstellung (nur Geräte mit Vibration, iPhones können das im Browser nicht).
   const hOn = () => { try { return localStorage.getItem("fitHaptik") !== "0"; } catch (e) { return true; } };
   F.haptik = { can: typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches, on: hOn, set: (v) => { try { localStorage.setItem("fitHaptik", v ? "1" : "0"); } catch (e) {} } };
-  const LIGHT = ".btn, .ringcard, .tabs a, .tab-btn, .mn-i, .mn-lvl, .navrow, details.card > summary, .seg button, .theme-seg button, .chip, .back, .add-i, a.tile, input[type=checkbox]";
+  const LIGHT = ".btn, .ktile, .tabs a, .tab-btn, .mn-i, .mn-lvl, .navrow, details.card > summary, .seg button, .theme-seg button, .chip, .back, .add-i, a.tile, input[type=checkbox]";
   document.addEventListener("click", (e) => {
     if (!F.haptik.can || !hOn() || e.target.closest(".counter, .wfs")) return;
     const strong = e.target.closest(".tab-add, button.todo-i"), light = strong || e.target.closest(LIGHT);

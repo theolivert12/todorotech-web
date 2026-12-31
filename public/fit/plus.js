@@ -116,21 +116,34 @@
   function weekStartK(k) { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return F.isoLocal(d).slice(0, 10); }
   function weeklyPts(key, n) { const ws = weekStartK(today()); return [...Array(n)].map((_, i) => { const a = addDays(ws, -7 * (n - 1 - i)); return [tsNum(a), series(key, a).filter((p) => p[0] <= tsNum(addDays(a, 6))).reduce((s, p) => s + p[1], 0)]; }); }
 
-  /* ============ Startseite: Ringe, Heute zu tun, Kacheln ============ */
+  /* ============ Startseite: Auswahl, was angezeigt wird ============ */
+  // Gespeichert wird nur, was ausgeblendet ist (Speicher „home“). Neues ist dadurch von allein sichtbar.
+  // Verletzungen, ein laufendes Training und Hinweise bleiben immer stehen.
+  const HOME = [
+    ["Kacheln", [["form", "Tagesform"], ["push", "Kraft"], ["move", "Minuten"], ["check", "Check-in"], ["run", "Laufen (Woche)"], ["weight", "Gewicht"], ["rhr", "Ruhepuls"], ["hrv", "HRV"], ["bp", "Blutdruck"], ["sleep", "Schlaf"], ["steps", "Schritte"]]],
+    ["Bereiche", [["quick", "Liegestütze eintragen"], ["rings", "Wochenringe"], ["todo", "Heute zu tun"], ["ansporn", "Ansporn"], ["moved", "Weggedrückt"], ["level", "Level und Challenges"], ["events", "Wettbewerbe"], ["plan", "Laufplan"], ["fast", "Fasten"], ["meal", "Nächste Mahlzeit"], ["posture", "Haltung"], ["quote", "Tagesspruch"]]],
+  ];
+  const homeKeys = HOME.flatMap(([, L]) => L.map((x) => x[0]));
+  const homeHide = (kv = F.kvNow?.()) => (Array.isArray(kv?.home?.hide) ? kv.home.hide.filter((k) => homeKeys.includes(k)) : []);
+  // Karten aus anderen Dateien blendet sport.css über dieses Merkmal aus; der letzte Stand liegt auf dem Gerät, damit beim Start nichts aufblitzt
+  const homeMark = (hide) => { document.documentElement.dataset.hide = hide.join(" "); try { localStorage.setItem("fitHome", hide.join(" ")); } catch (e) {} };
+  try { document.documentElement.dataset.hide = localStorage.getItem("fitHome") || ""; } catch (e) {}
+
+  /* ============ Startseite: Kacheln, Liegestütze, Heute zu tun ============ */
   F.hook("heute-hero", async (el) => {
     const g = await goalsDaily(); F.state._daily = g; F.state._supps = (await F.kv()).supps || F.DEF_SUPPS || null;
+    const hide = homeHide(await F.kv()), show = (k) => !hide.includes(k); homeMark(hide);
     const t = today(), d = dayData(t), p = ringPct(d, g);
     const ws = weekStartK(t), week = [...Array(7)].map((_, i) => addDays(ws, i));
     let perfect = 0; for (let k = closedAll(d, g) ? t : addDays(t, -1); closedAll(dayData(k), g); k = addDays(k, -1)) perfect++;
     const restPush = Math.max(0, g.pushups - d.push), restMin = Math.max(0, g.activeMin - d.activeMin);
     const wkKm = week.filter((k) => k <= t).reduce((s, k) => s + dayData(k).runKm, 0);
-    const sets = restPush ? Math.max(2, Math.ceil(restPush / 25)) : 0, per = sets ? Math.ceil(restPush / sets) : 0;
     const routines = F.dailyRoutines ? await F.dailyRoutines().catch(() => []) : [];
     // Angehakte Check-ins stehen in der Liste; „Mobilität“ nur, wenn dort nicht schon eine Routine steht
     const checkTodo = (keys) => CHECKS.filter((c) => keys.includes(c[0]) && c[0] in d.marks && !(c[0] === "mobility" && routines.length))
       .map(([c, n, , , open, href]) => [d.marks[c], c === "weight" ? "Gewicht eintragen" : n, d.marks[c] ? "erledigt" : open, href]);
     const todo = [
-      F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)} – z. B. ${sets} Sätze à ${per}`, "#q/push", "push"],
+      F.injuryBlock?.("pushups") ? [true, "Liegestütze pausiert", `${F.injuryBlock("pushups").label} – erst mal auskurieren`, "#verletzung", "inj"] : [d.push >= g.pushups, `${fmt(g.pushups)} Liegestütze`, d.push >= g.pushups ? `geschafft: ${fmt(d.push)} 💪` : `noch ${fmt(restPush)}`, "#q/push", "push"],
       ...routines,
       ...checkTodo(["weight", "morning", "bp", "sleep"]),
       ...((F.state._supps?.groups || []).filter((x) => x.items?.length).map((x) => { const on = E().some((e) => e.type === "supp" && e.meta?.group === x.id && dayKey(e.ts) === t);
@@ -144,29 +157,40 @@
     const st = F.streak ? F.streak() : { current: 0 };
     // offene Aufgaben zuerst, erledigte eingeklappt
     todo.sort((a, b) => (a[0] === b[0] ? 0 : a[0] ? 1 : -1));
-    const openN = todo.filter((x) => !x[0]).length, showDone = !!F.state.showDone;
-    const tiles = ["push", "run", "weight", "rhr", "hrv", "bp", "sleep", "steps"];
+    const inj = F.injuryBlock?.("pushups"), openN = todo.filter((x) => !x[0]).length, showDone = !!F.state.showDone;
+    // Liegestütze haben eine eigene Zeile mit Schnell-Knöpfen. Ist die ausgeblendet, stehen sie in der Liste.
+    const list = todo.filter((x) => !show("quick") || (x[4] !== "push" && x[4] !== "inj")), open = list.filter((x) => !x[0]), closed = list.filter((x) => x[0]), MAX = 6;
+    const shown = [...(F.state.showAllTodo ? open : open.slice(0, MAX)), ...(showDone ? closed : [])];
+    const kbar = (q) => `<i class="kbar"><i style="width:${Math.max(0, Math.min(1, q)) * 100}%"></i></i>`;
+    const ziel = [["push", "Kraft", inj ? "Pause" : fmt(d.push), inj ? "" : fmt(g.pushups), p[0], "#d/push"], ["move", "Minuten", fmt(d.activeMin), fmt(g.activeMin), p[1], "#d/move"],
+      ...(d.checkMax ? [["check", "Check-in", d.checks, d.checkMax, p[2], "#einstellungen/c-checkin"]] : [])].filter((x) => show(x[0]));
+    const tiles = ["run", "weight", "rhr", "hrv", "bp", "sleep", "steps"].filter(show), short = { run: "Lauf/Woche" };
+    const units = (show("form") ? 2 : 0) + ziel.length + tiles.length; // Tagesform ist zwei Kacheln breit; die letzte füllt die Reihe auf
+    const hello = $(".hello p"); hello?.querySelector("b")?.remove(); if (hello && st.current) hello.insertAdjacentHTML("beforeend", `<b> · ${st.current} Tag${st.current === 1 ? "" : "e"} Serie</b>`);
     el.innerHTML = `
-      <section class="card hero ringcard" data-go="#d/push">
-        ${st.current ? `<span class="hero-streak">${st.current} Tag${st.current === 1 ? "" : "e"} Serie</span>` : ""}
-        <a class="gauge" href="#verlauf" data-view="tagesform" aria-label="Tagesform ${ready ? ready.score + " von 100, " + esc(ready.b) : "noch nicht berechnet"}">
-          <svg viewBox="0 0 280 212" aria-hidden="true"><path class="g-t" pathLength="100" d="M 27.4 195 A 130 130 0 1 1 252.6 195"/>${ready ? `<path class="g-v" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, ready.score))} 200" d="M 27.4 195 A 130 130 0 1 1 252.6 195"/>` : ""}</svg>
-          <span class="g-in"><span class="g-l">Tagesform</span><b>${ready ? ready.score : "–"}</b><span class="g-s">${ready ? esc(ready.b) : "Morgenmessung fehlt"}</span></span></a>
-        <div class="hero-stats"${d.checkMax ? "" : ` style="grid-template-columns:repeat(2,minmax(0,1fr))"`}>${[["Kraft", F.injuryBlock?.("pushups") ? "Pause" : fmt(d.push), F.injuryBlock?.("pushups") ? "" : fmt(g.pushups), p[0], "push"], ["Minuten aktiv", fmt(d.activeMin), fmt(g.activeMin), p[1], "move"], ...(d.checkMax ? [["Check-in", d.checks, d.checkMax, p[2], "check"]] : [])].map(([l, v, of, q, k]) => `<div class="hs-${k}"><b>${v}${of !== "" ? `<small> / ${of}</small>` : ""}</b><span>${l}</span><i><i style="width:${Math.max(0, Math.min(1, q)) * 100}%"></i></i></div>`).join("")}</div>
-        ${restPush && !F.injuryBlock?.("pushups") ? `<button class="btn cta" data-count><span>${fmt(restPush)} Liegestütze offen</span><span>Start</span></button>` : F.injuryBlock?.("pushups") ? "" : `<button class="btn cta done" data-count><span>Tagesziel geschafft</span><span>Weiterer Satz</span></button>`}
-        <div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? p.map(() => 0) : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}">${rings(pp, 34, 4, 1.5)}<i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i></span>`; }).join("")}</div>
-        ${perfect ? `<p class="small" style="margin:0">${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge, alle Ringe geschlossen.</p>` : ""}
-      </section>
-      <section class="card">
+      ${units ? `<section class="kgrid" style="--rest:${1 + ((4 - (units % 4)) % 4)}">
+        ${show("form") ? `<a class="ktile kform" href="#verlauf" data-view="tagesform" aria-label="Tagesform ${ready ? ready.score + " von 100, " + esc(ready.b) : "noch nicht berechnet"}">
+          <b>${ready ? ready.score : "–"}</b><span class="l">Tagesform</span><span class="s">${ready ? esc(ready.b) : "Messung fehlt"}</span>${kbar(ready ? ready.score / 100 : 0)}</a>` : ""}
+        ${ziel.map(([k, l, v, of, q, h]) => `<a class="ktile hs-${k}" href="${h}"><span class="l">${l}</span><b>${v}${of !== "" ? `<small> / ${of}</small>` : ""}</b>${kbar(q)}</a>`).join("")}
+        ${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="ktile" href="#d/${k}" aria-label="${K.title}: ${s.v} ${s.u || ""}, ${s.sub}"><span class="l">${short[k] || K.title}</span><b${s.v.length > 6 ? ` class="lang"` : ""}>${s.v}${s.u && s.v !== "–" ? `<small> ${s.u}</small>` : ""}</b>${spark(s.pts, K.color)}</a>`; }).join("")}
+      </section>` : ""}
+      ${show("quick") || show("rings") ? `<section class="card kact">
+        ${!show("quick") ? "" : inj ? `<a class="kpush" href="#verletzung"><span><b>Liegestütze pausiert</b><br>${esc(inj.label)}</span><span class="chev">›</span></a>`
+          : `<div class="kpush"><span>${restPush ? `Noch <b>${fmt(restPush)}</b> Liegestütze` : "Tagesziel geschafft 💪"}</span>${[10, 20, 25].map((v) => `<button class="chip" data-push="${v}" aria-label="${v} Liegestütze eintragen">+${v}</button>`).join("")}<button class="btn" data-count aria-label="Liegestütze zählen">Start</button></div>`}
+        ${show("rings") ? `<div class="week-rings">${week.map((k, i) => { const dd = dayData(k), pp = k > t ? p.map(() => 0) : ringPct(dd, g); return `<span class="${k === t ? "today" : ""}"><i>${["M", "D", "M", "D", "F", "S", "S"][i]}</i>${rings(pp, 28, 3.6, 1.2)}</span>`; }).join("")}</div>` : ""}
+        ${perfect && show("rings") ? `<p class="small" style="margin:0">${perfect} perfekte${perfect > 1 ? "" : "r"} Tag${perfect > 1 ? "e" : ""} in Folge, alle Ringe geschlossen.</p>` : ""}
+      </section>` : ""}
+      ${show("todo") ? `<section class="card ktodo">
         <div class="card-head"><h2>${openN ? "Heute zu tun" : "Alles erledigt 🎉"}</h2><span class="small muted">${done} von ${todo.length}</span></div>
-        <div class="todo">${todo.filter((x) => !x[0] || showDone).filter((x, i) => x[0] || F.state.showAllTodo || i < 4).map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:") ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${esc(ti)}</b><br><span class="s">${esc(sub)}</span></span><span class="chev"></span></button>` : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><span><b>${ti}</b><br><span class="s">${sub}</span></span><span class="chev">›</span></a>
-          ${kind === "push" && !ok ? `<div class="chips">${[10, 20, 25, per].filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => a - b).map((v) => `<button class="chip" data-push="${v}">+${v}</button>`).join("")}<a class="chip ghost" href="#q/train">Mit Sensor zählen</a></div>` : ""}`).join("")}<div class="todo-foot">${openN > 4 && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${openN - 4} weitere offen</button>` : ""}${done ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${done} erledigt`}</button>` : ""}</div></div>
-      </section>
-      <div data-an hidden></div>
-      ${movedCard()}
-      <section class="tiles">${tiles.map((k) => { const K = KPI[k], s = summary(k); return `<a class="tile" href="#d/${k}" style="--c:${K.color}">
-          <span class="l">${K.title}</span><span class="v">${s.v}${s.u ? `<small>${s.u}</small>` : ""}</span><span class="s">${s.sub}</span>${s.d ? `<span class="dd">${s.d}</span>` : ""}${spark(s.pts, K.color)}</a>`; }).join("")}</section>`;
-    F.anspornCard?.($("[data-an]", el)).catch((e) => console.error(e));
+        <div class="todo">${shown.map(([ok, ti, sub, href, kind]) => (kind || "").startsWith("supp:")
+          ? `<button class="todo-i tap ${ok ? "ok" : ""}" data-supp="${kind.slice(5)}"><span class="tick">${ok ? "✓" : ""}</span><b>${esc(ti)}</b><span class="s">${esc(sub)}</span></button>`
+          : `<a class="todo-i ${ok ? "ok" : ""}" href="${href}"><span class="tick">${ok ? "✓" : ""}</span><b>${ti}</b><span class="s">${sub}</span></a>`).join("")}</div>
+        <div class="todo-foot">${open.length > MAX && !F.state.showAllTodo ? `<button class="todo-more" data-showall>+${open.length - MAX} weitere offen</button>` : ""}${closed.length ? `<button class="todo-more" data-showdone>${showDone ? "Erledigte ausblenden" : `✓ ${closed.length} erledigt`}</button>` : ""}</div>
+      </section>` : ""}
+      ${show("ansporn") ? "<div data-an hidden></div>" : ""}
+      ${show("moved") ? movedCard() : ""}
+      ${hide.length === homeKeys.length ? `<a class="card" href="#einstellungen/c-home">Alles ausgeblendet. Hier wählst du aus, was du sehen willst.</a>` : ""}`;
+    if ($("[data-an]", el)) F.anspornCard?.($("[data-an]", el)).catch((e) => console.error(e));
     $$("[data-supp]", el).forEach((b) => b.onclick = async () => {
       if (b.disabled) return; b.disabled = true; b.classList.add("busy");
       const g = (F.state._supps?.groups || []).find((x) => x.id === b.dataset.supp);
@@ -178,18 +202,15 @@
     $("[data-showall]", el)?.addEventListener("click", () => { F.state.showAllTodo = true; F.render(); });
     $$("[data-view]", el).forEach((a) => a.addEventListener("click", (ev) => { ev.stopPropagation(); F.state.aview = a.dataset.view; }));
     $("[data-count]", el)?.addEventListener("click", () => F.startCount("pushups"));
-    const rc = $(".ringcard", el); rc.onclick = (ev) => { if (!ev.target.closest("a,button")) location.hash = rc.dataset.go; };
   });
 
   // Karte „Bewegtes Gewicht“: heute und insgesamt mit Vergleich, dazu die nächste Marke
   function movedCard() {
     const t = today(); let all = 0, day = 0; E().forEach((e) => { const m = F.moved(e); if (m) { all += m; if (dayKey(e.ts) === t) day += m; } });
     if (!all) return "";
-    const nx = F.nextVgl(all), ten = F.repKg("pushups") * 10, row = (l, v, s) => `<div><span class="l">${l}</span><b>${v}</b><span class="s">${s}</span></div>`;
-    return `<section class="card mvc"><h2>Weggedrückt</h2><div class="mvc-g">
-      ${row("Heute", day ? F.kgT(day) : "–", day ? F.vergleich(day, Math.floor(tsNum(t) / 864e5)) || "der Anfang ist gemacht" : ten ? `10 Liegestütze sind schon ${F.kgT(ten)}` : "noch kein Satz")}
-      ${row("Insgesamt", F.kgT(all), F.vergleich(all))}</div>
-      ${nx ? `<div class="mvc-n"><span class="bar"><i style="width:${Math.max(2, (all / nx.kg) * 100)}%"></i></span><span>Nächste Marke: ${nx.name}, noch ${F.kgT(nx.kg - all)}</span></div>` : ""}</section>`;
+    const nx = F.nextVgl(all);
+    return `<section class="card mvc"><h2>Weggedrückt</h2><span>heute <b>${day ? F.kgT(day) : "–"}</b></span><span>gesamt <b>${F.kgT(all)}</b></span>
+      <p>${[F.vergleich(all), nx ? `nächste Marke: ${nx.name}, noch ${F.kgT(nx.kg - all)}` : ""].filter(Boolean).join(" · ")}</p></section>`;
   }
 
   /* ============ Detailseiten #d/<kpi> ============ */
@@ -337,6 +358,18 @@
     $("#ciForm", el).onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(ev.target); save({ items: CHECKS.map((c) => c[0]).filter((k) => d.has(k)) }); };
     $("#ciDef", el).onclick = () => save({});
   }
+
+  F.hook("startseite", async (el) => {
+    const hide = homeHide(await F.kv());
+    el.innerHTML = `<details class="card" id="c-home"><summary><span class="sum-l"><span class="ico">${F.ic("sliders")}</span><span><h3>Startseite anpassen</h3><span class="small muted">${hide.length ? `${homeKeys.length - hide.length} von ${homeKeys.length} sichtbar` : "alles sichtbar"}</span></span></span></summary>
+      <form id="homeForm"><p class="small muted" style="margin:0">Angehakt heißt: steht auf „Heute“. Ausblenden löscht nichts, und Serien, XP und Erinnerungen laufen weiter.</p>
+        ${HOME.map(([h, L]) => `<h3>${h}</h3><div class="homegrid">${L.map(([k, n]) => `<label class="check"><input type="checkbox" name="${k}" ${hide.includes(k) ? "" : "checked"}><span>${n}</span></label>`).join("")}</div>`).join("")}
+        <p class="small muted">Manche Bereiche erscheinen erst, wenn du sie nutzt, zum Beispiel Fasten oder Laufplan. Verletzungen und ein laufendes Training siehst du immer.</p>
+        <div class="row"><button class="btn">Speichern</button><button class="btn ghost" type="button" id="homeDef">Alles zeigen</button></div></form></details>`;
+    const save = async (h) => { try { await F.kvSet("home", { hide: h }); } catch (e) { return toast("Konnte nicht speichern: " + e.message, "err"); } homeMark(h); toast("✓ Startseite gespeichert"); F.render(); };
+    $("#homeForm", el).onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(ev.target); save(homeKeys.filter((k) => !d.has(k))); };
+    $("#homeDef", el).onclick = () => save([]);
+  });
 
   /* ============ Ziehen zum Aktualisieren ============ */
   let y0 = null, pulling = false;

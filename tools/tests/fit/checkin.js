@@ -16,7 +16,7 @@ const U = process.env.FIT_URL || "http://127.0.0.1:8098/fit/", D = process.env.F
   const heute = async (p) => {
     await p.evaluate(() => { FIT.state.showAllTodo = true; FIT.state.showDone = true; if (location.hash === "#heute") FIT.render(); else location.hash = "#heute"; });
     await p.waitForTimeout(900); await p.waitForSelector(".todo");
-    return p.evaluate(() => ({ ring: document.querySelector(".hs-check b")?.textContent ?? null, bars: document.querySelectorAll(".hero-stats > div").length,
+    return p.evaluate(() => ({ ring: document.querySelector(".hs-check b")?.textContent ?? null, bars: document.querySelectorAll(".kgrid [class*=\"hs-\"]").length,
       circles: document.querySelector(".week-rings .today svg").querySelectorAll("circle:not(.ring-arc)").length, api: FIT.checksToday(),
       todo: [...document.querySelectorAll(".todo-i b")].map((x) => x.textContent), ok: [...document.querySelectorAll(".todo-i.ok b")].map((x) => x.textContent) }));
   };

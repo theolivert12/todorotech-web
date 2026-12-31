@@ -47,7 +47,7 @@
     const steps = Math.max(0, ...L.filter((e) => e.type === "steps").map((e) => e.v1 || 0));
     const groups = (F.state._supps?.groups || []).filter((g) => g.items?.length);
     const supps = groups.length ? groups.every((g) => L.some((e) => e.type === "supp" && e.meta?.group === g.id)) : null;
-    const runKm = L.filter(isRun).reduce((s, e) => s + (e.v1 || 0), 0);
+    const runKm = F.footKm(L).total; // Trainingsläufe + Alltag
     // Supplements ohne eingerichtete Gruppen zählen nicht mit
     const marks = Object.fromEntries(checkOn().map((c) => [c, c === "supps" ? supps : CHECKS.find((x) => x[0] === c)[3](L)]).filter((x) => x[1] !== null));
     const checks = Object.values(marks).filter(Boolean).length, checkMax = Object.keys(marks).length;
@@ -84,7 +84,7 @@
   const KPI = {
     push: { title: "Liegestütze", unit: "Wdh.", color: COL.push, dec: 0, agg: "sum", add: "push",
       list: () => E().filter((e) => e.type === "pushups" || (e.type === "strength" && exKey(e) === "pushups")), val: (e) => (e.v1 || 0) * (e.type === "strength" ? e.v3 || 1 : 1) },
-    run: { title: "Laufen", unit: "km", color: COL.run, dec: 1, agg: "sum", add: "run", weekly: true, list: () => E().filter(isRun), val: (e) => e.v1 },
+    run: { title: "Laufen", unit: "km", color: COL.run, dec: 1, agg: "sum", add: "run", weekly: true, days: (from) => F.footDays(from).map((x) => [tsNum(x.k), x.total]), list: () => E().filter(isRun), val: (e) => e.v1 },
     weight: { title: "Gewicht", unit: "kg", color: COL.weight, dec: 1, agg: "avg", add: "weight", better: -1, trend: true, list: () => byType("weight"), val: (e) => e.v1 },
     rhr: { title: "Ruhepuls", unit: "bpm", color: COL.rhr, dec: 0, agg: "avg", add: "hr", better: -1, list: () => E().filter((e) => isRestHr(e) && e.v1 != null), val: (e) => e.v1 },
     hrv: { title: "HRV", unit: "ms", color: COL.hrv, dec: 0, agg: "avg", add: "hr", list: () => E().filter((e) => e.meta?.rmssd != null), val: (e) => e.meta.rmssd },
@@ -96,6 +96,7 @@
   function series(key, from) {
     const K = KPI[key];
     if (K.derived) { const out = []; for (let d = from; d <= today(); d = addDays(d, 1)) { const v = dayData(d).activeMin; if (v) out.push([tsNum(d), v]); } return out; }
+    if (K.days) return K.days(from);
     return dailyAgg(K.list().filter((e) => inRange(e, from)), K.agg, K.val).sort((a, b) => a[0] - b[0]);
   }
   function summary(key) {
@@ -248,6 +249,9 @@
     }
     if (key === "run") {
       const runs = K.list().filter((e) => inRange(e, from)), km = runs.reduce((s, e) => s + (e.v1 || 0), 0), min = runs.reduce((s, e) => s + (e.v2 || 0), 0);
+      const foot = F.footDays(from), daily = foot.reduce((s, x) => s + x.daily, 0);
+      stat.push(["Training", `${fmt(km, 1)} km`], ["Alltag", `${fmt(daily, 1)} km`]);
+      ins.push(`Alltag: deine übrigen Kilometer zu Fuß vom Handy (Google Fit).${foot.some((x) => x.est) ? ` Teilweise aus den Schritten geschätzt, mit ${fmt(F.stride() * 100)} cm pro Schritt.` : ""} Trainingsläufe, die Google Fit mitgezählt hat, sind abgezogen. Tempo, Puls und Rekorde gelten nur fürs Training.`);
       stat.push(["Läufe", String(runs.length)], ["Ø Tempo", `${fmtPace(km ? min / km : null)} /km`], ["Längster", `${fmt(Math.max(0, ...runs.map((e) => e.v1 || 0)), 1)} km`], ["Zeit", `${Math.floor(min / 60)} h ${pad(Math.round(min % 60))}`]);
       const hrRuns = runs.filter((e) => e.v3); if (hrRuns.length) stat.push(["Ø Puls", `${fmt(avg(hrRuns.map((e) => e.v3)))} bpm`]);
       const elev = runs.reduce((s, e) => s + (e.meta?.elev || 0), 0); if (elev) stat.push(["Höhenmeter", fmt(elev)]);

@@ -22,6 +22,12 @@ const U = process.env.FIT_URL || "http://127.0.0.1:8098/fit/", D = process.env.F
     assert.deepEqual(m, { over: 0, cut: [], low: [], raus: 0 }, `Breite ${w}: ${JSON.stringify(m)}`); };
   assert.equal(await p.locator(".ktile").count(), 11); await mass(360); await mass(412); await shot("leer");
 
+  // Keine Kopfzeile auf „Heute“; der Streifen hinter der Statusleiste bleibt beim Scrollen stehen. Logo nur in den Einstellungen.
+  assert.equal(await p.locator(".top .ttl, .top .wm").count(), 0); assert.ok(await p.evaluate(() => document.querySelector(".hello, .rb-teaser").getBoundingClientRect().top) < 20);
+  assert.deepEqual(await p.evaluate(() => { document.documentElement.style.setProperty("--safe-t", "40px"); scrollTo(0, 300); const r = document.querySelector(".top").getBoundingClientRect(); document.documentElement.style.removeProperty("--safe-t"); scrollTo(0, 0); return [r.top, r.height]; }), [0, 40]);
+  for (const [h, t] of [["#verlauf", "Verlauf"], ["#ziele", "Ziele"], ["#einstellungen", "Einstellungen"]]) { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(600); assert.ok((await p.textContent(".top .ttl")).length > 2, t); assert.equal(await p.locator("#app .wm").count(), h === "#einstellungen" ? 1 : 0, t); }
+  await p.locator(".about").scrollIntoViewIfNeeded(); await shot("logo"); await home();
+
   // Schnell-Knöpfe, Zähler
   await p.click('[data-push="20"]'); await p.waitForTimeout(900); assert.match(await kraft(), /^20 \//);
   await p.click("[data-count]"); await p.waitForSelector(".counter"); await p.goBack(); await p.waitForTimeout(500); await home();

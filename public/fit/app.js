@@ -380,17 +380,17 @@
         <p class="hint"><b>Automatik:</b> Ansage jeder Wiederholung, Satz endet nach 9 s ohne Bewegung von selbst, danach läuft der Pausentimer und der nächste Satz startet automatisch.</p>`)}
       <div data-hook="erf-kraft"></div>
       ${card("push", "push", "Liegestütze nachtragen", "von Hand", `
-        <form data-type="pushups"><div class="row"><label>Wiederholungen<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Satz speichern</button></form>`)}
+        <form data-type="pushups"><div class="row"><label>Wiederholungen<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn">Satz speichern</button></form>`)}
       ${card("strength", "dumbbell", "Kraftsatz nachtragen", "von Hand", `
         <form data-type="strength"><label>Übung<input name="note" list="exList" required placeholder="z. B. Bankdrücken"></label>
         <datalist id="exList">${["Bankdrücken", "Kreuzheben", "Schulterdrücken", "Rudern", "Bizepscurls", "Beinpresse", ...Object.values(EX).filter((x) => !x.hold && !x.test).map((x) => x.name)].map((x) => `<option value="${x}">`).join("")}</datalist>
         <div class="row"><label>Sätze<input name="v3" type="number" inputmode="numeric" min="1" value="3"></label><label>Wdh.<input name="v1" type="number" inputmode="numeric" min="1" required></label><label>Gewicht (kg)<input name="v2" type="number" inputmode="decimal" step="0.5" min="0"></label></div>
-        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
+        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn">Speichern</button></form>`)}
       ${card("activity", "run", "Lauf / Aktivität", "von Hand, Strava kommt automatisch", `
         <form data-type="activity"><label>Sportart<select name="sport"><option value="Run">Laufen</option><option value="Walk">Gehen</option><option value="Hike">Wandern</option><option value="Ride">Radfahren</option><option value="Swim">Schwimmen</option><option value="Workout">Sonstiges Training</option></select></label>
         <div class="row"><label>Distanz (km)<input name="v1" type="number" inputmode="decimal" step="0.01" min="0"></label><label>Dauer (Min.)<input name="v2" type="number" inputmode="decimal" min="1" required></label><label>Ø Puls<input name="v3" type="number" inputmode="numeric" min="40" max="230"></label></div>
         <label>Bezeichnung<input name="note" placeholder="z. B. Langer Lauf"></label>
-        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
+        <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn">Speichern</button></form>`)}
       </div></section>
       <section class="sgrp"><div class="sgrp-h"><h2>Messwerte</h2></div><div class="sgrp-b">
       ${card("bp", "bp", "Blutdruck", "Messgerät, von Hand, 7-Tage-Protokoll", `
@@ -407,9 +407,9 @@
         <label>Art<select name="context"><option value="ruhe">Ruhepuls</option><option value="training">Training</option><option value="sonstig">Sonstiges</option></select></label></div>
         <label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label><button class="btn ghost">Speichern</button></form>`)}
       ${card("weight", "scale", "Gewicht", "Körpergewicht in kg", `
-        <form data-type="weight"><div class="row"><label>Gewicht (kg)<input name="v1" type="number" inputmode="decimal" step="0.1" min="30" max="250" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn ghost">Speichern</button></form>`)}
+        <form data-type="weight"><div class="row"><label>Gewicht (kg)<input name="v1" type="number" inputmode="decimal" step="0.1" min="30" max="250" required></label><label>Zeitpunkt<input name="ts" type="datetime-local" value="${nowL}"></label></div><button class="btn">Speichern</button></form>`)}
       ${card("steps", "steps", "Schritte", "Tageswert von Hand", `
-        <form data-type="steps"><div class="row"><label>Schritte<input name="v1" type="number" inputmode="numeric" min="0" required></label><label>Tag<input name="day" type="date" value="${today()}"></label></div><button class="btn ghost">Speichern</button></form>`)}
+        <form data-type="steps"><div class="row"><label>Schritte<input name="v1" type="number" inputmode="numeric" min="0" required></label><label>Tag<input name="day" type="date" value="${today()}"></label></div><button class="btn">Speichern</button></form>`)}
       </div></section>
       <div data-hook="erfassen"></div>
     `, "Eintragen");
@@ -876,7 +876,7 @@
           <div class="seg" id="perSeg">${periods.map((p, i) => `<button type="button" data-p="${i}">${p[0]}</button>`).join("")}<button type="button" data-p="today">Ab heute bis Jahresende ${y}</button></div>
           <div class="row"><label>Start<input name="start" type="date" required></label><label>Ende<input name="end" type="date" required></label></div>
           <p class="hint" id="mHint"></p>
-          <div class="btns sheet-btns"><button type="button" class="btn ghost" id="gCancel2">Abbrechen</button><button type="submit" class="btn" id="gSave">Ziel speichern</button></div>
+          <div class="btns"><button type="submit" class="btn" id="gSave">Ziel speichern</button><button type="button" class="btn ghost" id="gCancel2">Abbrechen</button></div>
         </form></dialog>
       ${past.length ? `<section class="card"><h2>Abgeschlossen</h2><div class="list">${past.map((g) => { const p = goalProgress(g); return `<div class="li"><span><span class="t">${esc(g.title)}</span><br><span class="s">${dateDE(g.start)} – ${dateDE(g.end)} · ${Math.round(p.pct * 100)} %</span></span><span class="pill ${p.status[1]}">${p.status[0]}</span></div>`; }).join("")}</div></section>` : ""}
     `, "Ziele");
@@ -1026,7 +1026,7 @@
         <p class="small muted" style="margin:4px 0 10px">So sehen dich die anderen in Wettbewerben. Du meldest dich danach mit dem neuen Namen an (Groß-/Kleinschreibung egal).</p>
         <button class="btn">Speichern</button></form></details>
       <details class="card" id="c-pw">${sum("lock", "Passwort", "ändern")}
-        <form id="pwForm"><input type="text" name="username" value="${esc(state.me || "")}" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn ghost">Ändern</button></form></details>
+        <form id="pwForm"><input type="text" name="username" value="${esc(state.me || "")}" autocomplete="username" hidden><label>Altes Passwort<input name="old" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mind. 12 Zeichen)<input name="new" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn">Ändern</button></form></details>
       <div data-hook="konto"></div>
       <button class="navrow asbtn" id="logout"><span class="ico">${ic("logout")}</span><span><b>Abmelden</b></span></button>`)}
       ${group("Training", "", `<div data-hook="training"></div>`)}
@@ -1059,7 +1059,7 @@
           <li>Als <b>Authorization Callback Domain</b> eintragen: <b>${esc(st.callback_domain || "todorotech.de")}</b></li>
           <li>Client-ID und Client-Secret hier eintragen, dann verbinden.</li></ol>
         <p class="hint">Hinweis: Für neue Strava-API-Anwendungen verlangt Strava seit Juni 2026 ein Strava-Abo.</p>
-        <form id="sForm"><div class="row"><label>Client-ID<input name="client_id" inputmode="numeric" required></label><label>Client-Secret<input name="client_secret" type="password" required autocomplete="off"></label></div><button class="btn ghost">Speichern</button></form>
+        <form id="sForm"><div class="row"><label>Client-ID<input name="client_id" inputmode="numeric" required></label><label>Client-Secret<input name="client_secret" type="password" required autocomplete="off"></label></div><button class="btn${st.configured ? " ghost" : ""}">Speichern</button></form>
         ${st.configured ? `<a class="btn" href="api/?r=strava_connect">Mit Strava verbinden</a>` : ""}`}
       </details>
       <nav class="card navrows">${navRow("heart", "Blutdruckmessgerät", "Verbinden und Messung übernehmen", "#erfassen", "data-bp")}</nav>`)}

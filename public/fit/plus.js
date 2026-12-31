@@ -306,7 +306,7 @@
     root.innerHTML = `<section class="q">
       <div class="q-val"><button class="q-btn" data-d="-1" aria-label="weniger">−</button><input id="qv" inputmode="decimal" value="${fmt(v, C.dec).replace(/\./g, "")}"><button class="q-btn" data-d="1" aria-label="mehr">+</button></div>
       <div class="q-unit">${C.unit}</div>
-      ${C.chips ? `<div class="chips center">${C.chips.map((c) => `<button class="chip" data-v="${c}">${c}</button>`).join("")}</div>` : ""}
+      ${C.chips ? `<div class="chips eq">${C.chips.map((c) => `<button class="chip" data-v="${c}">${c}</button>`).join("")}</div>` : ""}
       <button class="btn block big" id="qs">Speichern</button>
       <p class="small muted center">${key === "push" ? "Tipp: Mit dem Sensor-Trainer zählt das Handy automatisch – unter Erfassen." : key === "weight" ? "Am aussagekräftigsten: morgens nach dem Aufstehen, vor dem Frühstück." : ""}</p></section>`;
     const inp = $("#qv", root), read = () => Number(String(inp.value).replace(",", ".")) || 0, write = (x) => { v = Math.max(0, Math.round(x / C.step) * C.step); inp.value = fmt(v, C.dec).replace(/\./g, ""); };

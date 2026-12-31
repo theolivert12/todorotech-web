@@ -64,11 +64,11 @@
             <input data-g="${gi}" data-i="${ii}" data-f="stock" type="number" inputmode="numeric" value="${esc(it.stock ?? "")}" placeholder="Vorrat" aria-label="Vorrat (Stück/Portionen)">
             <button class="x" data-del="${gi}:${ii}" aria-label="Entfernen">✕</button>
             ${s ? `<span class="s ${s.days <= 10 ? "warnc" : "muted"}">reicht noch ca. ${Math.max(0, s.days)} Tage</span>` : ""}</div>`; }).join("")}
-          <div class="btns"><button class="btn ghost small" data-add="${gi}">+ Präparat</button>${cfg.groups.length > 1 ? `<button class="btn ghost small" data-delg="${gi}">Gruppe löschen</button>` : ""}</div>
+          <div class="btns"><button class="btn ghost small" data-add="${gi}">+ Präparat</button>${cfg.groups.length > 1 ? `<button class="btn ghost danger small" data-delg="${gi}">Gruppe löschen</button>` : ""}</div>
           <div class="cal">${days.map((d) => `<i class="${suppEntry(g.id, d) ? "on" : ""} ${d === t ? "today" : ""}" title="${dateDE(d)}"></i>`).join("")}</div>
           <p class="small muted" style="margin:0">Letzte 28 Tage · Serie: ${suppStreak(g.id)} Tage · Treue: ${Math.round(days.filter((d) => suppEntry(g.id, d)).length / 28 * 100)} %</p>
         </div>`).join("")}
-        <div class="btns"><button class="btn ghost" id="addG">+ Gruppe</button><button class="btn" id="saveS">Speichern</button></div>
+        <div class="btns"><button class="btn" id="saveS">Speichern</button><button class="btn ghost" id="addG">+ Gruppe</button></div>
         <p class="small muted">Vorrat: Anzahl Kapseln/Portionen, die du jetzt noch hast. Die App zählt jeden abgehakten Tag herunter und warnt 10 Tage vorher.</p>
       </section>
       <section class="card"><h2>Kombinieren – kurz & knapp</h2><ul class="ins small">
@@ -86,7 +86,7 @@
           <div class="row"><label>Einheit<input name="unit" list="unitList" placeholder="ng/ml"></label><label>Datum<input name="date" type="date" value="${t}"></label></div>
           <datalist id="labList">${["Vitamin D (25-OH-D)", "Ferritin", "Hämoglobin", "Magnesium (Serum)", "Zink", "Omega-3-Index", "HbA1c", "LDL-Cholesterin", "HDL-Cholesterin", "Triglyceride", "TSH", "Kreatinin", "Testosteron", "CRP", "Vitamin B12"].map((x) => `<option value="${x}">`).join("")}</datalist>
           <datalist id="unitList">${["ng/ml", "nmol/l", "µg/l", "g/dl", "mmol/l", "mg/dl", "%", "pg/ml", "mU/l"].map((x) => `<option value="${x}">`).join("")}</datalist>
-          <button class="btn ghost">Laborwert speichern</button></form>
+          <button class="btn">Laborwert speichern</button></form>
         <p class="small muted" style="margin:0">Referenzbereiche unterscheiden sich je nach Labor – die Einordnung gehört in ärztliche Hand.</p></section>`;
       const read = () => $$("[data-f]", root).forEach((i) => { const g = cfg.groups[i.dataset.g]; const tgt = i.dataset.i != null ? g.items[i.dataset.i] : g; const old = tgt[i.dataset.f]; tgt[i.dataset.f] = i.value;
         if (i.dataset.f === "stock" && String(old ?? "") !== i.value) tgt.stockDate = t; });
@@ -335,7 +335,7 @@
             <div class="btns"><button class="btn ghost small" data-adds="${xi}">+ Satz</button></div></section>`; }).join("")}
         <section class="btns"><button class="btn ghost" id="wAdd">+ Übung</button><button class="btn ghost" id="wRest">Pause: ${ws.rest || 90} s</button></section>
         <section class="btns"><button class="btn block big" id="wEnd">Training beenden</button></section>
-        <button class="btn ghost small" id="wCancel" style="justify-self:center">Training verwerfen</button>
+        <button class="btn ghost danger" id="wCancel">Training verwerfen</button>
         <p class="small muted center">RPE = gefühlte Anstrengung: 10 = nichts mehr möglich, 8 = noch 2 Wiederholungen im Tank.</p>`;
       const rd = () => $$("[data-f]", root).forEach((i) => { const s = ws.ex[i.dataset.x].sets[i.dataset.s]; if (s.done) return; s[i.dataset.f] = Number(String(i.value).replace(",", ".")) || 0; });
       $$("[data-f]", root).forEach((i) => i.onchange = () => { rd(); save(); });
@@ -398,7 +398,7 @@
   F.ROUTES.atem = { tab: "heute", title: () => "Atemübung", render: async (root) => {
     root.innerHTML = `<section class="breath"><div class="bcirc" id="bc"><span id="bt">Bereit?</span></div>
       <p class="center" id="bp">Ruhig sitzen oder liegen. 4 Sekunden ein, 6 Sekunden aus – 2 Minuten. Das beruhigt das Nervensystem und hebt meist die HRV.</p>
-      <div class="seg center" id="bd"><button data-d="60">1 Min.</button><button data-d="120" class="on">2 Min.</button><button data-d="300">5 Min.</button></div>
+      <div class="seg eq" id="bd"><button data-d="60">1 Min.</button><button data-d="120" class="on">2 Min.</button><button data-d="300">5 Min.</button></div>
       <button class="btn block big" id="bs">Start</button></section>`;
     let dur = 120; $$("#bd button", root).forEach((b) => b.onclick = () => { dur = Number(b.dataset.d); $$("#bd button", root).forEach((x) => x.classList.toggle("on", x === b)); });
     $("#bs", root).onclick = async () => {
@@ -596,7 +596,7 @@
           <p class="small muted" style="margin:0">Läufe kommen automatisch von Strava. Tage: Di Qualität · Do locker${Number(r.days) >= 4 ? " · Sa locker" : ""} · So lang.</p></section>
         <section class="card"><h2>Alle Wochen</h2><div class="list">${p.weeks.map((w, i) => `<div class="li"><span><span class="t">Woche ${i + 1} · ${dateDE(w.start)}</span><br><span class="s">${w.sessions.map((s) => s.t.replace(/ ·.*/, "")).join(" · ")}</span></span><span class="mono">${w.km} km ${w.taper ? "🏁" : w.deload ? "↓" : ""}</span></div>`).join("")}</div>
           <p class="small muted" style="margin:0">↓ = Entlastungswoche · 🏁 = Tapering. Bei Schmerzen oder schlechter Tagesform lieber einen Lauf streichen.</p></section>
-        ${form(r)}<button class="btn ghost small" id="rDel" style="justify-self:center">Ziel entfernen</button>`;
+        ${form(r)}<button class="btn ghost danger" id="rDel">Ziel entfernen</button>`;
       $("#rDel", root).onclick = async () => { if (!confirm("Laufziel entfernen?")) return; await kvSet("race", null); toast("Laufziel entfernt"); F.render(); };
     }
     $("#rf", root).onsubmit = async (ev) => {

@@ -30,8 +30,8 @@ h1 { font-size: 1.95rem; } h2 { font-size: 1.45rem; } h3 { font-size: 1.2rem; }
 .card, [data-theme="light"] .card { box-shadow: none; } [data-theme="dark"] .card, [data-theme="dark"] .tile, [data-theme="dark"] .stat, [data-theme="dark"] .stats div { border-color: transparent; }
 .tabs { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; } .tabs a { font-size: .78rem; } .tabs a.on { font-weight: 600; }
 .btn { border-radius: 12px; background: var(--accent2); color: var(--on); font-weight: 600; min-height: 50px; }
-.btn.ghost { background: transparent; color: var(--fg); border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent); }
-.btn.danger { background: transparent; color: var(--accent); }
+.btn.ghost { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); border: 0; }
+.btn.danger { color: var(--accent); }
 .fab, .tabs .add, .tabs .plus { border-radius: 14px; }
 .bar i { background: var(--accent2); } .bar { background: var(--track); }
 .chip { border-radius: 10px; } .seg button { min-height: 40px; border-radius: 10px; font-size: .88rem; }
@@ -206,3 +206,21 @@ main:has(> [data-hook="heute-hero"]) { grid-template-columns: minmax(0, 1fr); ga
 /* Ausgeblendete Bereiche (Einstellungen → Startseite anpassen) */
 [data-hide~="level"] [data-hook="heute-mid"] .lvl, [data-hide~="events"] [data-hook="heute-mid"] .ev-today, [data-hide~="plan"] [data-hook="heute-mid"] .runtoday, [data-hide~="fast"] [data-hook="heute-mid"] .fmini, [data-hide~="meal"] [data-hook="heute-mid"] .nnext[href="#ernaehrung"], [data-hide~="posture"] [data-hook="heute-mid"] .nnext[href^="#haltung"], [data-hide~="quote"] [data-hook="heute-quote"] { display: none !important; }
 .homegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; } .homegrid .check { min-height: 44px; }
+
+/* ---------- Knöpfe: überall gleich ----------
+   Hauptaktion in Farbe und zuerst, Nebenaktion als ruhige Fläche, Löschen in roter Schrift. In .btns stehen zwei Knöpfe gleich breit nebeneinander,
+   ein einzelner, der erste von dreien (vor zwei Nebenaktionen) oder einer mit langer Beschriftung bekommt die ganze Zeile. .small ist nur in Kopfzeilen und Listenzeilen klein. */
+.btn { box-sizing: border-box; font-size: 1rem; line-height: 1.2; text-align: center; } .btn .ic-svg { width: 20px; height: 20px; flex: none; }
+.btn.small { min-height: 44px; padding: 8px 14px; font-size: .9rem; }
+main .btns { gap: 8px; } main .btns > .btn, dialog.sheet .btns > .btn { flex: 1 1 calc(50% - 4px); max-width: 100%; padding-inline: 10px; white-space: nowrap; }
+main .btns > .btn.small { min-height: 50px; padding: 13px 10px; font-size: 1rem; } main form .btn.small, main details > .btn.small, main .hint > .btn.small { min-height: 50px; padding: 13px 14px; font-size: 1rem; }
+main .btns:has(> .btn:nth-child(3)):has(> .btn.ghost:nth-child(2)) > .btn:first-child, dialog.sheet .btns:has(> .btn:nth-child(3)):has(> .btn.ghost:nth-child(2)) > .btn:first-child { flex-basis: 100%; }
+main .card-head .btns { flex: none; } main .card-head .btns > .btn { flex: none; min-height: 44px; padding: 8px 14px; }
+main .hint > .btn { display: flex; width: 100%; }
+.navrow.danger, .navrow.danger .ico { color: var(--accent); }
+#evRenForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 12px; } #evRenForm[hidden] { display: none; }
+/* Auswahlreihen: gleich breite Felder statt Flattersatz */
+.seg.eq { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .seg.eq button { padding-inline: 2px; }
+.chips.eq { padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .chips.eq .chip { min-height: 44px; }
+.fdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .fdays .chip { padding-inline: 0; min-height: 44px; text-align: center; }
+#evNew .chips { padding: 0; } #evNew .chip { flex: 1 1 auto; min-height: 44px; }

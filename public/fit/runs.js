@@ -285,7 +285,7 @@
   }
   async function previewAndShare(c, name, text) {
     const d = document.createElement("dialog"); d.className = "sheet"; d.innerHTML = `<form method="dialog"><div class="sheet-head"><h2>Teilen</h2><button class="x" value="x" aria-label="Schließen">✕</button></div>
-      <img class="shareprev" src="${c.toDataURL("image/png")}" alt="Vorschau"><div class="btns sheet-btns"><button class="btn ghost" value="x">Abbrechen</button><button type="button" class="btn" id="doShare">📤 Teilen</button></div></form>`;
+      <img class="shareprev" src="${c.toDataURL("image/png")}" alt="Vorschau"><div class="btns"><button type="button" class="btn" id="doShare">${F.ic("share")}Teilen</button><button class="btn ghost" value="x">Abbrechen</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener("close", () => d.remove());
     $("#doShare", d).onclick = async () => { await shareCanvas(c, name, text); d.close(); };
   }

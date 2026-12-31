@@ -89,7 +89,7 @@
       <section class="card"><h2>Weitere Routinen</h2><div class="proutines">${rows((r) => !r.cat)}</div></section>
       <details class="card" ${due ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.ic("target")}</span><span><h3>Haltungs-Check</h3><span class="small muted">${last ? `zuletzt ${score(last)}/8 Punkte${prev ? ` (vorher ${score(prev)})` : ""}` : "1× pro Woche, 2 Minuten"}</span></span></span></summary>
         <p class="small muted" style="margin:4px 0 10px">Ehrlich einschätzen – der Vergleich über die Wochen zeigt deinen Fortschritt.</p>
-        ${TESTS.map(([n, d], i) => `<div class="ptest"><b>${esc(n)}</b><span class="small muted">${esc(d)}</span><div class="seg" data-t="${i}"><button data-v="0">Schwierig</button><button data-v="1">Teilweise</button><button data-v="2">Gut</button></div></div>`).join("")}
+        ${TESTS.map(([n, d], i) => `<div class="ptest"><b>${esc(n)}</b><span class="small muted">${esc(d)}</span><div class="seg eq" data-t="${i}"><button data-v="0">Schwierig</button><button data-v="1">Teilweise</button><button data-v="2">Gut</button></div></div>`).join("")}
         <div class="btns"><button class="btn block" id="pChk">Ergebnis speichern</button></div>
         ${c.checks.length > 1 ? `<div class="pchist">${c.checks.slice(-8).map((x) => `<div><i style="height:${(score(x) / 8) * 100}%"></i><span>${x.d.slice(8, 10)}.${x.d.slice(5, 7)}.</span></div>`).join("")}</div>` : ""}
       </details>

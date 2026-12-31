@@ -81,7 +81,7 @@
           ${pausesOf(i).length ? `<div class="chips" style="margin:6px 0 0">${pausesOf(i).map((k) => `<span class="chip on sm">Pause: ${PAUSES[k]}</span>`).join("")}</div>` : ""}
           <div class="injtoday"><span class="small">${todayLog ? `Heute eingetragen: ${todayLog.pain}/10 – ändern:` : "Wie ist es heute?"}</span>
             <div class="painscale">${[...Array(11)].map((_, n) => `<button data-pain="${n}" data-id="${i.id}" class="${todayLog?.pain === n ? "on" : ""}" style="--c:${painColor(n)}">${n}</button>`).join("")}</div></div>
-          <div class="btns"><button class="btn small" data-heal="${i.id}">✓ Wieder fit</button><button class="btn ghost small" data-del="${i.id}">Löschen</button></div>
+          <div class="btns"><button class="btn small" data-heal="${i.id}">✓ Wieder fit</button><button class="btn ghost danger small" data-del="${i.id}">Löschen</button></div>
         </section>`; }).join("")}
       <details class="card" ${act.length ? "" : "open"}><summary><span class="sum-l"><span class="ico">${F.ic("cross")}</span><span><h3>${act.length ? "Weitere Beschwerde eintragen" : "Verletzung oder Beschwerde eintragen"}</h3><span class="small muted">z. B. Schulterschmerzen, Knie, Rücken, Erkältung</span></span></span></summary>${form(null)}</details>
       ${past.length ? `<section class="card"><h2>Verlauf</h2><div class="list">${past.map((i) => `<div class="li"><span><span class="t">${esc(label(i))}</span><br><span class="s">${dateDE(i.start)} – ${dateDE(i.end)} · ${daysSince(i.start) - daysSince(i.end) + 1} Tage${i.note ? " · " + esc(i.note) : ""}</span></span><button class="x" data-del="${i.id}" aria-label="Löschen">✕</button></div>`).join("")}</div></section>` : ""}

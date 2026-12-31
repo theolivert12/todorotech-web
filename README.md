@@ -547,6 +547,11 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Gewicht, Schlaf, Supplements und Laufstrecken werden nur in der App gezeigt und stehen nie im geteilten Bild (`shareItems`).
 - Auf „Heute“ erscheint vom 15. Dezember bis 10. Januar ein wegtippbarer Hinweis.
 
+### 12.ς Knöpfe
+- **Eine Regel für alle** (Ende von `sport.css`): Hauptaktion `.btn` in Farbe und immer zuerst, Nebenaktion `.btn.ghost` als ruhige Fläche, Löschen `.btn.ghost.danger`. Nebeneinander immer in `.btns`, die Breiten ergeben sich von selbst. `.small` nur in Kopfzeilen und Listenzeilen.
+- Seltene Aktionen (Umbenennen, Aussteigen, Löschen) stehen als Liste (`.sgrp-b > .navrow.asbtn`), nicht als Knopfreihe. Auswahlreihen mit gleich breiten Feldern: `.seg.eq`, `.chips.eq`.
+- **Test:** `node tools/tests/fit/knoepfe.js`.
+
 ### 12.σ Kompaktes Menü und gruppierte Listen
 - **Regel:** Jeder Bereich steht genau einmal. Leiste unten: Heute, Analyse, Ziele. „+“: Werte eintragen. Menü: alle übrigen Bereiche. Einstellungen: Darstellung, Verbindungen, Konto, Daten.
 - **Menü** (`lean.js`, `MENU`): Blatt von unten statt Seitenleiste, passt auch auf 360×640 ohne Scrollen. Das zweite Menü-Symbol oben links entfällt.

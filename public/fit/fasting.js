@@ -64,7 +64,12 @@
   const ring = (p, big) => { const r = big ? 92 : 30, c = 2 * Math.PI * r, w = big ? 14 : 7, s = (r + w) * 2;
     return `<svg viewBox="0 0 ${s} ${s}" class="fring" width="${s}" height="${s}" aria-hidden="true"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="${w}"/>
       <circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(1, Math.max(0, p)))}" transform="rotate(-90 ${s / 2} ${s / 2})" class="fring-p"/></svg>`; };
-  const kindNow = () => { const h = new Date().getHours(); return h < 11 ? "frueh" : h < 16 ? "mittag" : h < 22 ? "abend" : "snack"; };
+  const kindAt = (h) => h < 11 ? "frueh" : h < 16 ? "mittag" : h < 22 ? "abend" : "snack";
+  const kindNow = () => kindAt(new Date().getHours());
+  const tiles = (attr, on) => `<div class="fmeals">${Object.entries(KIND).map(([k, [l]]) => `<button type="button" class="fmeal ${k === on ? "on" : ""}" data-${attr}="${k}"><span>${KI(k)}</span>${l}</button>`).join("")}</div>`;
+  const loc = (e) => isoLocal(new Date(e.ts)), hhmm = (e) => loc(e).slice(11, 16); // Ortszeit, auch bei Einträgen in UTC
+  const mealRow = (e) => { const own = !e.queued, txt = `<span class="t">${KIND[e.meta?.kind]?.[0] || "Mahlzeit"} · ${hhmm(e)}</span>${e.note ? `<br><span class="s">${esc(e.note)}</span>` : ""}`;
+    return `<div class="li">${own ? `<button type="button" class="fedit" data-fedit="${e.id}" aria-label="${KIND[e.meta?.kind]?.[0] || "Mahlzeit"} ${hhmm(e)} ändern"><span>${txt}</span><span class="small muted">Ändern</span></button>` : `<span>${txt}</span>`}<button class="x" data-fdel="${e.id}" aria-label="Löschen">✕</button></div>`; };
 
   async function logMeal(kind, ts, note) {
     await F.addEntries([{ type: "meal", ts: ts || isoLocal(), v1: 1, note: note || null, source: "manual", meta: { kind } }]);
@@ -77,6 +82,7 @@
     const c = await cfg(), A = analyse(c), W = windowState(c);
     const tgt = targetOf(c), is52 = c.method === "5:2";
     const todayMeals = E().filter((e) => e.type === "meal" && dayKey(e.ts) === today()).sort((a, b) => t(a) - t(b));
+    const yest = addDays(today(), -1), yMeals = E().filter((e) => e.type === "meal" && dayKey(e.ts) === yest).sort((a, b) => t(a) - t(b));
     const lastMeal = [...A.M].reverse().find((e) => e.type === "meal");
     const goalAt = A.last && tgt ? new Date(t(A.last) + tgt * 36e5) : null;
     const status = !c.active ? `<span class="pill">Fasten-Plan aus</span>` : is52 ? `<span class="pill ${W.fastDay ? "warn" : "ok"}">${W.fastDay ? `Heute Fastentag · ~${c.kcal} kcal` : "Heute normaler Esstag"}</span>`
@@ -95,18 +101,26 @@
       </section>
 
       <section class="card">
-        <h2>Ich esse jetzt</h2>
-        <div class="fmeals">${Object.entries(KIND).map(([k, [l, ic]]) => `<button class="fmeal ${k === kindNow() ? "on" : ""}" data-meal="${k}"><span>${KI(k)}</span>${l}</button>`).join("")}</div>
-        ${c.active && !is52 && !W.open ? `<p class="small muted" style="margin:10px 0 0">Gerade ist Fastenzeit. Du kannst trotzdem eintragen – ehrliche Daten helfen dir mehr als ein perfekter Streak.</p>` : ""}
-        <div class="btns" style="margin-top:12px"><button class="btn ghost small" id="fStart">Fertig gegessen – Fasten startet jetzt</button></div>
-        <details class="sub"><summary class="small">Mahlzeit nachtragen</summary>
-          <form id="fLate" class="row" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px">
-            <label style="flex:1 1 120px">Mahlzeit<select name="k">${Object.entries(KIND).map(([k, [l]]) => `<option value="${k}" ${k === kindNow() ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-            <label style="flex:1 1 170px">Zeitpunkt<input type="datetime-local" name="ts" value="${isoLocal().slice(0, 16)}" required></label>
-            <label style="flex:1 1 100%">Notiz (optional)<input name="note" maxlength="80" placeholder="z. B. Haferflocken, Salat …"></label>
-            <button class="btn small">Speichern</button></form></details>
-        ${todayMeals.length ? `<div class="list" style="margin-top:12px">${todayMeals.map((e) => `<div class="li"><span><span class="t">${KIND[e.meta?.kind]?.[0] || "Mahlzeit"} · ${new Date(e.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span>${e.note ? `<br><span class="s">${esc(e.note)}</span>` : ""}</span><button class="x" data-fdel="${e.id}" aria-label="Löschen">✕</button></div>`).join("")}</div>`
-          : `<p class="small muted" style="margin:12px 0 0">Heute noch nichts eingetragen.${lastMeal ? ` Letzte Mahlzeit: ${dateDE(lastMeal.ts)}, ${new Date(lastMeal.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr.` : ""}</p>`}
+        <div id="fNow">
+          <h2>Ich esse jetzt</h2>
+          ${tiles("meal", kindNow())}
+          ${c.active && !is52 && !W.open ? `<p class="small muted" style="margin:10px 0 0">Gerade ist Fastenzeit. Du kannst trotzdem eintragen – ehrliche Daten helfen dir mehr als ein perfekter Streak.</p>` : ""}
+          <div class="btns" style="margin-top:12px"><button class="btn ghost" id="fStart">Fertig gegessen – Fasten startet jetzt</button></div>
+          <button type="button" class="flate-row" id="fLateOpen">${F.ic("plus")}<span><b>Mahlzeit nachtragen</b><span class="small muted">Vergessen? Zeit selbst wählen</span></span><span class="chev" aria-hidden="true">›</span></button>
+        </div>
+        <form id="fLate" class="flate" hidden>
+          <h2 id="fLateT">Mahlzeit nachtragen</h2>
+          ${tiles("lk", "")}
+          <div id="fQuick"><p class="small muted">Wann war das?</p>
+            <div class="chips eq"><button type="button" class="chip" data-ago="30">vor 30 Min.</button><button type="button" class="chip" data-ago="60">vor 1 Std.</button><button type="button" class="chip" data-ago="120">vor 2 Std.</button><button type="button" class="chip" data-ago="y">Gestern</button></div></div>
+          <div class="flate-2"><label>Tag<input type="date" name="day" max="${today()}" required></label><label>Uhrzeit<input type="time" name="time" required></label></div>
+          <label>Notiz (freiwillig)<input name="note" maxlength="200" placeholder="z. B. Haferflocken, Salat …"></label>
+          <button class="btn block" id="fLateGo">Speichern</button>
+          <button type="button" class="btn ghost block" id="fLateX">Abbrechen</button>
+        </form>
+        ${todayMeals.length ? `${yMeals.length ? `<p class="small muted fday">Heute</p>` : ""}<div class="list"${yMeals.length ? "" : ` style="margin-top:12px"`}>${todayMeals.map(mealRow).join("")}</div>`
+          : `<p class="small muted" style="margin:12px 0 0">Heute noch nichts eingetragen.${lastMeal && !yMeals.length ? ` Letzte Mahlzeit: ${dateDE(lastMeal.ts)}, ${hhmm(lastMeal)} Uhr.` : ""}</p>`}
+        ${yMeals.length ? `<p class="small muted fday">Gestern</p><div class="list">${yMeals.map(mealRow).join("")}</div>` : ""}
       </section>
 
       <section class="card">
@@ -153,9 +167,35 @@
 
     $$("[data-meal]", root).forEach((b) => b.onclick = async () => { b.disabled = true; try { await logMeal(b.dataset.meal); F.render(); } catch (e) { toast(e.message, "err"); b.disabled = false; } });
     $("#fStart", root).onclick = async () => { await F.addEntries([{ type: "fast", ts: isoLocal(), v1: 1, source: "manual", meta: { method: c.method, target: tgt } }]); toast("Fasten läuft ⏱️", "ok"); F.render(); };
-    $("#fLate", root).onsubmit = async (ev) => { ev.preventDefault(); const f = new FormData(ev.target); const d = new Date(f.get("ts"));
+    // Nachtragen und Ändern teilen sich ein Formular
+    const lf = $("#fLate", root), L = { kind: "", picked: false, id: null };
+    const lDate = () => new Date(`${lf.day.value}T${lf.time.value}`);
+    const lShow = () => { $$("[data-lk]", lf).forEach((x) => { x.classList.toggle("on", x.dataset.lk === L.kind); x.setAttribute("aria-pressed", x.dataset.lk === L.kind); });
+      const d = lf.day.value, w = d === today() ? "um" : d === yest ? "gestern um" : d ? `am ${dateDE(d).slice(0, 6)} um` : "";
+      $("#fLateGo", lf).textContent = d && lf.time.value ? `${KIND[L.kind][0]} ${w} ${lf.time.value} speichern` : "Speichern"; };
+    const lSet = (d) => { const iso = isoLocal(d); lf.day.value = iso.slice(0, 10); lf.time.value = iso.slice(11, 16); };
+    const lGuess = () => { if (!L.picked && lf.time.value) L.kind = kindAt(+lf.time.value.slice(0, 2)); };
+    const lChip = (b) => $$("[data-ago]", lf).forEach((x) => x.classList.toggle("on", x === b));
+    const lOpen = (e) => { L.id = e ? e.id : null; L.picked = !!e; lf.note.value = e?.note || "";
+      if (e) { lf.day.value = loc(e).slice(0, 10); lf.time.value = hhmm(e); L.kind = KIND[e.meta?.kind] ? e.meta.kind : kindAt(+hhmm(e).slice(0, 2)); lChip(null); }
+      else { lSet(new Date(Date.now() - 36e5)); lGuess(); lChip($("[data-ago='60']", lf)); }
+      $("#fLateT", lf).textContent = e ? "Mahlzeit ändern" : "Mahlzeit nachtragen"; $("#fQuick", lf).hidden = !!e;
+      lShow(); $("#fNow", root).hidden = true; lf.hidden = false; lf.scrollIntoView({ block: "start" }); };
+    $("#fLateOpen", root).onclick = () => lOpen(null);
+    $("#fLateX", root).onclick = () => { lf.hidden = true; $("#fNow", root).hidden = false; };
+    $$("[data-fedit]", root).forEach((b) => b.onclick = () => { const e = E().find((x) => String(x.id) === b.dataset.fedit); if (e) lOpen(e); });
+    $$("[data-lk]", lf).forEach((b) => b.onclick = () => { L.kind = b.dataset.lk; L.picked = true; lShow(); });
+    $$("[data-ago]", lf).forEach((b) => b.onclick = () => { if (b.dataset.ago === "y") lf.day.value = yest; else lSet(new Date(Date.now() - b.dataset.ago * 6e4)); lChip(b); lGuess(); lShow(); });
+    lf.day.oninput = lf.time.oninput = () => { lChip(null); lGuess(); lShow(); };
+    lf.onsubmit = async (ev) => { ev.preventDefault(); const d = lDate(), go = $("#fLateGo", lf);
+      if (isNaN(d)) return toast("Bitte Tag und Uhrzeit wählen.", "err");
       if (d > Date.now() + 6e4) return toast("Der Zeitpunkt liegt in der Zukunft.", "err");
-      await logMeal(f.get("k"), isoLocal(d), f.get("note")); F.render(); };
+      go.disabled = true;
+      try {
+        if (L.id) { await api("meal_update", { id: L.id, ts: isoLocal(d), kind: L.kind, note: lf.note.value.trim() }); await F.loadData(); toast("Mahlzeit geändert ✓", "ok"); }
+        else await logMeal(L.kind, isoLocal(d), lf.note.value.trim());
+        F.render();
+      } catch (e) { toast(e instanceof TypeError ? "Keine Verbindung – bitte später noch einmal versuchen." : e.message, "err"); go.disabled = false; } };
     $$("[data-fdel]", root).forEach((b) => b.onclick = async () => { if (!confirm("Mahlzeit löschen?")) return; await api("entries_delete", { id: b.dataset.fdel }); await F.loadData(); F.render(); });
 
     // Einstellungen

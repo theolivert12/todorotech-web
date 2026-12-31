@@ -415,6 +415,17 @@ case 'POST entries':
     if (count($items) > 5000) fail('Zu viele Einträge auf einmal (max. 5000).');
     out(insert_entries($items));
 
+case 'POST meal_update': // Uhrzeit, Art und Notiz einer Mahlzeit ändern; Nährwerte in meta bleiben erhalten
+    require_login();
+    $b = body(); $q = db()->prepare("SELECT * FROM entries WHERE id = ? AND type = 'meal'"); $q->execute([(int)($b['id'] ?? 0)]); $e = $q->fetch();
+    if (!$e) fail('Mahlzeit nicht gefunden – bitte neu laden.', 404);
+    if (!in_array($b['kind'] ?? '', ['frueh', 'mittag', 'abend', 'snack'], true)) fail('Unbekannte Mahlzeit.');
+    $GLOBALS['ENTRY_STRICT'] = true;
+    $n = clean_entry(['type' => 'meal', 'ts' => $b['ts'] ?? '', 'v1' => $e['v1'], 'note' => $b['note'] ?? null, 'source' => $e['source'],
+        'meta' => ['kind' => $b['kind']] + (json_decode((string)$e['meta'], true) ?: [])]);
+    db()->prepare('UPDATE entries SET ts = ?, note = ?, meta = ? WHERE id = ?')->execute([$n['ts'], $n['note'], $n['meta'], (int)$e['id']]);
+    out(['ok' => true]);
+
 case 'POST entries_delete':
     require_login();
     $b = body(); $ids = isset($b['ids']) && is_array($b['ids']) ? array_slice(array_map('intval', $b['ids']), 0, 5000) : [(int)($b['id'] ?? 0)];

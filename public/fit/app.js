@@ -347,7 +347,7 @@
     const hello = h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
     app.innerHTML = shell(`
       <div data-hook="heute-alert"></div>
-      <section class="hello"><h1>${hello}${state.me ? ", " + esc(state.me.charAt(0).toUpperCase() + state.me.slice(1)) : ""}</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</p></section>
+      <section class="hello"><h1>${hello}${state.me ? ", " + esc(state.me.charAt(0).toUpperCase() + state.me.slice(1)) : ""}</h1><p class="muted small">${new Date().toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" })}</p></section>
       ${state.installEvt ? `<button class="btn ghost block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       <div data-hook="heute-hero"></div>
       <div data-hook="heute-mid"></div>
@@ -1013,7 +1013,8 @@
     app.innerHTML = shell(`
       ${state.installEvt ? `<button class="btn block" id="installBtn">App auf dem Startbildschirm installieren</button>` : ""}
       ${group("Darstellung", "", `<div class="setrow"><div class="theme-seg">${[["auto", "auto", "Auto"], ["light", "sun", "Hell"], ["dark", "moon", "Dunkel"]].map(([k, i, l]) => `<button data-theme-set="${k}" class="${window.FIT.theme?.get() === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</div></div>
-        ${window.FIT.haptik?.can ? `<div class="setrow"><span id="hapL">Beim Tippen vibrieren</span><label class="tg"><input type="checkbox" id="hapSw" aria-labelledby="hapL" ${window.FIT.haptik.on() ? "checked" : ""}><i></i></label></div>` : ""}`)}
+        ${window.FIT.haptik?.can ? `<div class="setrow"><span id="hapL">Beim Tippen vibrieren</span><label class="tg"><input type="checkbox" id="hapSw" aria-labelledby="hapL" ${window.FIT.haptik.on() ? "checked" : ""}><i></i></label></div>` : ""}
+        <div data-hook="startseite"></div>`)}
       ${group("Verbindungen", "", `<nav class="card navrows">
         ${navRow("watch", "Geräte verbinden", "Handy, Uhr, Strava, Messgerät", "#geraete")}
         ${navRow("bell", "Benachrichtigungen", "Was kommt wann, Ruhezeit", "#benachrichtigungen")}

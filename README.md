@@ -439,6 +439,9 @@ Uth-Sørensen) und keine medizinischen Messungen.
 
 ### 12.y Premium-Ausbau (Dezember 2026)
 
+* **Startseite** (`plus.js`, Aussehen in `sport.css`): kleine Kacheln (Tagesform, Tagesziele, Messwerte), Zeile zum Eintragen der Liegestütze, Wochenringe, Aufgaben einzeilig.
+  *Einstellungen → Darstellung → Startseite anpassen* (`#einstellungen/c-home`) blendet Kacheln und Bereiche aus. Der Speicher `home` enthält nur das Ausgeblendete (`hide`), Neues ist also von allein sichtbar.
+  Karten aus anderen Dateien blendet `sport.css` über `data-hide` am `<html>` aus. Test: `tools/tests/fit/startseite.js`.
 * `plus.js`: Tagesringe (Kraft = Liegestütze/Tag, Bewegung = Minuten/Tag, Check-in = einstellbar, siehe 12.ω),
   „Heute zu tun“ mit Schnell-Knöpfen (+10/+20/+25), KPI-Kacheln mit 14-Tage-Verlauf, Detailseiten `#d/<kpi>`
   (7T/30T/90T/1J/Alles, Kennzahlen, Erkenntnisse, Gewichtsprognose), Schnell-Erfassen `#q/<typ>`, Ziehen zum Aktualisieren.

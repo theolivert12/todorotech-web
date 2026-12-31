@@ -50,7 +50,7 @@
     let mode = "sc";
     if (isIOS) el.style.cssText = "display:grid;order:-1"; // am iPhone zuerst
     el.insertAdjacentHTML("beforeend", `<details class="card" id="c-ios" ${isIOS && !last ? "open" : ""}><summary><span class="sum-l"><span class="ico">${F.icon("heart")}</span><span><h3>Apple Health / Apple Watch</h3><span class="small muted">${sub}</span></span></span></summary>
-      <div class="seg" id="iosSeg" style="margin:12px 0 10px"><button data-mode="sc" class="on">Automatisch</button><button data-mode="exp">Datei-Import</button><button data-mode="app">App (Abo)</button></div>
+      <div class="seg eq" id="iosSeg" style="margin:12px 0 10px"><button data-mode="sc" class="on">Automatisch</button><button data-mode="exp">Datei-Import</button><button data-mode="app">App (Abo)</button></div>
       <div id="iosExp" hidden>
         <p class="small muted" style="margin:0 0 8px">Kostenlos, ohne Zusatz-App. Am besten einmal pro Woche – bereits importierte Tage werden nur aktualisiert, nicht doppelt gezählt.</p>
         <div class="ios-step"><span class="ios-n">1</span><div>iPhone: App <b>Health</b> → oben rechts dein <b>Profilbild</b> → ganz unten <b>„Alle Gesundheitsdaten exportieren“</b> → <b>Exportieren</b>. Dauert je nach Datenmenge ein bis zwei Minuten.</div></div>

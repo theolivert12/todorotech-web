@@ -244,7 +244,7 @@
       <div class="ms-mac"><span><b>${fmt(t.kcal)}</b> kcal</span><span><b>${fmt(t.p)}</b> g Eiweiß</span><span><b>${fmt(t.c)}</b> g KH</span><span><b>${fmt(t.f)}</b> g Fett</span></div>
       <ul class="ms-list">${items.map((it) => `<li><span>${esc(D[it.k][0])}</span><span class="mono">${fmt(it.g)} g</span></li>`).join("")}</ul>
       <p class="small muted" style="margin:6px 0 0">${id ? "Dein Gericht" : "Mengen an dein Kalorienziel angepasst"} · Nährwerte sind Richtwerte.</p>
-      <div class="btns sheet-btns">${onEat ? `<button class="btn" data-eat>Gegessen</button>` : ""}<button class="btn ghost" data-edit>Im Baukasten anpassen</button></div>`;
+      <div class="btns">${onEat ? `<button class="btn" data-eat>Gegessen</button>` : ""}<button class="btn ghost" data-edit>Im Baukasten anpassen</button></div>`;
     $("[data-x]", dlg).onclick = () => dlg.close();
     $("[data-eat]", dlg) && ($("[data-eat]", dlg).onclick = async () => { dlg.close(); await onEat(t); });
     $("[data-edit]", dlg).onclick = () => { dlg.close(); F.state.draftMeal = { id, name: title, items: items.map((x) => ({ ...x })), kind }; location.hash = "#essen"; };
@@ -289,7 +289,7 @@
         <div class="seg b-cats">${Object.entries(GROUP).map(([k, l]) => `<button data-cat="${k}" class="${k === cat ? "on" : ""}">${l}</button>`).join("")}</div>
         <div class="chips b-pick" id="bPick"></div>
         <p class="small muted" style="margin:8px 0 0">Zahl = kcal pro 100 g. Nährwerte sind Richtwerte.</p></section>
-      <section class="btns" style="padding:0 4px"><button class="btn" id="bEat">Jetzt essen</button><button class="btn ghost" id="bSave">${id ? "Änderungen speichern" : "Als Gericht speichern"}</button>${id ? `<button class="btn ghost" id="bDel">Löschen</button>` : ""}</section>`;
+      <section class="btns"><button class="btn" id="bEat">Jetzt essen</button><button class="btn ghost" id="bSave">${id ? "Änderungen speichern" : "Als Gericht speichern"}</button>${id ? `<button class="btn ghost danger" id="bDel">Löschen</button>` : ""}</section>`;
     $("#bName", root).oninput = (e) => { m.name = e.target.value; };
     $("#bKind", root).onchange = (e) => { m.kind = e.target.value; draw(); };
     $("#bQ", root).oninput = (e) => { q = e.target.value.trim().toLowerCase(); drawPick(); };

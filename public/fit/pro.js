@@ -161,7 +161,7 @@
         : `<p class="small muted">Für Pulszonen brauche ich deinen Maximalpuls und einen Ruhepuls. Trag beides unten ein oder miss den Ruhepuls morgens.</p>`}
         <form id="profForm" class="row" style="margin-top:6px"><label>Max. Puls<input name="maxHr" type="number" inputmode="numeric" value="${esc(p.maxHr || "")}" placeholder="${prof.max || "z. B. 185"}"></label>
           <label>Ruhepuls<input name="restHr" type="number" inputmode="numeric" value="${esc(p.restHr || "")}" placeholder="${prof.rest || "aus Messungen"}"></label>
-          <label>Geburtsjahr<input name="birthYear" type="number" inputmode="numeric" value="${esc(p.birthYear || "")}"></label><button class="btn ghost small">Speichern</button></form></section>
+          <label>Geburtsjahr<input name="birthYear" type="number" inputmode="numeric" value="${esc(p.birthYear || "")}"></label><button class="btn">Speichern</button></form></section>
       <section class="grid2">
         <div class="stat"><span class="l">VO₂max (Schätzung)</span><span class="v">${vo2 ? fmt(vo2, 0) : "–"}<small>ml/kg/min</small></span><span class="d">aus Max- und Ruhepuls</span></div>
         <div class="stat"><span class="l">Lange Läufe ≥ 18 km</span><span class="v">${longRuns.length}</span><span class="d">letzte 90 Tage</span></div>
@@ -321,19 +321,19 @@
           <div class="bar"><i style="width:${Math.min(100, (pl.level / pl.goal) * 100)}%"></i></div>
           <div class="goal-meta"><span>Stufe ${pl.level} → Ziel ${pl.goal}</span><span>Sätze: ${t.join(" · ")}</span></div>
           ${hist.length > 1 ? chart([{ name: "Stufe", color: "#FB3B63", pts: hist }], { target: pl.goal, height: 120 }) : ""}
-          <div class="btns"><button class="btn small" data-start="${pl.id}">Plan-Training starten</button><button class="x small" data-pdel="${pl.id}">Löschen</button></div></div>`; }).join("")}
+          <div class="btns"><button class="btn small" data-start="${pl.id}">Plan-Training starten</button><button class="btn ghost danger small" data-pdel="${pl.id}">Löschen</button></div></div>`; }).join("")}
       ${runPlans.map((pl) => { const w = runPlanWeeks(pl), cur = w[w.length - 1] || [null, 0, pl.base, false];
         return `<div class="plan"><div class="goal-top"><span class="goal-title">Laufumfang: ${fmt(pl.base)} → ${fmt(pl.goal)} km/Woche</span><span class="pill ${cur[3] ? "" : "ok"}">${cur[3] ? "Entlastungswoche" : "Aufbau"}</span></div>
           <div class="bar"><i style="width:${Math.min(100, (cur[1] / cur[2]) * 100)}%"></i></div>
           <div class="goal-meta"><span>Diese Woche ${fmt(cur[1], 1)} von ${fmt(cur[2], 1)} km</span><span>langer Lauf ≈ ${fmt(cur[2] * 0.3, 1)} km</span></div>
           ${chart([{ name: "gelaufen", color: "#FB3B63", bars: true, zero: true, pts: w.map(([k, km]) => [tsNum(k), Math.round(km * 10) / 10]) }, { name: "Plan", color: "#8A94A6", pts: w.map(([k, , t]) => [tsNum(k), t]) }], { unit: "Kilometer pro Woche", height: 130 })}
-          <div class="btns"><button class="x small" data-pdel="${pl.id}">Löschen</button></div></div>`; }).join("")}
+          <div class="btns"><button class="btn ghost danger small" data-pdel="${pl.id}">Löschen</button></div></div>`; }).join("")}
       ${plans.length ? "" : `<div class="empty">Noch kein Plan. Ein Plan gibt dir für jede Einheit konkrete Sätze vor und steigert sie automatisch, sobald du sie schaffst.</div>`}
       <form id="planForm" hidden>
-        <div class="seg" id="pk"><button type="button" data-k="ex" class="on">Übung</button><button type="button" data-k="run">Laufumfang</button></div>
+        <div class="seg eq" id="pk"><button type="button" data-k="ex" class="on">Übung</button><button type="button" data-k="run">Laufumfang</button></div>
         <div data-pk="ex"><label>Übung<select name="ex">${Object.entries(EX).filter(([, x]) => !x.test && x.modes.length).map(([k, x]) => `<option value="${k}">${esc(x.name)}</option>`).join("")}</select></label>
           <div class="row"><label>Aktuell am Stück<input name="level" type="number" inputmode="numeric" min="1"></label><label>Ziel am Stück<input name="goal" type="number" inputmode="numeric" min="2"></label></div>
-          <div class="seg" id="pdays">${DAYS.map((d, i) => `<button type="button" data-d="${i + 1}" class="${[1, 3, 5].includes(i + 1) ? "on" : ""}">${d}</button>`).join("")}</div></div>
+          <div class="seg eq" id="pdays">${DAYS.map((d, i) => `<button type="button" data-d="${i + 1}" class="${[1, 3, 5].includes(i + 1) ? "on" : ""}">${d}</button>`).join("")}</div></div>
         <div data-pk="run" hidden><div class="row"><label>Aktuell km/Woche<input name="base" type="number" inputmode="decimal" value="${Math.round(runWeeks(5).slice(0, 4).reduce((a, [, v]) => a + v, 0) / 4)}"></label><label>Ziel km/Woche<input name="rgoal" type="number" inputmode="decimal"></label></div>
           <p class="small muted">Steigerung max. 8 % pro Woche, nur wenn die Vorwoche geschafft wurde. Jede 4. Woche Entlastung (−20 %).</p></div>
         <label>Erinnerung um<input name="time" type="time" value="18:00"></label>
@@ -476,7 +476,7 @@
     el.innerHTML = `
       <details class="card" id="c-backup"><summary><span class="sum-l"><span class="ico">${F.ic("shield")}</span><span><h3>Sicherung</h3><span class="small muted">${bk.backups.length ? `${bk.backups.length} Server-Sicherungen` : "verschlüsselt herunterladen"}</span></span></span></summary>
         <p class="small muted">Lädt alle Daten verschlüsselt (AES-256) mit einem Passwort deiner Wahl herunter. Ohne dieses Passwort ist die Datei unlesbar.</p>
-        <div class="btns"><button class="btn small" id="bkDown">Verschlüsselte Sicherung herunterladen</button></div>
+        <div class="btns"><button class="btn small" id="bkDown">Sicherung herunterladen</button></div>
         <label>Sicherung wiederherstellen<input type="file" id="bkUp" accept=".fitbackup,application/json"></label>
         <p class="small muted">Server-Sicherungen (täglich, 14 Tage): ${bk.backups.map((b) => esc(b.name.replace("fit-", "").replace(".sqlite", ""))).join(", ") || "noch keine – entstehen durch die geplante Aufgabe unter „Benachrichtigungen“"}.</p></details>`;
     $("#bkDown", el).onclick = async () => {

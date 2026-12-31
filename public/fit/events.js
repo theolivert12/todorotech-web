@@ -34,14 +34,14 @@
   function createForm() {
     const t = today();
     return `<details class="card" id="evNew"><summary><span class="sum-l"><span class="ico">${ic("plus")}</span><span><h3>Neuer Wettbewerb</h3><span class="small muted">Alle anderen können sich einbuchen</span></span></span></summary>
-      <div class="chips" style="margin:10px 0">${PRESETS.map((p, i) => `<button class="chip" data-pre="${i}">${esc(p[0])}</button>`).join("")}</div>
+      <div class="chips">${PRESETS.map((p, i) => `<button class="chip" data-pre="${i}">${esc(p[0])}</button>`).join("")}</div>
       <form id="evForm" class="grid" style="gap:10px">
         <label>Name<input name="title" maxlength="60" required placeholder="z. B. Liegestütz-Woche"></label>
         <label>Was zählt?<select name="metric">${Object.entries(METRIC).map(([k, m]) => `<option value="${k}">${m[0]}</option>`).join("")}</select></label>
         <label id="evMode">Wertung<select name="mode"><option value="sum">Summe bis zum Stichtag</option><option value="day">Bester einzelner Tag</option></select></label>
         <label id="evGoal" hidden>Ziel je Person (Wiederholungen)<input type="number" name="goal" inputmode="numeric" min="1" max="100000" value="500"></label>
         <div class="row" style="gap:10px"><label style="flex:1">Start<input type="date" name="start" value="${t}" required></label><label style="flex:1">Stichtag<input type="date" name="end" value="${addDays(t, 6)}" min="${t}" required></label></div>
-        <label class="row" style="gap:8px;align-items:center"><input type="checkbox" name="notify" checked style="width:auto"> Die anderen per Benachrichtigung einladen</label>
+        <label class="check"><input type="checkbox" name="notify" checked> Die anderen per Benachrichtigung einladen</label>
         <button class="btn">Wettbewerb starten</button>
       </form></details>`;
   }
@@ -76,6 +76,12 @@
     const days = []; for (let k = e.start; k <= (e.end < today() ? e.end : today()); k = addDays(k, 1)) days.push(k);
     const COLS = ["#FB3B63", "#38BDF8", "#34D399", "#FBBF24", "#A78BFA", "#F97316", "#F472B6", "#2DD4BF"];
     const series = e.board.map((r, i) => { let acc = 0; return { name: r.name, color: COLS[i % COLS.length], pts: days.map((k) => { const v = r.days?.[k] || 0; acc = e.mode === "day" ? v : acc + v; return [F.tsNum(k), acc]; }) }; });
+    // Zählen und Teilen als Knöpfe, seltene Dinge (Umbenennen, Aussteigen, Löschen) als Liste darunter
+    const open = e.state !== "done", admin = e.mine || F.state.admin, leave = open && e.joined;
+    const go = (kind, label, k) => `<button class="btn${kind === "train" ? " ghost" : ""}" data-go="${kind}"${k ? ` data-k="${k}"` : ""}>${label}</button>`;
+    const row = (rid, icon, label, attr = "", cls = "") => `<button class="navrow asbtn${cls}" id="${rid}"${attr}><span class="ico">${ic(icon)}</span><span><b>${label}</b></span></button>`;
+    const count = !leave ? "" : e.metric === "pushups" ? go("cam", "Mit Kamera zählen") + go("train", "Bewegungssensor") : e.metric === "plank" ? go("cam", "Mit Kamera starten") + go("train", "Bewegungssensor") : (CAMS[e.metric] || []).map((k) => go("cam", esc(F.EX[k].name), k)).join("");
+    const acts = (open && !e.joined ? `<button class="btn" id="evJoin">Mitmachen</button>` : count) + (navigator.share ? `<button class="btn ghost" id="evShare">${ic("share")}Teilen</button>` : "");
     root.innerHTML = `<a href="#wettbewerbe" class="small muted">‹ Alle Wettbewerbe</a>
       <section class="card ev-hero"><span class="ico">${ic(m[2])}</span><div><h2 style="margin:0">${esc(e.title)}</h2>
         <div class="small muted">${m[0]} · ${e.metric === "plank" ? "längste Zeit am Stück zählt" : e.mode === "day" ? "bester einzelner Tag zählt" : "Summe zählt"} · ${dateDE(e.start).slice(0, 6)} – ${dateDE(e.end).slice(0, 6)} · ${stateTxt(e)} · von ${esc(e.by)}</div></div></section>
@@ -88,12 +94,10 @@
       </section>
       ${days.length > 1 && e.board.length ? `<section class="card"><h3 style="margin-top:0">${e.mode === "day" ? "Pro Tag" : "Verlauf"}</h3><div id="evChart"></div>
         <div class="ev-leg">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div></section>` : ""}
-      <div class="btns" style="margin-top:4px">
-        ${e.state !== "done" ? (e.joined ? `<button class="btn ghost" id="evLeave">Aussteigen</button>${e.metric === "pushups" ? `<button class="btn" data-go="cam">Mit Kamera zählen</button><button class="btn ghost" data-go="train">Mit Bewegungssensor</button>` : e.metric === "plank" ? `<button class="btn" data-go="cam">Mit Kamera starten</button><button class="btn ghost" data-go="train">Mit Bewegungssensor</button>` : (CAMS[e.metric] || []).map((k) => `<button class="btn" data-go="cam" data-k="${k}">${esc(F.EX[k].name)}</button>`).join("")}` : `<button class="btn" id="evJoin">Mitmachen</button>`) : ""}
-        ${navigator.share ? `<button class="btn ghost" id="evShare">Teilen</button>` : ""}
-        ${e.mine || F.state.admin ? `<button class="btn ghost" id="evRen" aria-expanded="false" aria-controls="evRenForm">Umbenennen</button><button class="btn ghost danger" id="evDel">Löschen</button>` : ""}
-      </div>
-      ${e.mine || F.state.admin ? `<form id="evRenForm" class="card grid" style="gap:10px" hidden><label>Name<input name="title" maxlength="60" required value="${esc(e.title)}"></label><button class="btn">Name speichern</button></form>` : ""}
+      ${acts ? `<div class="btns">${acts}</div>` : ""}
+      ${admin || leave ? `<section class="sgrp"><div class="sgrp-h"><h2>Verwalten</h2></div><div class="sgrp-b">
+        ${admin ? `${row("evRen", "pen", "Umbenennen", ` aria-expanded="false" aria-controls="evRenForm"`)}<form id="evRenForm" class="setrow" hidden><label>Name<input name="title" maxlength="60" required value="${esc(e.title)}"></label><button class="btn">Name speichern</button></form>` : ""}
+        ${leave ? row("evLeave", "logout", "Aussteigen") : ""}${admin ? row("evDel", "trash", "Löschen", "", " danger") : ""}</div></section>` : ""}
       <p class="small muted">${e.metric === "pushups" ? "<b>Liegestütze zählen nur, wenn du sie mit Kamera oder Bewegungssensor aufnimmst</b> – egal ob hier oder über Eintragen gestartet. Von Hand eingetragene Sätze (Schnell-Erfassen, Kraft-Logger) zählen nicht." : e.metric === "plank" ? "<b>Es zählt deine längste Plank am Stück</b>, gemessen mit Kamera oder Bewegungssensor." : e.metric === "back" ? "<b>Es zählen Superman und Schulterbrücke mit der Kamera</b>, beide zusammen. Von Hand eingetragene Sätze zählen nicht." : "Gezählt wird automatisch aus euren Einträgen (Uhr, Strava, Health Connect, Apple Health)."} Sichtbar ist für die anderen nur diese eine Zahl.</p>`;
     $$("[data-go]", root).forEach((b) => b.onclick = () => { const k = b.dataset.k || CAMS[e.metric][0]; if (b.dataset.go === "cam" && F.openCam) F.openCam(k); else F.openTrainer(k, k === "pushups" ? "accel" : undefined); });
     const ch = $("#evChart", root);

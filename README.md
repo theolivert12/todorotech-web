@@ -644,9 +644,12 @@ Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (ei
 
 Eigenständige PWA für Strom, Wärme und Wasser. Eigener Ordner `public/verbrauch/`, eigener Datenordner `verbrauch-data/` neben `httpdocs`, eigenes Cookie (`hv_session`, Pfad `/verbrauch/`), eigener Zwischenspeicher (`verbrauch-…`) und eigene `localStorage`-Schlüssel (`hv_…`). Nichts davon wird mit den anderen Apps geteilt.
 
-- **Rechnen:** `calc.js` bildet aus Zählerständen Verbrauch, Kosten und Hochrechnung (tageweise verteilt, mit Zählerwechsel und Preisänderungen) und liest CSV-Dateien. Test: `node tools/tests/verbrauch/calc.test.js`.
-- **Oberfläche:** `app.js`, `charts.js`, `app.css`. Ablesungen ohne Netz landen in einer Warteschlange und werden später übertragen.
-- **Server:** `api/index.php` (alle Routen `?a=…`), `api/lib.php` (Datenbank, Anmeldung, Erinnerungen, Web Push).
+- **Aufbau:** vier Bereiche (Zähler, Statistiken, Objekt, Tipps) und Einstellungen. `app.js` Oberfläche, `texte.js` Zeichnungen, Vergleichswerte und Tipps mit Quellen, `charts.js` Diagramme, `app.css`.
+- **Rechnen:** `calc.js` bildet aus Zählerständen Verbrauch, Kosten und Hochrechnung (tageweise verteilt, mit Zählerwechsel und Preisänderungen) und erkennt Ablesungen in CSV, Tabellen und JSON. `xlsx.js` liest Excel ohne Fremdbibliothek. Test: `node tools/tests/verbrauch/calc.test.js`.
+- **Kamera:** `scan.js` liest Ziffern auf dem Gerät, Gewichte in `ziffern.bin`. Selbst trainiert auf künstlich erzeugten Ziffern (`tools/ziffern/`), kein Bild verlässt das Handy.
+- **Ohne Netz:** Ablesungen landen in einer Warteschlange und werden später übertragen.
+- **Server:** `api/index.php` (alle Routen `?a=…`), `api/lib.php` (Datenbank, Anmeldung, Erinnerungen, Wetter, Web Push). `migrate()` erweitert ältere Datenbanken und legt vorher `vor-version-1.sqlite` an.
 - **Einrichten:** einmalig mit Code. Im Repository liegt nur der Hash (`api/config.php`), danach ist die Route gesperrt.
-- **Home Assistant** sendet stündlich per `rest_command` an `?a=ingest` (Kopfzeile `X-Token`). Den fertigen Block zeigt die App unter „Mehr“. Kleinere Stände als der letzte werden abgelehnt.
-- **Erinnerungen:** `run_reminders()` läuft bei jeder Sendung von Home Assistant mit. Ohne Home Assistant in Plesk eine geplante Aufgabe anlegen: *PHP-Skript ausführen*, `httpdocs/verbrauch/api/cron.php`, stündlich.
+- **Home Assistant** sendet stündlich per `rest_command` an `?a=ingest` (Kopfzeile `X-Token`), dazu einmalig den Verlauf aus der Langzeitstatistik per Skript. Den fertigen Block zeigt die App in den Einstellungen. Kleinere Stände als der letzte werden abgelehnt.
+- **Außentemperatur:** Tageswerte von Open-Meteo (CC BY 4.0), Ort auf eine Nachkommastelle gerundet.
+- **Erinnerungen:** `run_reminders()` läuft bei jeder Sendung von Home Assistant mit, auch für Kündigungsfristen. Ohne Home Assistant in Plesk eine geplante Aufgabe anlegen: *PHP-Skript ausführen*, `httpdocs/verbrauch/api/cron.php`, stündlich.

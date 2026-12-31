@@ -67,9 +67,32 @@ function connect(array $cfg): PDO {
     $db->exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     return $db;
 }
+/** Erweitert ältere Datenbanken. Es kommt nur etwas dazu, vorher wird eine Kopie angelegt. */
+function migrate(PDO $db, array $cfg): void {
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() >= 1) return;
+    $db->exec('BEGIN IMMEDIATE'); // Zwei gleichzeitige Aufrufe: der zweite wartet und prüft dann noch einmal
+    try {
+        if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 1) {
+            if ($db->query('SELECT 1 FROM meter LIMIT 1')->fetchColumn()) @copy(DATA_DIR . '/' . $cfg['db'], DATA_DIR . '/vor-version-1.sqlite');
+            $db->exec('
+              ALTER TABLE meter ADD COLUMN room TEXT NOT NULL DEFAULT "";
+              CREATE TABLE contract(meter_id INTEGER PRIMARY KEY REFERENCES meter(id) ON DELETE CASCADE, provider TEXT NOT NULL DEFAULT "",
+                advance REAL NOT NULL DEFAULT 0, ends TEXT, notice_days INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT "", notified TEXT);
+              CREATE TABLE activity(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon TEXT NOT NULL DEFAULT "", meters TEXT NOT NULL);
+              CREATE TABLE run(id INTEGER PRIMARY KEY AUTOINCREMENT, activity_id INTEGER NOT NULL REFERENCES activity(id) ON DELETE CASCADE,
+                started TEXT NOT NULL, ended TEXT, start_values TEXT NOT NULL, end_values TEXT);
+              CREATE TABLE weather(date TEXT PRIMARY KEY, lo REAL, hi REAL);
+              PRAGMA user_version=1;');
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
+}
 function db(): PDO {
     static $db = null;
-    if (!$db) $db = connect(config() ?? fail(409, 'Die App ist noch nicht eingerichtet.'));
+    if (!$db) {
+        $cfg = config() ?? fail(409, 'Die App ist noch nicht eingerichtet.');
+        $new = connect($cfg); migrate($new, $cfg); $db = $new;
+    }
     return $db;
 }
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
@@ -110,16 +133,53 @@ function due_meters(): array {
     }
     return $out;
 }
+/** Verträge, deren Kündigungsfrist in den nächsten 30 Tagen endet. */
+function due_contracts(): array {
+    $out = [];
+    foreach (q('SELECT c.*, m.name FROM contract c JOIN meter m ON m.id=c.meter_id WHERE c.ends IS NOT NULL') as $c) {
+        $c['until'] = date('Y-m-d', strtotime($c['ends'] . ' -' . (int)$c['notice_days'] . ' days'));
+        if ($c['until'] >= date('Y-m-d') && $c['until'] <= date('Y-m-d', strtotime('+30 days'))) $out[] = $c;
+    }
+    return $out;
+}
 /** Verschickt fällige Erinnerungen ab der eingestellten Uhrzeit, danach alle 3 Tage erneut. */
 function run_reminders(): int {
     set_setting(db(), 'tick', date('d.m.Y H:i'));
     if ((int)date('G') < (int)setting('remind_hour')) return 0;
     $today = date('Y-m-d'); $again = date('Y-m-d', strtotime('-3 days'));
     $new = array_filter(due_meters(), fn($m) => !$m['notified'] || $m['notified'] < $m['due'] || $m['notified'] <= $again);
-    if (!$new) return 0;
+    $con = array_filter(due_contracts(), fn($c) => !$c['notified'] || $c['notified'] <= date('Y-m-d', strtotime('-14 days')));
+    if (!$new && !$con) return 0;
     $sent = push_all();
+    if ($sent) foreach ($con as $c) q('UPDATE contract SET notified=? WHERE meter_id=?', [$today, $c['meter_id']]);
     if ($sent) foreach ($new as $m) q('UPDATE meter SET notified=? WHERE id=?', [$today, $m['id']]);
     return $sent;
+}
+
+// ── Außentemperatur (Open-Meteo, CC BY 4.0) ───────────
+function http_json(string $url): ?array {
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_ENCODING => '']);
+    $j = json_decode((string)curl_exec($c), true);
+    return curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200 && is_array($j) ? $j : null;
+}
+function weather_url(string $kind): string { return (getenv('HV_WEATHER') ?: "https://$kind-api.open-meteo.com") . '/v1/'; }
+/** Holt fehlende Tage nach, höchstens alle 6 Stunden. Fehler sind harmlos, dann bleibt die Kurve kürzer. */
+function update_weather(): void {
+    if (setting('lat') === '' || (int)setting('weather_try') > time() - 21600) return;
+    set_setting(db(), 'weather_try', (string)time());
+    $from = q('SELECT MAX(date) FROM weather')->fetchColumn(); $end = date('Y-m-d', strtotime('-1 day'));
+    // Die jüngsten Tage werden später noch genauer, deshalb immer eine Woche neu laden
+    $from = $from ? date('Y-m-d', strtotime($from . ' -7 days')) : date('Y-m-d', strtotime('-3 years first day of january'));
+    $j = http_json(weather_url('archive') . 'archive?' . http_build_query(['latitude' => setting('lat'), 'longitude' => setting('lon'), 'start_date' => min($from, $end), 'end_date' => $end, 'daily' => 'temperature_2m_max,temperature_2m_min', 'timezone' => 'Europe/Berlin']));
+    $t = $j['daily']['time'] ?? null;
+    if (!is_array($t)) { error_log('Hausverbrauch: Wetterdaten nicht erreichbar'); return; }
+    db()->beginTransaction();
+    foreach ($t as $i => $d) {
+        $lo = $j['daily']['temperature_2m_min'][$i] ?? null; $hi = $j['daily']['temperature_2m_max'][$i] ?? null;
+        if (is_numeric($lo) && is_numeric($hi) && is_string($d)) q('REPLACE INTO weather VALUES(?,?,?)', [$d, $lo, $hi]);
+    }
+    db()->commit();
 }
 
 // ── Web Push (ohne Inhalt, die App holt den Text selbst ab) ──

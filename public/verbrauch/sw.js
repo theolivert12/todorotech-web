@@ -1,6 +1,6 @@
 /* Service Worker – Verbrauchs-App. Gilt nur für /verbrauch/. Oberfläche wird zwischengespeichert, API-Aufrufe nie. */
-const CACHE = "verbrauch-v1";
-const SHELL = ["./", "index.html", "app.css", "theme.js", "calc.js", "charts.js", "app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/badge-96.png", "fonts/figtree.woff2"];
+const CACHE = "verbrauch-v2";
+const SHELL = ["./", "index.html", "app.css", "theme.js", "calc.js", "charts.js", "scan.js", "ziffern.bin", "xlsx.js", "texte.js", "app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/badge-96.png", "fonts/figtree.woff2"];
 const fill = () => caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "no-cache" }))));
 self.addEventListener("install", (e) => e.waitUntil(fill().then(() => self.skipWaiting())));
 // Nur eigene alte Zwischenspeicher löschen, die der anderen Apps bleiben unberührt
@@ -23,8 +23,9 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => e.waitUntil((async () => {
   let title = "Zähler ablesen", body = "Tippe hier, um die Stände einzutragen.";
   try {
-    const r = await fetch("api/?a=due", { credentials: "same-origin" }), d = (await r.json()).due;
+    const r = await fetch("api/?a=due", { credentials: "same-origin" }), j = await r.json(), d = j.due, c = (j.contracts || [])[0];
     if (d && d.length) body = d.map((m) => m.name).join(", ") + (d.length > 1 ? " sind fällig." : " ist fällig.");
+    else if (c) { title = "Vertrag prüfen"; body = `${c.name}: kündbar bis ${c.until.split("-").reverse().join(".")}`; }
     else if (d) { title = "Hausverbrauch"; body = "Erinnerungen funktionieren. Gerade ist nichts fällig."; }
   } catch (x) { /* offline oder abgemeldet: allgemeiner Text */ }
   await self.registration.showNotification(title, { body, icon: "icons/icon-192.png", badge: "icons/badge-96.png", tag: "ablesen", renotify: true });

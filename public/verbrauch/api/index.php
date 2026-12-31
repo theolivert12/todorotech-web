@@ -37,6 +37,7 @@ function convert_unit(float $v, string $from, string $to): float {
 function ingest(array $in): array {
     throttle();
     if (!hash_equals(setting('ha_token'), (string)($_SERVER['HTTP_X_TOKEN'] ?? ''))) { count_attempt(); fail(401, 'Token ungültig.'); }
+    if (is_array($in['history'] ?? null)) return ingest_history($in['history']);
     $res = []; $today = date('Y-m-d');
     foreach (array_slice(is_array($in['readings'] ?? null) ? $in['readings'] : [], 0, 50) as $r) {
         $id = (int)($r['meter'] ?? 0); $m = null;
@@ -58,6 +59,7 @@ function ingest(array $in): array {
         }
     }
     run_reminders();
+    update_weather();
     return ['results' => $res];
 }
 
@@ -67,11 +69,50 @@ function save_reading(int $id, array $r, string $source): void {
       [$id, in_date($r['date'] ?? null), in_num($r['value'] ?? null), $pe === null || $pe === '' ? null : in_num($pe), $source, in_text($r['note'] ?? '', 200)]);
 }
 
+/** Verlauf aus Home Assistant: Tagesstände der Langzeitstatistik. Von Hand eingetragene Tage bleiben unverändert. */
+function ingest_history(array $h): array {
+    $res = [];
+    foreach (array_slice($h, 0, 50) as $x) {
+        $id = (int)($x['meter'] ?? 0);
+        try {
+            $m = in_meter($id); $unit = in_text($x['unit'] ?? '', 10); $n = 0; $prev = null; $rows = [];
+            // Home Assistant schickt zwei gleich lange Listen, je nach Fassung auch als Text
+            $list = fn($v) => is_string($v) ? (json_decode(str_replace("'", '"', $v), true) ?: []) : (is_array($v) ? $v : []);
+            if (isset($x['starts'])) { $st = $list($x['werte'] ?? []); $x['rows'] = array_map(fn($a, $b) => ['start' => $a, 'state' => $b], $list($x['starts']), $st); }
+            if (empty($x['rows'])) fail(422, 'Home Assistant hat für diese Entität keine Langzeitstatistik.');
+            foreach (array_slice(is_array($x['rows'] ?? null) ? $x['rows'] : [], 0, 12000) as $r) {
+                if (!is_numeric($r['state'] ?? null) || $r['state'] < 0) continue;
+                $s = $r['start'] ?? null; // ISO-Zeit oder Unix-Zeit in s oder ms
+                $t = is_numeric($s) ? (int)($s > 1e11 ? $s / 1000 : $s) : strtotime((string)$s);
+                if (!$t || $t > time() + 86400) continue;
+                $rows[date('Y-m-d', (int)$t)] = round(convert_unit((float)$r['state'], $unit, $m['unit']), 4);
+            }
+            ksort($rows);
+            db()->beginTransaction();
+            foreach ($rows as $d => $v) {
+                // Fällt der Stand, wurde der Sensor zurückgesetzt oder der Zähler getauscht
+                $end = $prev !== null && $v < $prev ? $prev : null; $prev = $v;
+                $n += q("INSERT INTO reading(meter_id,date,value,prev_end,source) VALUES(?,?,?,?,'ha') ON CONFLICT(meter_id,date) DO UPDATE SET value=excluded.value, prev_end=excluded.prev_end WHERE reading.source='ha'", [$id, $d, $v, $end])->rowCount();
+            }
+            q('UPDATE meter SET ha_error=NULL, ha_seen=? WHERE id=?', [date('Y-m-d H:i'), $id]);
+            db()->commit();
+            $res[] = ['meter' => $id, 'ok' => true, 'days' => $n];
+        } catch (Fail $e) {
+            if (db()->inTransaction()) db()->rollBack();
+            q('UPDATE meter SET ha_error=? WHERE id=?', [date('d.m. H:i') . ', Verlauf: ' . $e->getMessage(), $id]);
+            $res[] = ['meter' => $id, 'ok' => false, 'error' => $e->getMessage()];
+        }
+    }
+    return ['results' => $res];
+}
+
 function save_price(int $id, array $p): void {
     q('REPLACE INTO price VALUES(?,?,?,?)', [$id, in_date($p['valid_from'] ?? null), in_num($p['work'] ?? null), in_num($p['base'] ?? 0)]);
 }
 function save_settings(array $in): void {
     set_setting(db(), 'persons', (string)max(1, min(30, (int)($in['persons'] ?? 1))));
+    if (isset($in['area'])) set_setting(db(), 'area', (string)max(0, min(2000, (int)$in['area'])));
+    if (isset($in['house'])) set_setting(db(), 'house', $in['house'] ? '1' : '0');
     set_setting(db(), 'home', in_text($in['home'] ?? '', 40) ?: 'Zuhause');
     set_setting(db(), 'remind_hour', (string)max(0, min(23, (int)($in['remind_hour'] ?? 18))));
 }
@@ -81,8 +122,27 @@ function meter_values(array $in): array {
     if ($name === '') fail(422, 'Der Zähler braucht einen Namen.');
     $entity = in_text($in['ha_entity'] ?? '', 120);
     if ($entity !== '' && !preg_match('/^[a-z_]+\.[a-z0-9_]+$/', $entity)) fail(422, 'Die Entität sieht aus wie sensor.stromzaehler_gesamt.');
-    return [$name, in_one($in['cat'] ?? '', ['strom', 'waerme', 'wasser']), in_one($in['kind'] ?? '', ['verbrauch', 'abzug', 'einspeisung']),
-            in_one($in['unit'] ?? '', ['kWh', 'MWh', 'm³', 'Einheiten']), in_text($in['number'] ?? '', 40), max(0, min(730, (int)($in['remind_days'] ?? 0))), $entity];
+    return [$name, in_one($in['cat'] ?? '', ['strom', 'waerme', 'wasser']), in_one($in['kind'] ?? '', ['verbrauch', 'abzug', 'einspeisung', 'erzeugung']),
+            in_one($in['unit'] ?? '', ['kWh', 'MWh', 'm³', 'Einheiten']), in_text($in['number'] ?? '', 40), max(0, min(730, (int)($in['remind_days'] ?? 0))), $entity, in_text($in['room'] ?? '', 40)];
+}
+function save_contract(int $id, array $c): void {
+    q('INSERT INTO contract(meter_id,provider,advance,ends,notice_days,note) VALUES(?,?,?,?,?,?) ON CONFLICT(meter_id) DO UPDATE SET provider=excluded.provider, advance=excluded.advance, notified=CASE WHEN ends IS excluded.ends THEN notified END, ends=excluded.ends, notice_days=excluded.notice_days, note=excluded.note',
+      [$id, in_text($c['provider'] ?? '', 60), in_num($c['advance'] ?? 0), empty($c['ends']) ? null : in_date($c['ends']), max(0, min(365, (int)($c['notice_days'] ?? 0))), in_text($c['note'] ?? '', 200)]);
+}
+/** Zählerstände einer Aktivität: {Zähler-Nr: Stand} */
+function in_values(mixed $v): string {
+    $o = [];
+    foreach (is_array($v) ? $v : [] as $k => $x) $o[(int)in_meter($k)['id']] = in_num($x);
+    if (!$o) fail(422, 'Bitte mindestens einen Stand eintragen.');
+    return json_encode($o);
+}
+function in_time(mixed $v): string { return is_string($v) && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d$/', $v) && strtotime($v) ? $v : fail(422, 'Der Zeitpunkt ist ungültig.'); }
+function save_activity(array $a, int $id = 0): int {
+    $name = in_text($a['name'] ?? '', 40); $ms = [];
+    foreach (is_array($a['meters'] ?? null) ? $a['meters'] : [] as $m) $ms[] = (int)in_meter($m)['id'];
+    if ($name === '' || !$ms) fail(422, 'Bitte Namen und mindestens einen Zähler angeben.');
+    q('INSERT INTO activity(id,name,icon,meters) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, icon=excluded.icon, meters=excluded.meters', [$id ?: null, $name, in_text($a['icon'] ?? '', 20), json_encode($ms)]);
+    return $id ?: (int)db()->lastInsertId();
 }
 
 function all_data(): array {
@@ -91,12 +151,17 @@ function all_data(): array {
         return $rows;
     };
     return [
-        'settings' => ['persons' => (int)setting('persons'), 'home' => setting('home'), 'remind_hour' => (int)setting('remind_hour')],
+        'settings' => ['persons' => (int)setting('persons'), 'home' => setting('home'), 'remind_hour' => (int)setting('remind_hour'), 'area' => (int)setting('area'), 'house' => setting('house') === '1', 'place' => setting('place')],
         'ha_token' => setting('ha_token'), 'tick' => setting('tick'), 'vapid' => config()['vapid_pub'],
         'push_count' => (int)q('SELECT COUNT(*) FROM push')->fetchColumn(),
-        'meters' => $num(q('SELECT id,name,cat,kind,unit,number,remind_days,ha_entity,sort,ha_error,ha_seen FROM meter ORDER BY sort,id')->fetchAll(), ['id', 'remind_days', 'sort']),
+        'meters' => $num(q('SELECT id,name,cat,kind,unit,number,remind_days,ha_entity,room,sort,ha_error,ha_seen FROM meter ORDER BY sort,id')->fetchAll(), ['id', 'remind_days', 'sort']),
         'readings' => $num(q('SELECT * FROM reading ORDER BY meter_id,date')->fetchAll(), ['meter_id'], ['value', 'prev_end']),
         'prices' => $num(q('SELECT * FROM price ORDER BY meter_id,valid_from')->fetchAll(), ['meter_id'], ['work', 'base']),
+        'contracts' => $num(q('SELECT meter_id,provider,advance,ends,notice_days,note FROM contract')->fetchAll(), ['meter_id', 'notice_days'], ['advance']),
+        'activities' => array_map(fn($a) => ['id' => (int)$a['id'], 'name' => $a['name'], 'icon' => $a['icon'], 'meters' => json_decode($a['meters'])], q('SELECT * FROM activity ORDER BY name')->fetchAll()),
+        'runs' => array_map(fn($r) => ['id' => (int)$r['id'], 'activity_id' => (int)$r['activity_id'], 'started' => $r['started'], 'ended' => $r['ended'], 'start_values' => json_decode($r['start_values']), 'end_values' => $r['end_values'] ? json_decode($r['end_values']) : null], q('SELECT * FROM run ORDER BY started DESC LIMIT 1000')->fetchAll()),
+        // Monatsmittel der täglichen Tiefst- und Höchstwerte
+        'weather' => array_map(fn($w) => ['m' => $w['m'], 'lo' => round((float)$w['lo'], 1), 'hi' => round((float)$w['hi'], 1)], q("SELECT substr(date,1,7) m, AVG(lo) lo, AVG(hi) hi FROM weather GROUP BY m HAVING COUNT(*)>4 ORDER BY m")->fetchAll()),
     ];
 }
 
@@ -124,8 +189,8 @@ function handle(string $a, bool $post, array $in): array {
         return ['ok' => true];
     }
     if (!logged_in()) fail(401, 'Bitte anmelden.');
-    if ($a === 'due') return ['due' => array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name']], due_meters())];
-    if ($a === 'data') return all_data();
+    if ($a === 'due') return ['due' => array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name']], due_meters()), 'contracts' => array_map(fn($c) => ['name' => $c['provider'] ?: $c['name'], 'until' => $c['until']], due_contracts())];
+    if ($a === 'data') { update_weather(); return all_data(); }
     if (!$post) fail(405, 'Nur per POST.');
 
     switch ($a) {
@@ -163,9 +228,9 @@ function handle(string $a, bool $post, array $in): array {
             db()->beginTransaction();
             if (!empty($in['id'])) {
                 $id = (int)in_meter($in['id'])['id'];
-                q('UPDATE meter SET name=?,cat=?,kind=?,unit=?,number=?,remind_days=?,ha_entity=? WHERE id=?', [...$v, $id]);
+                q('UPDATE meter SET name=?,cat=?,kind=?,unit=?,number=?,remind_days=?,ha_entity=?,room=? WHERE id=?', [...$v, $id]);
             } else {
-                q('INSERT INTO meter(name,cat,kind,unit,number,remind_days,ha_entity,sort) VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(sort),0)+1 FROM meter))', $v);
+                q('INSERT INTO meter(name,cat,kind,unit,number,remind_days,ha_entity,room,sort) VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(sort),0)+1 FROM meter))', $v);
                 $id = (int)db()->lastInsertId();
             }
             if (is_array($in['prices'] ?? null)) {
@@ -181,12 +246,47 @@ function handle(string $a, bool $post, array $in): array {
             q('DELETE FROM meter');
             foreach ($ms as $i => $m) {
                 $m = (array)$m;
-                q('INSERT INTO meter(id,name,cat,kind,unit,number,remind_days,ha_entity,sort) VALUES(?,?,?,?,?,?,?,?,?)', [(int)($m['id'] ?? $i + 1), ...meter_values($m), $i]);
+                q('INSERT INTO meter(id,name,cat,kind,unit,number,remind_days,ha_entity,room,sort) VALUES(?,?,?,?,?,?,?,?,?,?)', [(int)($m['id'] ?? $i + 1), ...meter_values($m), $i]);
             }
             foreach (is_array($in['readings'] ?? null) ? $in['readings'] : [] as $r) save_reading((int)in_meter($r['meter_id'] ?? 0)['id'], $r, in_one($r['source'] ?? 'import', ['manuell', 'ha', 'import']));
             foreach (is_array($in['prices'] ?? null) ? $in['prices'] : [] as $p) save_price((int)in_meter($p['meter_id'] ?? 0)['id'], $p);
+            foreach (is_array($in['contracts'] ?? null) ? $in['contracts'] : [] as $c) save_contract((int)in_meter($c['meter_id'] ?? 0)['id'], $c);
+            q('DELETE FROM activity');
+            foreach (is_array($in['activities'] ?? null) ? $in['activities'] : [] as $a) save_activity($a, (int)($a['id'] ?? 0));
+            foreach (is_array($in['runs'] ?? null) ? $in['runs'] : [] as $r) q('INSERT INTO run(activity_id,started,ended,start_values,end_values) VALUES(?,?,?,?,?)', [(int)$r['activity_id'], in_time($r['started'] ?? null), empty($r['ended']) ? null : in_time($r['ended']), in_values($r['start_values'] ?? null), empty($r['end_values']) ? null : in_values($r['end_values'])]);
             save_settings((array)($in['settings'] ?? []));
             db()->commit();
+            return all_data();
+        case 'contract_save':
+            $id = (int)in_meter($in['meter_id'] ?? 0)['id'];
+            db()->beginTransaction();
+            save_contract($id, $in);
+            q('DELETE FROM price WHERE meter_id=?', [$id]);
+            foreach (is_array($in['prices'] ?? null) ? $in['prices'] : [] as $p) save_price($id, (array)$p);
+            db()->commit();
+            return all_data();
+        case 'activity_save':
+            save_activity($in, (int)($in['id'] ?? 0));
+            return all_data();
+        case 'activity_delete':
+            q('DELETE FROM activity WHERE id=?', [(int)($in['id'] ?? 0)]);
+            return all_data();
+        case 'run_start':
+            q('INSERT INTO run(activity_id,started,start_values) VALUES(?,?,?)', [(int)(q('SELECT id FROM activity WHERE id=?', [(int)($in['activity_id'] ?? 0)])->fetchColumn() ?: fail(404, 'Diese Aktivität gibt es nicht.')), date('Y-m-d H:i'), in_values($in['values'] ?? null)]);
+            return all_data();
+        case 'run_end':
+            q('UPDATE run SET ended=?, end_values=? WHERE id=? AND ended IS NULL', [date('Y-m-d H:i'), in_values($in['values'] ?? null), (int)($in['id'] ?? 0)]);
+            return all_data();
+        case 'run_delete':
+            q('DELETE FROM run WHERE id=?', [(int)($in['id'] ?? 0)]);
+            return all_data();
+        case 'place_search':
+            $j = http_json(weather_url('geocoding') . 'search?' . http_build_query(['name' => in_text($in['name'] ?? '', 60), 'count' => 6, 'language' => 'de', 'format' => 'json'])) ?? fail(502, 'Der Wetterdienst antwortet gerade nicht.');
+            return ['places' => array_map(fn($p) => ['name' => in_text($p['name'] ?? '', 60), 'region' => in_text($p['admin1'] ?? '', 60), 'country' => in_text($p['country_code'] ?? '', 5), 'lat' => round((float)$p['latitude'], 1), 'lon' => round((float)$p['longitude'], 1)], $j['results'] ?? [])];
+        case 'place_save': // Auf eine Stelle gerundet, das sind rund 10 km. Genauer muss es für das Wetter nicht sein.
+            $clear = !isset($in['lat']);
+            foreach (['place' => in_text($in['name'] ?? '', 60), 'lat' => $clear ? '' : (string)round(in_num($in['lat'], true), 1), 'lon' => $clear ? '' : (string)round(in_num($in['lon'] ?? null, true), 1), 'weather_try' => '0'] as $k => $v) set_setting(db(), $k, $clear && $k !== 'weather_try' ? '' : $v);
+            q('DELETE FROM weather'); update_weather();
             return all_data();
         case 'meter_delete':
             q('DELETE FROM meter WHERE id=?', [(int)in_meter($in['id'] ?? 0)['id']]);

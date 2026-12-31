@@ -224,3 +224,11 @@ main .hint > .btn { display: flex; width: 100%; }
 .chips.eq { padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .chips.eq .chip { min-height: 44px; }
 .fdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .fdays .chip { padding-inline: 0; min-height: 44px; text-align: center; }
 #evNew .chips { padding: 0; } #evNew .chip { flex: 1 1 auto; min-height: 44px; }
+/* Mahlzeit nachtragen und ändern */
+.flate-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.flate-row b { display: block; font-weight: 600; } .flate-row .ic-svg { flex: none; width: 22px; height: 22px; } .flate-row .chev { margin-left: auto; } .flate-row:active { background: var(--bg2); }
+.flate { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .flate[hidden] { display: none; } .flate h2, .flate p { margin: 0; } .flate .chips { margin-top: 6px; } .flate .chip { padding-inline: 2px; text-align: center; background: none; border-color: var(--line); font-weight: 500; } .flate .chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
+.flate-2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
+.fedit { flex: 1; min-width: 0; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .fedit > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.card .fday { margin: 14px 0 0; }
+#fNow > h2 { margin-bottom: 10px; } .flate { scroll-margin-top: 76px; } .flate input { color: var(--fg); }

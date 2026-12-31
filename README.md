@@ -469,6 +469,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 
 ### 12.β Intervallfasten & Mahlzeiten (`fasting.js`, Route `#fasten`)
 - Eintragstypen `meal` (meta.kind: frueh/mittag/abend/snack) und `fast` (ausdrücklicher Fasten-Start). Fastenphase = Zeit seit letzter Mahlzeit bzw. letztem Start.
+- **Nachtragen und Ändern:** Zeile „Mahlzeit nachtragen“ öffnet das Formular `#fLate` (Art, Schnellwahl, Tag, Uhrzeit, Notiz). Einträge von heute und gestern lassen sich antippen und ändern (Route `meal_update`, Nährwerte bleiben erhalten). **Test:** `node tools/tests/fit/mahlzeit.js`.
 - Methoden 12:12, 14:10, 16:8, 18:6, 20:4, OMAD, „Abends ab 20 Uhr“, 5:2 und Individuell (eigenes Fenster und Tage). Einstellungen im Speicher `fasting`.
 - Push-Erinnerungen über die geplante Aufgabe (`fasting_messages`): Fenster öffnet (mit Knopf „Mahlzeit eingetragen“), 30 Min. vor Ende, Fastenzeit beginnt, Ziel erreicht, 5:2-Fastentag.
 - Auswertung: Live-Timer mit Phase, 14-Tage-Balken, Ø/Längste/Serie, Mahlzeiten-Zeitleiste, Gewicht seit Planstart; Analyse-Ansicht „Fasten“, Karte auf „Heute“.

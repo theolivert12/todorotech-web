@@ -1,11 +1,12 @@
 # Regeln für die Arbeit an diesem Repository
 
-Dieses Repository enthält **zwei getrennte Apps und die Homepage**. Alles liegt auf demselben Webserver, und jeder Push auf `main` lädt den ganzen Ordner `public/` hoch.
+Dieses Repository enthält **drei getrennte Apps und die Homepage**. Alles liegt auf demselben Webserver, und jeder Push auf `main` lädt den ganzen Ordner `public/` hoch.
 
 | Teil | Ordner | Adresse | Daten auf dem Server (nie im Repository) |
 |---|---|---|---|
 | Fitness-App | `public/fit/` | todorotech.de/fit | `fit-data/` |
 | Immerjung (Eltern-App) | `public/immerjung/` | todorotech.de/immerjung | `immerjung-data/` |
+| Hausverbrauch | `public/verbrauch/` | todorotech.de/verbrauch | `verbrauch-data/` |
 | Homepage | übrige Dateien in `public/` | todorotech.de | keine |
 | Android-Zusatz-Apps | `android/` (Ausgaben `fit` und `immerjung`) | `/fit/download/`, `/immerjung/download/` | keine |
 
@@ -26,4 +27,4 @@ Der Upload löscht auf dem Server nichts und fasst die Datenordner nicht an. Ein
 
 Oberfläche und Antworten auf Deutsch, kurz und klar. Immerjung: für die Eltern große Schrift und einfache Wörter, für das Kind die kompakte Ansicht (Klasse `kid`). Fitness-App: dunkel und sportlich, der helle Modus gleich gut lesbar.
 
-Einzelheiten stehen in der `README.md`: Kapitel 12 Fitness-App, Kapitel 13 Immerjung.
+Einzelheiten stehen in der `README.md`: Kapitel 12 Fitness-App, Kapitel 13 Immerjung, Kapitel 14 Hausverbrauch.

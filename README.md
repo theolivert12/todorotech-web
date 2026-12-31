@@ -632,3 +632,16 @@ Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (ei
 - **Laborzettel** (`labor.js`, `zettel.js`, `ocr/`): 12 Blutwerte von Hand oder per Foto. Texterkennung läuft auf dem Handy (tesseract.js 7 und tesseract.js-core 7, Apache-2.0; Sprachdaten `@tesseract.js-data/deu`), wird erst beim ersten Foto geladen. Jeder Wert wird mehrfach gelesen und auf Plausibilität geprüft; Unsicheres muss bestätigt werden. Das Kind darf Laborwerte nur eintragen, wenn der Elternteil „Einrichten" erlaubt und Blutwerte freigegeben hat.
 - **Laborzettel mit mehreren Tagen:** Jede Datumsspalte wird einzeln erkannt, der Nutzer wählt die Tage. Schon eingetragene Tage sind abgewählt; ein nicht lesbares Datum muss eingetippt werden.
 - **Schritte-App:** überträgt alle 15 Minuten und meldet Version, Hintergrund-Erlaubnis und Akku-Ausnahme (`device_app`). Eltern und Kind sehen, was noch fehlt.
+
+---
+
+## 14. Hausverbrauch (todorotech.de/verbrauch)
+
+Eigenständige PWA für Strom, Wärme und Wasser. Eigener Ordner `public/verbrauch/`, eigener Datenordner `verbrauch-data/` neben `httpdocs`, eigenes Cookie (`hv_session`, Pfad `/verbrauch/`), eigener Zwischenspeicher (`verbrauch-…`) und eigene `localStorage`-Schlüssel (`hv_…`). Nichts davon wird mit den anderen Apps geteilt.
+
+- **Rechnen:** `calc.js` bildet aus Zählerständen Verbrauch, Kosten und Hochrechnung (tageweise verteilt, mit Zählerwechsel und Preisänderungen) und liest CSV-Dateien. Test: `node tools/tests/verbrauch/calc.test.js`.
+- **Oberfläche:** `app.js`, `charts.js`, `app.css`. Ablesungen ohne Netz landen in einer Warteschlange und werden später übertragen.
+- **Server:** `api/index.php` (alle Routen `?a=…`), `api/lib.php` (Datenbank, Anmeldung, Erinnerungen, Web Push).
+- **Einrichten:** einmalig mit Code. Im Repository liegt nur der Hash (`api/config.php`), danach ist die Route gesperrt.
+- **Home Assistant** sendet stündlich per `rest_command` an `?a=ingest` (Kopfzeile `X-Token`). Den fertigen Block zeigt die App unter „Mehr“. Kleinere Stände als der letzte werden abgelehnt.
+- **Erinnerungen:** `run_reminders()` läuft bei jeder Sendung von Home Assistant mit. Ohne Home Assistant in Plesk eine geplante Aufgabe anlegen: *PHP-Skript ausführen*, `httpdocs/verbrauch/api/cron.php`, stündlich.

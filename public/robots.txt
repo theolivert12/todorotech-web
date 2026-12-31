@@ -2,4 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /fit/
 Disallow: /immerjung/
+Disallow: /verbrauch/
 Sitemap: https://todorotech.de/sitemap.xml

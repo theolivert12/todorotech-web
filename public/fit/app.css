@@ -391,7 +391,6 @@ a.li { text-decoration: none; color: inherit; }
 /* ===== Lean-Design ===== */
 .top { gap: 10px; justify-content: flex-start; padding-top: calc(10px + var(--safe-t)); padding-bottom: 10px; }
 .top .ttl { font-family: var(--display); font-weight: 600; font-size: 1.2rem; margin-right: auto; }
-.top .wm.sm { font-size: .85rem; opacity: .7; }
 .iconbtn { width: 40px; height: 40px; margin-left: -8px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: var(--fg); }
 .iconbtn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .iconbtn:active { background: var(--line); }

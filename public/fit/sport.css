@@ -80,7 +80,7 @@ main [data-hook]:not(:has(> * > *)) { display: none !important; }
 
 /* ---------- Lesbarkeit in beiden Modi ---------- */
 input[type=range], input[type=checkbox], input[type=radio] { accent-color: var(--accent2); }
-.top .wm.sm { opacity: 1; } .ios-n { background: var(--accent2); color: var(--on); } #toast.err { background: var(--accent2); color: var(--on); }
+.ios-n { background: var(--accent2); color: var(--on); } #toast.err { background: var(--accent2); color: var(--on); }
 .lvl .l { color: var(--warn); } .runtoday .l { color: color-mix(in srgb, var(--c, #F97316) 42%, var(--fg)); }
 .ftl-ax { opacity: 1; color: var(--muted); font-size: .75rem; }
 .chart svg text { fill: var(--muted); fill-opacity: 1; opacity: 1; }
@@ -232,3 +232,6 @@ main .hint > .btn { display: flex; width: 100%; }
 .fedit { flex: 1; min-width: 0; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .fedit > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .card .fday { margin: 14px 0 0; }
 #fNow > h2 { margin-bottom: 10px; } .flate { scroll-margin-top: 76px; } .flate input { color: var(--fg); }
+/* „Heute“ ohne Kopfzeile; das Logo steht unten in den Einstellungen */
+header.top.slim { display: block; height: var(--safe-t); padding: 0; } header.top.slim + main { padding-top: 12px; }
+.about { display: grid; justify-items: center; gap: 4px; padding: 10px 0 4px; text-align: center; } .about .wm { font-size: 1.15rem; }

@@ -281,8 +281,9 @@
   const TABS = [["heute", "Heute", "home"], ["verlauf", "Analyse", "chart"], ["+", "", "plus"], ["ziele", "Ziele", "target"], ["menu", "Menü", "menu"]];
   function shell(inner, title, opt = {}) {
     const sub = ["erfassen", "einstellungen"].includes(state.tab) && !opt.back;
-    return `<header class="top">${opt.back || sub ? `<button class="back" onclick="FIT.nav ? FIT.nav.back() : history.back()" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
-        : `<span class="ttl">${esc(title)}</span><span class="wm sm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b></span></span>`}</header>
+    // „Heute“ hat keine Kopfzeile, nur den Streifen hinter der Statusleiste des Handys
+    return `<header class="top${opt.slim ? " slim" : ""}">${opt.slim ? "" : opt.back || sub ? `<button class="back" onclick="FIT.nav ? FIT.nav.back() : history.back()" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ttl">${esc(title)}</span>`
+        : `<span class="ttl">${esc(title)}</span>`}</header>
       <main>${inner}</main>
       <nav class="tabs" aria-label="Navigation">${TABS.map(([k, l, i]) => k === "+" ? `<button class="tab-add" data-add aria-label="Schnell eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
         : k === "menu" ? `<button class="tab-btn" data-menu aria-label="Menü">${icon(i)}<span>${l}</span></button>`
@@ -354,7 +355,7 @@
       <div data-hook="heute-top"></div>
       <div data-hook="heute-quote"></div>
       <div data-hook="heute-bottom"></div>
-    `, "Heute");
+    `, "Heute", { slim: true });
     $$("[data-series]").forEach((a) => a.addEventListener("click", () => { state.hist.series = a.dataset.series; }));
     $$("[data-open]").forEach((a) => a.addEventListener("click", () => { state.openCard = a.dataset.open; }));
     const ib = $("#installBtn"); if (ib) ib.onclick = install;
@@ -1035,7 +1036,8 @@
         <div class="list">${[["pushups", "Liegestütz-Sätze"], ["bp", "Blutdruckmessungen"], ["hr", "Pulsmessungen"], ["weight", "Gewichtseinträge"], ["steps", "Schritte-Tage"], ["strength", "Krafteinheiten"], ["activity", "Aktivitäten"]].map(([k, l]) => `<div class="li"><span>${l}</span><span class="mono">${counts[k]}</span></div>`).join("")}</div>
         <div class="btns"><a class="btn ghost" href="api/?r=export" download>Alles exportieren (JSON)</a></div></details>
       <div data-hook="daten"></div>`)}
-      <p class="small muted" style="text-align:center">Deine Daten liegen auf deinem eigenen Webspace.</p>
+      <div class="about"><span class="wm"><img src="icons/icon.svg" class="wm-logo" alt="" width="28" height="28"><span>Todo<b>rotech</b> Fit</span></span>
+        <p class="small muted">Deine Daten liegen auf deinem eigenen Webspace.</p></div>
     `, "Einstellungen");
     const ib = $("#installBtn"); if (ib) ib.onclick = install;
     $$("[data-theme-set]").forEach((b) => b.onclick = () => { window.FIT.theme.set(b.dataset.themeSet); $$("[data-theme-set]").forEach((x) => x.classList.toggle("on", x === b)); });

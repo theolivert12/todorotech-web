@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
@@ -13,6 +14,7 @@ import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +56,7 @@ object HealthSync {
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(BloodPressureRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(DistanceRecord::class),
     )
     val ALL = READ + BACKGROUND + HISTORY
 
@@ -126,6 +129,25 @@ object HealthSync {
                 satz[d] = best.map { Duration.between(it.startTime, it.endTime).seconds }.sorted()[best.size / 2] // übliche Länge eines Abschnitts, zur Kontrolle
             }
         }
+        // Strecke zu Fuß je Tag in Metern (Google Fit u. a., von Health Connect bereinigt), ohne aufgezeichnete Radfahrten. Nur Fitness-App.
+        val distM = mutableMapOf<LocalDate, Double>()
+        if (!BuildConfig.EASY && has(DistanceRecord::class)) {
+            c.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
+                metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start.atStartOfDay(), LocalDateTime.now(z)),
+                timeRangeSlicer = Period.ofDays(1))).forEach { r -> r.result[DistanceRecord.DISTANCE_TOTAL]?.let { distM[r.startTime.toLocalDate()] = it.inMeters } }
+            if (has(ExerciseSessionRecord::class)) readAll(c, ExerciseSessionRecord::class, range)
+                .filter { it.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_BIKING && !it.startTime.isBefore(fromI) }
+                .sortedBy { it.startTime }
+                .fold(Instant.EPOCH) { bis, s -> // dieselbe Fahrt aus zwei Apps nur einmal abziehen
+                    val von = maxOf(bis, s.startTime)
+                    if (von.isBefore(s.endTime)) {
+                        val m = c.aggregate(AggregateRequest(metrics = setOf(DistanceRecord.DISTANCE_TOTAL), timeRangeFilter = TimeRangeFilter.between(von, s.endTime)))[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
+                        val d = s.startTime.atZone(z).toLocalDate(); distM[d] = maxOf(0.0, (distM[d] ?: 0.0) - m)
+                    }
+                    maxOf(bis, s.endTime)
+                }
+        }
         // Schritte je Tag (Summe aller Quellen, von Health Connect bereinigt)
         if (has(StepsRecord::class)) {
             val res = c.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
@@ -137,7 +159,8 @@ object HealthSync {
                 val d = r.startTime.toLocalDate()
                 val o = JSONObject().put("type", "steps").put("ts", "${d}T12:00:00").put("v1", steps).put("ext_id", "hc:steps:$d").put("upsert", true)
                 val sm = sessMin[d] ?: 0.0; val bm = briskMin[d] ?: 0.0
-                if (sm > 0 || bm > 0) o.put("meta", JSONObject().put("exerciseMin", maxOf(sm, bm).roundToInt()).put("sessionMin", sm.roundToInt()).put("briskMin", bm.roundToInt()).put("langMin", langMin[d] ?: 0).put("satz", satz[d] ?: 0))
+                val dm = distM[d]?.roundToInt() ?: 0
+                if (sm > 0 || bm > 0 || dm > 0) o.put("meta", JSONObject().put("exerciseMin", maxOf(sm, bm).roundToInt()).put("sessionMin", sm.roundToInt()).put("briskMin", bm.roundToInt()).put("langMin", langMin[d] ?: 0).put("satz", satz[d] ?: 0).also { if (dm > 0) it.put("distM", dm) })
                 add(o, "Schritte")
             }
         }
@@ -210,7 +233,7 @@ object HealthSync {
         val types: List<Pair<String, KClass<out Record>>> = listOf(
             "Schritte" to StepsRecord::class, "Schlaf" to SleepSessionRecord::class, "Ruhepuls" to RestingHeartRateRecord::class, "Puls (Messungen)" to HeartRateRecord::class,
             "HRV" to HeartRateVariabilityRmssdRecord::class, "Gewicht" to WeightRecord::class, "Blutdruck" to BloodPressureRecord::class,
-            "Trainings" to ExerciseSessionRecord::class)
+            "Trainings" to ExerciseSessionRecord::class) + (if (BuildConfig.EASY) emptyList() else listOf("Strecke" to DistanceRecord::class))
         val sb = StringBuilder("Health Connect, letzte 30 Tage:\n")
         var total = 0
         for ((label, t) in types) {

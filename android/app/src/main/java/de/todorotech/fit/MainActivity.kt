@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(28), dp(20), dp(28)) }
         root.addView(text("Todorotech Fit Sync", 26f, Color.WHITE, true))
-        root.addView(text("Überträgt Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Blutdruck aus Health Connect in deine Fit-App.", 14f, muted))
+        root.addView(text("Überträgt Schritte, Strecke, Schlaf, Ruhepuls, HRV, Gewicht und Blutdruck aus Health Connect in deine Fit-App.", 14f, muted))
 
         // Ausführlicher Hinweis, wenn Health Connect die Begründung anzeigen möchte
         if (intent?.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent?.action == "android.intent.action.VIEW_PERMISSION_USAGE") {

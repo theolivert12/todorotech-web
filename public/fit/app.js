@@ -140,6 +140,27 @@
   const RUN_SPORTS = ["Run", "TrailRun", "VirtualRun", "Laufen"];
   const isRun = (e) => e.type === "activity" && RUN_SPORTS.includes(e.meta?.sport);
 
+  /* Kilometer zu Fuß an einem Tag: Trainingsläufe (Strava, von Hand) + Alltag (Handy, Google Fit).
+     Google Fit zeichnet jeden Strava-Lauf mit auf, deshalb wird der Lauf von den Handywerten abgezogen.
+     L = Einträge eines Tages. distM (Meter, von der Android-App) geht vor, sonst Schätzung aus den Schritten. */
+  const RUN_CAD = 165; // Laufschritte pro Minute (Richtwert)
+  const stride = () => { const h = Number(window.FIT?.kvNow?.()?.nutrition?.height); return h >= 120 && h <= 230 ? Math.round(h * 0.414) / 100 : 0.7; }; // Schrittlänge in m aus der Körpergröße im Ernährungsplan
+  function footKm(L) {
+    const runs = L.filter(isRun), st = L.filter((e) => e.type === "steps"), run = runs.reduce((s, e) => s + (e.v1 || 0), 0);
+    const steps = Math.max(0, ...st.map((e) => e.v1 || 0)), dist = Math.max(0, ...st.map((e) => Number(e.meta?.distM) || 0));
+    const walked = L.filter((e) => e.type === "activity" && ["Walk", "Hike"].includes(e.meta?.sport)).reduce((s, e) => s + (e.v1 || 0), 0);
+    const real = dist > 0 && dist <= steps * 1.4; // mehr Meter als Schritte hergeben: Rad oder Auto war dabei
+    const runSteps = runs.reduce((s, e) => s + (e.v2 ? e.v2 * RUN_CAD : (e.v1 || 0) * 1000), 0);
+    const phone = real ? dist / 1000 - run : (steps - runSteps) * stride() / 1000;
+    const daily = Math.max(0, phone, walked);
+    return { run, daily, total: run + daily, est: daily > 0 && !real && phone >= walked };
+  }
+  function footDays(from = "") {
+    const m = new Map();
+    state.entries.forEach((e) => { if (e.type !== "steps" && e.type !== "activity") return; const k = dayKey(e.ts); if (k >= from) m.has(k) ? m.get(k).push(e) : m.set(k, [e]); });
+    return [...m].map(([k, L]) => ({ k, ...footKm(L) })).filter((x) => x.total > 0).sort((a, b) => (a.k < b.k ? -1 : 1));
+  }
+
   /* ================= Kennzahlen & Ziele ================= */
   const METRICS = {
     pushups_max:  { label: "Liegestütze am Stück (bester Satz)", unit: "Wdh.", kind: "max", type: "pushups" },
@@ -939,7 +960,7 @@
   /* ================= Verlauf ================= */
   const SERIES = {
     pushups: ["Liegestütze", () => [{ name: "pro Tag", color: "#FB3B63", bars: true, zero: true, pts: dailyAgg(byType("pushups")) }, { name: "bester Satz", color: "#8A94A6", pts: dailyAgg(byType("pushups"), "max") }], "pushups"],
-    run: ["Laufen", () => [{ name: "km pro Woche", color: "#FB3B63", bars: true, zero: true, pts: weeklySum(state.entries.filter(isRun)) }], "activity"],
+    run: ["Laufen", () => [{ name: "km pro Woche", color: "#FB3B63", bars: true, zero: true, pts: weeklySum(footDays().map((x) => ({ ts: x.k, v1: x.total }))) }, { name: "davon Training", color: "#8A94A6", pts: weeklySum(state.entries.filter(isRun)).sort((a, b) => a[0] - b[0]) }], "activity"],
     steps: ["Schritte", () => [{ name: "Schritte", color: "#FB3B63", area: true, zero: true, pts: dailyAgg(byType("steps"), "max") }], "steps"],
     weight: ["Gewicht", () => { const d = dailyAgg(byType("weight"), "avg").sort((a, b) => a[0] - b[0]); return [{ name: "Messwert", color: "#64748B", pts: d }, { name: "Trend (7-Tage-geglättet)", color: "#FB3B63", pts: ema(d, 7) }]; }, "weight"],
     bp: ["Blutdruck", () => [{ name: "systolisch", color: "#FB3B63", pts: dailyAgg(byType("bp"), "avg") }, { name: "diastolisch", color: "#8A94A6", pts: dailyAgg(byType("bp"), "avg", (e) => e.v2) }], "bp"],
@@ -1151,7 +1172,7 @@
   ROUTES.geraete = { tab: "einstellungen", title: () => "Geräte verbinden", render: renderGeraete };
   ROUTES.freunde = { tab: "einstellungen", title: () => "Freunde einladen", render: (root) => { root.innerHTML = state.admin ? `<div data-hook="freunde"></div>` : `<p class="muted">Einladungen verschickt nur der Admin.</p>`; } };
   window.FIT = { state, api, addEntries, loadData, render, toast, esc, fmt, pad, $, $$, icon, isoLocal, dayKey, today, addDays, dateDE, timeDE, chart, dailyAgg, weeklySum, ema, tsNum,
-    niceTicks, labelIdx, putLabel, axisLabels, dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, vergleich, nextVgl, byType, isRun, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
+    niceTicks, labelIdx, putLabel, axisLabels, dayTicks, dayLabel, METRICS, EX, MODE_LABEL, exKey, bodyKg, bwPart, repKg, moved, kgT, kgLine, vergleich, nextVgl, byType, isRun, footKm, footDays, stride, goalProgress, say, beep, unlockAudio, vibrate, prep, nextPrep, runPrep, keepAwake, openTrainer, startCount, prefs, savePrefs, VIEWS, ROUTES, shell,
     hook: (name, fn) => (HOOKS[name] = HOOKS[name] || []).push(fn), onAdded: (fn) => ADDED.push(fn) };
 
   /* ================= Router ================= */

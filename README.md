@@ -602,6 +602,12 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - Die Auswahl bestimmt Ring, Wochenringe, perfekte Tage (auch rückwirkend), „Heute zu tun“ und das Teilen-Bild (`F.checksToday`). Ohne Auswahl entfällt der Ring. XP, Serie, Erinnerungen und Wettbewerbe hängen nicht davon ab.
 - **Test:** `node tools/tests/fit/checkin.js`.
 
+### 12.κκ Kilometer zu Fuß (Training + Alltag)
+- `F.footKm(Tageseinträge)` in `app.js`: Trainingsläufe plus Alltag. Gilt für die Kachel „Lauf/Woche“, das Wochenziel auf „Heute“, `#d/run` und das Diagramm „Laufen“ in der Analyse. Alles andere (Ziele, Challenges, XP, Weltreise, Rekorde, Laufplan, Wettbewerbe, Wochenbericht) nutzt weiter nur `isRun`.
+- **Nicht doppelt:** Google Fit zeichnet jeden Strava-Lauf mit auf. Deshalb: Alltag = Handywert des Tages − Trainingsläufe des Tages, nie unter 0.
+- **Quelle:** Meter von der Android-App (`meta.distM` am Schritte-Eintrag). Fehlen sie oder passen sie nicht zu den Schritten (Rad, Auto), wird geschätzt: (Schritte − 165 je Laufminute) × Schrittlänge (41,4 % der Körpergröße aus dem Ernährungsplan, sonst 70 cm).
+- **Test:** `node tools/tests/fit/kilometer.js`.
+
 ## 13. Immerjung (todorotech.de/immerjung)
 Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (eigene Datenbank, eigene Konten, eigene Sitzung).
 - **Dateien:** `public/immerjung/` – `app.js` (Daten, Speichern, Navigation, Heute), `seiten.js` (Seiten der Eltern), `kind.js` (Ansicht des Kindes), `bilder.js` (Zeichnungen, Diagramme, PDF), `api/` (PHP + SQLite). Daten liegen in `immerjung-data` neben `httpdocs`, für Tests per `IJ_DATA_DIR` umstellbar.

@@ -74,6 +74,9 @@ class MainActivity : ComponentActivity() {
         status = text("", 14f, Color.WHITE)
         root.addView(box(null).apply { addView(status) })
 
+        // Langzeit-Pulsmessung: liegt nur in der Ausgabe „fit“
+        if (!BuildConfig.EASY) root.addView(button("Nachtpuls messen (Brustgurt)", true) { startActivity(Intent().setClassName(this, "de.todorotech.fit.PulsActivity")) })
+
         root.addView(text("Zugangsschlüssel", 13f, muted).apply { setPadding(0, dp(16), 0, dp(4)) })
         val tokenField = EditText(this).apply {
             setText(HealthSync.prefs(this@MainActivity).getString("token", ""))

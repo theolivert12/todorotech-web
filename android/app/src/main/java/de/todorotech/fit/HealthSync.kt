@@ -253,7 +253,7 @@ object HealthSync {
     /** Sturz-Alarm oder Hilferuf melden (nur Immerjung). */
     suspend fun alarm(ctx: Context, o: JSONObject): JSONObject = post(prefs(ctx).getString("token", "")?.trim() ?: "", o.toString(), "alarm")
 
-    private suspend fun post(token: String, body: String?, route: String = "entries"): JSONObject = withContext(Dispatchers.IO) {
+    internal suspend fun post(token: String, body: String?, route: String = "entries"): JSONObject = withContext(Dispatchers.IO) {
         val con = (URL(API + route).openConnection() as HttpURLConnection).apply {
             requestMethod = if (body == null) "GET" else "POST"; doOutput = body != null; connectTimeout = 15000; readTimeout = 30000
             setRequestProperty("Content-Type", "application/json")

@@ -122,7 +122,7 @@
   // Verletzungen, ein laufendes Training und Hinweise bleiben immer stehen.
   const HOME = [
     ["Kacheln", [["form", "Tagesform"], ["push", "Kraft"], ["move", "Minuten"], ["check", "Check-in"], ["run", "Laufen (Woche)"], ["weight", "Gewicht"], ["rhr", "Ruhepuls"], ["hrv", "HRV"], ["bp", "Blutdruck"], ["sleep", "Schlaf"], ["steps", "Schritte"]]],
-    ["Bereiche", [["quick", "Liegestütze eintragen"], ["rings", "Wochenringe"], ["todo", "Heute zu tun"], ["ansporn", "Ansporn"], ["moved", "Weggedrückt"], ["level", "Level und Challenges"], ["events", "Wettbewerbe"], ["plan", "Laufplan"], ["fast", "Fasten"], ["meal", "Nächste Mahlzeit"], ["posture", "Haltung"], ["quote", "Tagesspruch"]]],
+    ["Bereiche", [["quick", "Liegestütze eintragen"], ["rings", "Wochenringe"], ["todo", "Heute zu tun"], ["ansporn", "Ansporn"], ["moved", "Weggedrückt"], ["level", "Level und Challenges"], ["events", "Wettbewerbe"], ["plan", "Laufplan"], ["fast", "Fasten"], ["meal", "Nächste Mahlzeit"], ["posture", "Haltung"], ["nacht", "Ruhepuls letzte Nacht"], ["quote", "Tagesspruch"]]],
   ];
   const homeKeys = HOME.flatMap(([, L]) => L.map((x) => x[0]));
   const homeHide = (kv = F.kvNow?.()) => (Array.isArray(kv?.home?.hide) ? kv.home.hide.filter((k) => homeKeys.includes(k)) : []);

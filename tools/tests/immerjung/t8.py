@@ -6,7 +6,7 @@ def ok(n,c,x=""):
     print("OK  " if c else "FAIL",n,"" if c else x)
 d=sqlite3.connect('data/immerjung.sqlite',timeout=10); now=int(time.time()); T=D.date.today()
 for c,u in (('k',1),('x',2),('y',3)): d.execute("INSERT OR IGNORE INTO sessions VALUES(?,?,?,?)",(hashlib.sha256(c.encode()).hexdigest(),u,now,now))
-for u,j in ((2,1951),(3,1962)): d.execute("INSERT OR REPLACE INTO kv VALUES(?,'start',?)",(u,json.dumps({"ok":1,"jahr":j})))
+for u,j in ((2,T.year-75),(3,T.year-64)): d.execute("INSERT OR REPLACE INTO kv VALUES(?,'start',?)",(u,json.dumps({"ok":1,"jahr":j})))
 d.commit(); n=lambda q,*a: d.execute(q,a).fetchone()[0]
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])

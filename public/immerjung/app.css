@@ -115,6 +115,9 @@ details.card{display:block}summary{display:flex;align-items:center;justify-conte
 .bt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.bt3 .btn{padding:8px 4px;font-size:1.15rem}
 .kz{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid var(--line)}.kz:last-child{border-bottom:0}.kz span{color:var(--mut)}.kz b{text-align:right}.kz.w b{color:#8A2A1B}
 .akt{margin:6px 0 -2px}.ak{display:grid;grid-template-columns:3.7rem 22px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}.ak:last-child{border-bottom:0}.ak time{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}.ak svg{margin-top:1px;color:var(--gr)}.ak b{display:block;line-height:1.25}.ak small{display:block;font-size:1rem;line-height:1.3;color:var(--mut)}
+/* Tipps zum Aufklappen (senken.js) */
+.tip summary{justify-content:flex-start;hyphens:auto}.tip summary>svg{flex:none;color:var(--gr)}.tip summary>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.tip summary b{font-size:1.32rem;line-height:1.2}.tip summary small{font-size:1.12rem;line-height:1.27;color:var(--mut)}.tip summary i{flex:none;display:flex;color:var(--gr);transform:rotate(90deg);transition:transform .2s}.tip[open] summary i{transform:rotate(-90deg)}.tip>.col{padding-top:14px}
+.tl{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px}.tl li::marker{color:var(--gr)}
 /* Ansicht des Kindes: kompakter, die Eltern behalten die große Ansicht */
 html.kid{font-size:13.5px}
 .kid #app{gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(88px + env(safe-area-inset-bottom))}

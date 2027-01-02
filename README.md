@@ -611,7 +611,7 @@ Uth-Sørensen) und keine medizinischen Messungen.
 ### 12.λλ Nachtpuls (Langzeit-Pulsmessung mit Brustgurt)
 - **Aufteilung:** Gemessen wird in der Android-App (`android/app/src/fit/`, nur Ausgabe „fit“), weil der Browser bei ausgeschaltetem Bildschirm anhält. Ausgewertet wird in `puls.js` (`#nachtpuls`, Einstellungen → Langzeit-Pulsmessung).
 - **Messung:** `PulsService.kt` verbindet sich mit dem Standard-Pulsdienst 0x180D (Coospo, Polar, Garmin …), sucht nach einem Abbruch selbst weiter, sichert jede Minute auf dem Handy und überträgt alle 10 Minuten. Nach einem Neustart geht dieselbe Messung weiter (`PulsWecker`). Ende: Knopf, nach 12 Stunden, oder 90 Minuten ohne Puls (ab 3 Stunden Messung).
-- **Eintrag:** `hr` mit `meta.context = "nacht"`, `v1` = Ruhepuls (ruhigste 30 Minuten), `meta.c` Puls je Minute, `meta.h` HRV je 5 Minuten, je zwei Zeichen hexadezimal. Mehr passt nicht: `meta` ist auf 4000 Zeichen begrenzt. Der Nachtpuls fließt bewusst nicht in „Ruhepuls“, Tagesform und Ziele ein.
+- **Eintrag:** `hr` mit `meta.context = "nacht"`, `v1` = Ruhepuls (ruhigste 30 Minuten), `meta.c` Puls je Minute, `meta.h` HRV je 5 Minuten, je zwei Zeichen hexadezimal. Mehr passt nicht: `meta` ist auf 4000 Zeichen begrenzt. Ohne brauchbare Abstände vom Gurt ist die HRV leer, die Seite sagt das dann. Nachtpuls und Nacht-HRV fließen bewusst nicht in „Ruhepuls“, „HRV“, Tagesform und Ziele ein.
 - **Verbinden:** Der Knopf öffnet `todorotechfit://puls`. Fehlt die App oder ist sie zu alt, lädt Android die aktuelle APK.
 - **Test:** `node tools/tests/fit/nachtpuls.js`, die Messung mit nachgestelltem Gurt: `cd android && gradle testFitReleaseUnitTest`.
 

@@ -608,6 +608,13 @@ Uth-Sørensen) und keine medizinischen Messungen.
 - **Quelle:** Meter von der Android-App (`meta.distM` am Schritte-Eintrag). Fehlen sie oder passen sie nicht zu den Schritten (Rad, Auto), wird geschätzt: (Schritte − 165 je Laufminute) × Schrittlänge (41,4 % der Körpergröße aus dem Ernährungsplan, sonst 70 cm).
 - **Test:** `node tools/tests/fit/kilometer.js`.
 
+### 12.λλ Nachtpuls (Langzeit-Pulsmessung mit Brustgurt)
+- **Aufteilung:** Gemessen wird in der Android-App (`android/app/src/fit/`, nur Ausgabe „fit“), weil der Browser bei ausgeschaltetem Bildschirm anhält. Ausgewertet wird in `puls.js` (`#nachtpuls`, Einstellungen → Langzeit-Pulsmessung).
+- **Messung:** `PulsService.kt` verbindet sich mit dem Standard-Pulsdienst 0x180D (Coospo, Polar, Garmin …), sucht nach einem Abbruch selbst weiter, sichert jede Minute auf dem Handy und überträgt alle 10 Minuten. Nach einem Neustart geht dieselbe Messung weiter (`PulsWecker`). Ende: Knopf, nach 12 Stunden, oder 90 Minuten ohne Puls (ab 3 Stunden Messung).
+- **Eintrag:** `hr` mit `meta.context = "nacht"`, `v1` = Ruhepuls (ruhigste 30 Minuten), `meta.c` Puls je Minute, `meta.h` HRV je 5 Minuten, je zwei Zeichen hexadezimal. Mehr passt nicht: `meta` ist auf 4000 Zeichen begrenzt. Der Nachtpuls fließt bewusst nicht in „Ruhepuls“, Tagesform und Ziele ein.
+- **Verbinden:** Der Knopf öffnet `todorotechfit://puls`. Fehlt die App oder ist sie zu alt, lädt Android die aktuelle APK.
+- **Test:** `node tools/tests/fit/nachtpuls.js`, die Messung mit nachgestelltem Gurt: `cd android && gradle testFitReleaseUnitTest`.
+
 ## 13. Immerjung (todorotech.de/immerjung)
 Private Familien-PWA für zwei Eltern und ein Kind, getrennt von der Fit-App (eigene Datenbank, eigene Konten, eigene Sitzung).
 - **Dateien:** `public/immerjung/` – `app.js` (Daten, Speichern, Navigation, Heute), `seiten.js` (Seiten der Eltern), `kind.js` (Ansicht des Kindes), `bilder.js` (Zeichnungen, Diagramme, PDF), `api/` (PHP + SQLite). Daten liegen in `immerjung-data` neben `httpdocs`, für Tests per `IJ_DATA_DIR` umstellbar.

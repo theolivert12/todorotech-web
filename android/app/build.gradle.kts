@@ -56,3 +56,11 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
+
+// Prüft die Nachtpuls-Messung mit einem nachgestellten Brustgurt: gradle testFitReleaseUnitTest
+android.testOptions.unitTests.isIncludeAndroidResources = true
+android.testOptions.unitTests.all { t -> System.getenv("ROBO_DIR")?.let { t.systemProperty("robolectric.offline", "true"); t.systemProperty("robolectric.dependency.dir", it) } }
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+}

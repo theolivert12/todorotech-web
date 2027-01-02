@@ -976,7 +976,7 @@
     switch (e.type) {
       case "pushups": return [`${fmt(e.v1)} Liegestütze${e.v2 ? ` · +${fmt(e.v2, 1)} kg` : ""}`, [e.meta?.mode === "motion" ? "Sensor" : e.meta?.mode === "tap" ? "Tipp-Zähler" : "", moved(e) ? `≈ ${kgT(moved(e))} bewegt` : ""].filter(Boolean).join(" · ")];
       case "bp": return [`${fmt(e.v1)}/${fmt(e.v2)} mmHg${e.v3 ? ` · Puls ${fmt(e.v3)}` : ""}`, e.source === "bluetooth" ? "Bluetooth" : ""];
-      case "hr": return [`${e.v1 != null ? fmt(e.v1) + " bpm" : "HRV-Messung"}${e.meta?.rmssd != null ? ` · HRV ${fmt(e.meta.rmssd)} ms` : ""}`, { ruhe: "Ruhepuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
+      case "hr": return [`${e.v1 != null ? fmt(e.v1) + " bpm" : e.meta?.context === "nacht" ? "Kurze Pulsmessung" : "HRV-Messung"}${e.meta?.rmssd != null ? ` · HRV ${fmt(e.meta.rmssd)} ms` : ""}`, { ruhe: "Ruhepuls", nacht: "Nachtpuls", training: "Training", sonstig: "" }[e.meta?.context || "ruhe"]];
       case "weight": return [`${fmt(e.v1, 1)} kg`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "sleep": return [`${fmt(e.v1, 1)} h Schlaf`, e.source === "healthconnect" ? "Health Connect" : ""];
       case "steps": return [`${fmt(e.v1)} Schritte`, e.source === "import" ? "Import" : ""];
@@ -1039,6 +1039,7 @@
         <div data-hook="startseite"></div>`)}
       ${group("Verbindungen", "", `<nav class="card navrows">
         ${navRow("watch", "Geräte verbinden", "Handy, Uhr, Strava, Messgerät", "#geraete")}
+        ${navRow("moon", "Langzeit-Pulsmessung", "Ruhepuls in der Nacht, mit Brustgurt", "#nachtpuls")}
         ${navRow("bell", "Benachrichtigungen", "Was kommt wann, Ruhezeit", "#benachrichtigungen")}
         ${state.admin ? navRow("users", "Freunde einladen", "Einladungen und Konten", "#freunde") : ""}
       </nav>`)}

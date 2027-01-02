@@ -19,7 +19,7 @@ const U = process.env.FIT_URL || "http://127.0.0.1:8098/fit/", D = process.env.F
   // Übertragung mit dem Geräte-Schlüssel, wie PulsSpeicher.senden(): erst Zwischenstand, dann fertig, derselbe Eintrag
   const { token } = await call("device_token", {}), hx = (n) => n.toString(16).padStart(2, "0");
   const nacht = (end, min, base, run) => { const s = new Date(end - min * 6e4), v = [...Array(min)].map((_, i) => (i > 200 && i < 212 ? 0 : Math.round(base + 12 * Math.exp(-i / 60) + 4 * Math.sin(i / 25) - (i >= 300 && i < 330 ? 6 : 0) + (i % 97 === 0 ? 14 : 0))));
-    return { type: "hr", ts: new Date(end).toISOString().slice(0, 19) + "+00:00", source: "bluetooth", ext_id: "puls:" + (+s), upsert: true, ...(min >= 30 ? { v1: base - 3 } : {}), meta: { context: "nacht", start: s.toISOString().slice(0, 19) + "+00:00", c: v.map(hx).join(""), h: [...Array(Math.ceil(min / 5))].map(() => hx(48)).join(""), device: "808S 0012345", run } }; };
+    return { type: "hr", ts: new Date(end).toISOString().slice(0, 19) + "+00:00", source: "bluetooth", ext_id: "puls:" + (+s), upsert: true, ...(min >= 30 ? { v1: base - 3 } : {}), meta: { context: "nacht", start: s.toISOString().slice(0, 19) + "+00:00", c: v.map(hx).join(""), h: [...Array(Math.ceil(min / 5))].map((_, i) => hx(40 + (min % 7) * 2 + Math.round(9 * Math.sin(i / 6)))).join(""), device: "808S 0012345", run } }; };
   const send = async (x) => (await fetch(U + "api/?r=entries", { method: "POST", headers: { "Content-Type": "application/json", "X-Fit": "1", "X-Fit-Token": token }, body: JSON.stringify({ items: [x] }) })).json();
   const E = now - 30 * 6e4, voll = nacht(E, 470, 54, false), start = E - 470 * 6e4;
   const teil = { ...nacht(now - 5 * 6e4, 20, 54, true), ext_id: voll.ext_id }; assert.equal((await send(teil)).added, 1);
@@ -29,11 +29,11 @@ const U = process.env.FIT_URL || "http://127.0.0.1:8098/fit/", D = process.env.F
   for (let i = 1; i < 6; i++) assert.equal((await send(nacht(E - i * 864e5, 440 + i * 5, 54 + (i % 3), false))).added, 1);
   // Längste Messung (12 Stunden) passt ungekürzt in die Zusatzangaben
   const lang = nacht(E - 7 * 864e5, 720, 54, false); await send(lang); assert.equal((await call("entries")).entries.find((e) => e.ext_id === lang.ext_id).meta.c.length, 1440);
-  await neu("#nachtpuls"); t = await p.textContent("#pNacht"); assert.match(t, /51 Schläge/); assert.match(t, /7 Std\. 39 Min\. gemessen · 11 Min\. ohne Messung/); assert.match(t, /48ms/);
+  await neu("#nachtpuls"); t = await p.textContent("#pNacht"); assert.match(t, /51 Schläge/); assert.match(t, /7 Std\. 39 Min\. gemessen · 11 Min\. ohne Messung/); t = await p.textContent("#pHrv"); assert.match(t, /4\d ms/); assert.match(t, /deine letzten \d Nächte: \d+ ms/); assert.doesNotMatch(await p.locator("#pHrv svg path").getAttribute("d"), /NaN/);
   const d = await p.getAttribute("#pNacht svg path", "d"); assert.equal((d.match(/M/g) || []).length, 2); assert.ok(!/NaN/.test(d));
   const mass = async () => { for (const w of [360, 412]) { await p.setViewportSize({ width: w, height: 915 }); await p.waitForTimeout(150); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); } };
   await mass(); if (OUT) await p.screenshot({ path: `${OUT}/auswertung.png`, fullPage: true });
-  await p.locator("a.li[href^='#nachtpuls/']").nth(2).click(); await p.waitForTimeout(400); assert.notEqual(await p.textContent("#pNacht h2"), t.slice(0, 20)); await neu("#nachtpuls");
+  await p.locator("a.li[href^='#nachtpuls/']").nth(2).click(); await p.waitForTimeout(400); assert.equal(await p.locator("#pHrv").count(), 1); await neu("#nachtpuls");
   // Der Nachtpuls verändert den bisherigen Ruhepuls (Tagesform, Ziele) nicht
   assert.equal(await p.evaluate(() => FIT.state.entries.filter((e) => FIT.METRICS.rest_hr.filter(e) && e.type === "hr").length), 0);
   // Heute, ausblendbar
@@ -44,6 +44,9 @@ const U = process.env.FIT_URL || "http://127.0.0.1:8098/fit/", D = process.env.F
   const posts = []; p.on("request", (r) => { if (/device_token/.test(r.url())) posts.push(r.url()); });
   await p.click("#pOpen"); await p.waitForTimeout(500); assert.equal(posts.length, 0); await p.click("#pPair"); await p.waitForTimeout(500); assert.equal(posts.length, 1);
   console.log("Sprungziele:", ziele.map((x) => x.replace(/fitdev_[^#]+/, "fitdev_…")));
+  // Gurt ohne Abstände: klarer Hinweis statt leerer Anzeige; kurze Probemessung zeigt die HRV schon
+  const x = nacht(now - 6e4, 20, 54, false); x.meta.h = "00000000"; await call("entries", { items: [x] }); await neu("#nachtpuls"); assert.match(await p.textContent("#pHrv"), /gibt es keine HRV/);
+  const y = nacht(now, 3, 54, false); await call("entries", { items: [y] }); await neu("#nachtpuls"); assert.match(await p.textContent("#pHrv"), /\d\d ms/); assert.equal(await p.locator("#pHrv svg").count(), 0);
   // Löschen
   await neu("#nachtpuls"); const vor = (await call("entries")).entries.length; await p.click("[data-pdel]"); await p.waitForTimeout(600); assert.equal((await call("entries")).entries.length, vor - 1);
   await p.evaluate(() => { document.documentElement.dataset.theme = "light"; }); if (OUT) await p.locator("#pNacht").screenshot({ path: `${OUT}/hell.png` });
